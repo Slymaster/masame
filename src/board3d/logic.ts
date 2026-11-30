@@ -2,6 +2,7 @@
 // the décors' looks, the quality governor and the contrast measure. Covered by logic.test.ts.
 
 import { hash, rng } from '../board/noise'
+import { macWheelNotch } from '../board/studyWheel'
 import { DECORS, type Decor } from './decors'
 
 /* ---------- real dimensions (mm) ---------- */
@@ -475,8 +476,7 @@ export function wheelIntent(e: { deltaX: number; deltaY: number; deltaMode: numb
   if (e.deltaMode !== 0) return 'zoom'
   const swipe = e.shiftKey ? 'pan' : 'orbit'
   if (e.deltaX !== 0) return swipe
-  const d = Math.abs(e.deltaY), n = Math.round(d / 4.000244)
-  return d >= 40 || (n > 0 && Math.abs(d - n * 4.000244) < 1e-4 * n) ? 'zoom' : swipe
+  return Math.abs(e.deltaY) >= 40 || macWheelNotch(e.deltaY) ? 'zoom' : swipe
 }
 
 /**

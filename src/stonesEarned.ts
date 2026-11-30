@@ -27,7 +27,7 @@ export const patina = (finished: number, renewedAt = 0) => Math.min(1, Math.max(
 
 /** The stats from the stores' values (entries null: the library isn't loaded, or outside the app). */
 export function statsOf(entries: readonly Entry[] | null, ritual: Pick<Ritual, 'streak'>, deck: Pick<Deck, 'items' | 'cards'>): Stats {
-  const xs = entries ?? []
+  const xs = entries?.filter(e => !e.endgamePractice) ?? []
   return {
     finished: xs.filter(e => !!e.result).length,
     streak: ritual.streak,

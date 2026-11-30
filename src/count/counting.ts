@@ -10,7 +10,7 @@ export type Verdict = 'right' | 'close' | 'far'
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>
 
 /** A game whose positions can be counted: reviewed (its leads are in the 'review' sidecar), never an unfinished OGS game. */
-export const countable = (e: Entry) => !!e.review && !(e.source === 'ogs' && !e.result)
+export const countable = (e: Entry) => !e.endgamePractice && !!e.review && !(e.source === 'ogs' && !e.result)
 
 /** Among the countable games, one of those counted the least; null when there is none. */
 export function pickGame(xs: Entry[], rand: () => number): Entry | null {

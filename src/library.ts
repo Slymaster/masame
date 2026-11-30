@@ -24,6 +24,7 @@ export interface Entry {
   result?: string // SGF RE ("B+R", "W+4.5", "0"); absent while unfinished
   ogsId?: number
   era?: number // against a Master of an era (B1)
+  endgamePractice?: true // an independent, unranked continuation after the bot resigned
   mentor?: { stops: number } // played with the mentor on (B2): a lesson, never a rank reading
   rankRead?: Reading // the player's rank read in their moves
   classic?: true // kept from Les Classiques: judged at pro level for both sides
@@ -41,7 +42,7 @@ export interface ReviewData { key: string; side: Sign | 0; pos: Pos[]; facts: Fa
 export interface Current {
   id: string; cursor: number
   line?: number[] // the shown line, as child indices from the root (absent: the main line)
-  bot: { sign: 1 | -1; rank: string; ritual?: true; era?: number; mentor?: boolean } | null
+  bot: { sign: 1 | -1; rank: string; ritual?: true; era?: number; mentor?: boolean; endgamePractice?: true } | null
   clock: unknown // the local clock's state (src/localClock.ts), or null
   handicap: number
 }

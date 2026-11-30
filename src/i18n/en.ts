@@ -526,6 +526,7 @@ export const en = {
   discard: 'Discard',
   // library: the game in progress (A1)
   gameResumed: 'Game resumed.',
+  continuePractice: 'Continue for practice', endgamePractice: 'Endgame practice',
   abandonAsk: 'Abandon the current game?', abandon: 'Abandon',
   sgfEmpty: 'Empty SGF file',
   sgfNotGame: 'This file isn’t an SGF game',

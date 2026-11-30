@@ -1623,6 +1623,8 @@ export class Board3D {
 
   private activeCam() { return this.camE ? this.persp : this.ortho }
 
+  overGrid(e: MouseEvent) { return this.pick(e) !== null }
+
   private pick(e: MouseEvent): Vertex | null {
     if (!this.ready || !this.N) return null
     const r = this.canvas.getBoundingClientRect(), ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)

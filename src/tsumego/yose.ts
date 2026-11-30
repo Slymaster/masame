@@ -56,7 +56,7 @@ export async function findYose(games: { game: Game; vs: string }[], ask: (g: Gam
 /** The library's newest games (a game that doesn't load is skipped). */
 export async function libraryGames(max = YOSE_GAMES): Promise<{ game: Game; vs: string }[]> {
   const out: { game: Game; vs: string }[] = []
-  for (const e of (await library.load()).filter(e => e.size <= 19)) {
+  for (const e of (await library.load()).filter(e => !e.endgamePractice && e.size <= 19)) {
     if (out.length >= max) break
     try { out.push({ game: loadSgf(await library.read(e.id)), vs: e.me === 1 ? e.white.name : e.me === -1 ? e.black.name : '' }) } catch { /* unreadable: skipped */ }
   }
