@@ -13,10 +13,10 @@ import { sync, type LocalClock } from './localClock'
 import type { Reading } from './rank'
 import type { Moment } from './review'
 import { reviewKey } from './exercises/deck'
-import { loadSgf, saveSgf } from './sgf'
+import { loadSgf, resignResult, saveSgf } from './sgf'
 
 /** The AI of a local game. ritual: the daily 9×9 (never moves the AI level); era, mentor: a Master of an era, the mentor on. */
-export interface Bot { sign: Sign; rank: string; ritual?: true; era?: number; mentor?: true }
+export interface Bot { sign: Sign; rank: string; ritual?: true; era?: number; mentor?: true; endgamePractice?: true }
 /** What a write reads: the shown game, its AI, its clock, the player's level (the rank on the player's side). */
 export interface Shown { game: Game; bot: Bot | null; clock: LocalClock | null; myRank: string }
 
@@ -34,9 +34,29 @@ export const unfinished = (g: Game) => dates.has(g) && g.moves.length > 0 && !g.
 /** An entry of the library played again: an unfinished game against the AI or between two players, its AI from the entry. */
 export function resumable(e: Entry): { bot: Bot | null } | null {
   if (e.result || (e.source !== 'ai' && e.source !== 'two')) return null
-  if (e.source !== 'ai' || !e.me) return { bot: null }
+  return { bot: libraryBot(e) }
+}
+
+function libraryBot(e: Entry): Bot | null {
+  if (e.source !== 'ai' || !e.me) return null
   const sign = -e.me as Sign
-  return { bot: { sign, rank: clampRank((sign === 1 ? e.black : e.white).rank), ...e.era !== undefined && { era: e.era }, ...e.mentor && { mentor: true as const } } }
+  return { sign, rank: clampRank((sign === 1 ? e.black : e.white).rank), ...e.era !== undefined && { era: e.era }, ...e.mentor && { mentor: true }, ...e.endgamePractice && { endgamePractice: true } }
+}
+
+/** The original AI only at the main-line position where it resigned, live or reopened from My games. */
+export function resignedOpponent(game: Game, bot: Bot | null, entry?: Entry): Bot | null {
+  if (!game.info.result || !game.onMain || game.cursor !== game.moves.length || game.ended) return null
+  const opponent = bot ?? (entry?.result === game.info.result ? libraryBot(entry) : null)
+  if (!opponent || opponent.endgamePractice || game.toPlay !== opponent.sign || game.info.result !== resignResult(-opponent.sign as Sign)) return null
+  return opponent
+}
+
+/** Keep the moves, setup and rule history in a separate, untimed game. Reloading the line detaches its SGF annotations too. */
+export function practiseAfterResignation(original: Game, opponent: Bot): { game: Game; bot: Bot } {
+  const game = loadSgf(saveSgf(original.branch(original.cursor)))
+  delete game.info.result
+  for (const prop of ['RE', 'TM', 'OT']) delete game.root.data[prop]
+  return { game: local(game), bot: { sign: opponent.sign, rank: opponent.rank, ...opponent.era !== undefined && { era: opponent.era }, endgamePractice: true } }
 }
 
 /** The shown line as child indices from the root (a variation played on comes back as the shown line). */
@@ -52,6 +72,7 @@ export function snapshot(id: string, { game, bot, clock, myRank }: Shown, now: n
   const entry: Entry = { ...prev, ...library.entryOf(game, {
     id, source: bot ? 'ai' : 'two', me: bot ? -bot.sign as Sign : 0, date: dates.get(game) || now, black: side(1), white: side(-1),
     result: game.info.result, ...bot?.era !== undefined && { era: bot.era }, ...bot?.mentor && { mentor: prev?.mentor ?? { stops: 0 } },
+    ...bot?.endgamePractice && { endgamePractice: true },
   }) }
   const current: Current | null = game.info.result ? null : {
     id, cursor: game.cursor, line: lineOf(game), bot: bot && { ...bot, sign: bot.sign as 1 | -1 }, handicap: entry.handicap,
@@ -131,7 +152,7 @@ export function restore(c: Current, sgf: string | Game): { game: Game; bot: Bot 
   return {
     game, clock: isClock(c.clock) ? { ...c.clock, turn: null } : null,
     bot: b && (b.sign === 1 || b.sign === -1) ? { sign: b.sign, rank: clampRank(b.rank), ...b.ritual && { ritual: true as const },
-      ...typeof b.era === 'number' && { era: b.era }, ...b.mentor && { mentor: true as const } } : null,
+      ...typeof b.era === 'number' && { era: b.era }, ...b.mentor && { mentor: true as const }, ...b.endgamePractice === true && { endgamePractice: true as const } } : null,
   }
 }
 
@@ -199,9 +220,11 @@ export async function noteReview(id: string | undefined | Promise<string | undef
   await library.setSidecar(k, 'review', { leads: pos.map(p => p?.lead ?? null), moments, v: 2, pos: pos as Pos[], facts, ...of } satisfies library.ReviewSidecar)
   if (live() && valid()) await library.patch(k, { review: { moments: moments.length } })
 }
-/** The player's rank read in a kept game, once stored; never for a game played with the mentor (a lesson). */
+/** Record the player's rank only for a kept game that counts toward their level. */
 export async function noteRank(id: string | undefined | Promise<string | undefined>, r: Reading, valid = library.guard(typeof id === 'string' ? id : undefined)) {
   const k = await id
   const live = library.guard(k)
-  if (k && valid() && !(await library.load()).find(e => e.id === k)?.mentor && live() && valid()) await library.patch(k, { rankRead: r })
+  if (!k || !valid()) return
+  const entry = (await library.load()).find(e => e.id === k)
+  if (entry && !entry.mentor && !entry.endgamePractice && live() && valid()) await library.patch(k, { rankRead: r })
 }

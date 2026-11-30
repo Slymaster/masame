@@ -526,6 +526,7 @@ export const fr: Dict = {
   discard: 'Abandonner',
   // library: the game in progress (A1)
   gameResumed: 'Partie reprise.',
+  continuePractice: 'Continuer pour s’entraîner', endgamePractice: 'Entraînement de fin de partie',
   abandonAsk: 'Abandonner la partie en cours ?', abandon: 'Abandonner',
   sgfEmpty: 'Fichier SGF vide',
   sgfNotGame: 'Ce fichier n’est pas une partie SGF',

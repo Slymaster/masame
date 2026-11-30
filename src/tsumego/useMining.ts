@@ -34,7 +34,7 @@ export function useMining({ free, ask, scanRun, known, add }: {
     if (!free || busy.current || !entries) return
     if (m.current.wait.length) keep([], Date.now()) // a new day: the problems waiting come first
     if (!canMine(m.current, Date.now())) return
-    const e = entries.find(e => library.writable(e.id) && e.review && e.size <= 19 && !m.current.done.includes(e.id) && (fails.current.get(e.id) ?? 0) < MAX_FAILS)
+    const e = entries.find(e => !e.endgamePractice && library.writable(e.id) && e.review && e.size <= 19 && !m.current.done.includes(e.id) && (fails.current.get(e.id) ?? 0) < MAX_FAILS)
     if (!e) return
     const valid = library.guard(e.id)
     busy.current = true

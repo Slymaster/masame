@@ -523,6 +523,8 @@ export class BoardView {
 
   destroy() { this.cleanup() }
 
+  overGrid(e: MouseEvent) { return this.pick(e, true) !== null }
+
   /** The stone set drawn and heard (its three-free data: skin2d, snd); the stones are redrawn on the next frame. */
   setStones(set: StoneSet) { if (set !== this.set) { this.set = set in STONE_DATA ? set : 'japonaise'; this.req() } }
 

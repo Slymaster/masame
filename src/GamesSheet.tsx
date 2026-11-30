@@ -51,6 +51,7 @@ export function outcome(e: Entry): string {
 export const notImported = (rows: ogs.GameRow[], xs: Entry[]) => rows.filter(g => !xs.some(e => e.ogsId === g.id))
 /** A row's badges. Later activities add theirs here (from their Entry fields). */
 export const badges = (e: Entry): string[] => [
+  e.endgamePractice && t.endgamePractice,
   e.review && t.lbMoments(e.review.moments),
   e.memory && t.lbMemory(e.memory.recalled, e.memory.total),
   e.counted && t.lbCounted,

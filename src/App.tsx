@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import { BoardView } from './board/BoardView'
 import { Ambience } from './board3d/ambience'
 import { centreShift } from './board/frame'
+import { bindStudyWheel } from './board/studyWheel'
 import type { Board3D, Board3DOptions, Board3DState, FallbackReason, TimeMode } from './board3d/Board3D'
 import { rng } from './board/noise'
 import { adjustRank, botProfile, clampEra, clampRank, decide, DEFAULT_RANK, lessonFlags, MASTER_RANK, RANKS, stepEra, stepRank } from './bot'
@@ -57,7 +58,7 @@ import { GamesSheet, named } from './GamesSheet'
 import { ShareSheet } from './ShareSheet'
 import { menuEnabled } from './menu'
 import * as library from './library'
-import { isLocal, local, noteRank, noteReview, resumeEntry, unfinished, useCurrentGame, type Bot } from './current'
+import { isLocal, local, noteRank, noteReview, practiseAfterResignation, resignedOpponent, resumeEntry, unfinished, useCurrentGame, type Bot } from './current'
 import { useMentor } from './useMentor'
 import { useCounting } from './count/useCounting'
 import { useMemory } from './memory/useMemory'
@@ -133,15 +134,15 @@ function webgl2() {
 }
 
 /** What App drives, whichever renderer is mounted: the Canvas2D BoardView ("light") or the lazily loaded Board3D. */
-type View = { update(s: Board3DState): void; drop(v: Vertex, c: Sign): void; pass?(c: Sign): void; shake?(v: Vertex, c: Sign): void; resetCamera?(): void; snapshot?(): Promise<Blob | null>; destroy(): void }
+type View = { update(s: Board3DState): void; drop(v: Vertex, c: Sign): void; overGrid(e: MouseEvent): boolean; pass?(c: Sign): void; shake?(v: Vertex, c: Sign): void; resetCamera?(): void; snapshot?(): Promise<Blob | null>; destroy(): void }
 
-function Goban({ state, onPlay, view, mode, options, thinking, onFallback, inert, children }: {
-  state: Board3DState; onPlay: (v: Vertex) => boolean; view: React.RefObject<View | null>
+function Goban({ state, onPlay, onBrowse, view, mode, options, thinking, onFallback, inert, children }: {
+  state: Board3DState; onPlay: (v: Vertex) => boolean; onBrowse?: (direction: -1 | 1) => void; view: React.RefObject<View | null>
   mode: Renderer; options: Board3DOptions; thinking: boolean; onFallback: (r: FallbackReason) => void; inert?: boolean; children?: React.ReactNode
 }) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), three = useRef<Board3D | null>(null)
-  const latest = useRef({ onPlay, onFallback, state, options, thinking })
-  latest.current = { onPlay, onFallback, state, options, thinking }
+  const latest = useRef({ onPlay, onBrowse, onFallback, state, options, thinking })
+  latest.current = { onPlay, onBrowse, onFallback, state, options, thinking }
   useEffect(() => {
     let live = true, v: View | undefined, ro: ResizeObserver | undefined
     const play = (p: Vertex) => latest.current.onPlay(p)
@@ -173,6 +174,11 @@ function Goban({ state, onPlay, view, mode, options, thinking, onFallback, inert
     }
     return () => { live = false; ro?.disconnect(); v?.destroy(); view.current = three.current = null; shift(0) }
   }, [mode, view])
+  const wheelEnabled = !!onBrowse && (mode === '2d' || options.camera === 'study')
+  useEffect(() => {
+    if (!wheelEnabled) return
+    return bindStudyWheel(canvas.current!, e => !!view.current?.overGrid(e), d => latest.current.onBrowse?.(d))
+  }, [mode, view, wheelEnabled])
   useEffect(() => { view.current?.update(state); if (import.meta.env.DEV) Object.assign(window, { __badukState: state }) })
   useEffect(() => three.current?.setOptions(options), [options.camera, options.time, options.highContrast, options.decor, options.stones, options.patina, options.dof, options.goban, options.wood]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => three.current?.setThinking(thinking), [thinking])
@@ -527,6 +533,8 @@ export function App() {
   // a game to replay from memory: moves to place, not one being played (the AI's, an OGS game going on), no review
   const canMemory = game.moves.some(m => !m.setup) && (!bot || !!result) && !ongoing && !review
   const shownEntry = library.idOf(game) ? library.get()?.find(e => e.id === library.idOf(game)) : undefined // the shown game's library entry, once loaded
+  const endgamePractice = !!(bot?.endgamePractice || shownEntry?.endgamePractice)
+  const resignedBot = !online && !joining && canPlayAI && !deletingGame ? resignedOpponent(game, bot, shownEntry) : null
   const live = ongoing || !!bot && !result || !!panel // a game being played (or a trainer shown): no autoplay
   const locked = !!result && atEnd // a decided line: playing from an earlier move opens a variation
   const play = (v: Vertex | null) => {
@@ -865,6 +873,7 @@ export function App() {
       d.BR = [bot.sign === 1 ? b : settings.myRank]; d.WR = [bot.sign === 1 ? settings.myRank : b]
     }
     setResult(game, { msg: text, re })
+    if (bot?.endgamePractice) return
     if (bot) ar.enqueue(game, -bot.sign as Sign, { ...lessonFlags(bot), id: library.idOf(game) })
     if (bot?.ritual) td.played()
     if (!bot || scored.current === game || botWon === null) return
@@ -985,7 +994,7 @@ export function App() {
       const history = game.moves.slice(0, game.cursor).flatMap(m => winrates.current.get(m) ?? []) // the bot's moves on this line
       const m = decide({
         humanPolicy: a.humanPolicy, topMove: a.topMove, botWinrate, history, ownership: a.ownership,
-        mayResign: settings.botResign, signMap: game.board.signMap, opponentPassed: !!game.lastMove && !game.lastMove.vertex, moveNumber: game.moveNumber(),
+        mayResign: !bot.endgamePractice && settings.botResign, signMap: game.board.signMap, opponentPassed: !!game.lastMove && !game.lastMove.vertex, moveNumber: game.moveNumber(),
         legal: i => game.isLegal([i % n, Math.floor(i / n)]),
       }, random)
       if (m.kind === 'resign') return finish(d => d.resigns(bot.sign), false, resignResult(-bot.sign as Sign))
@@ -1052,9 +1061,9 @@ export function App() {
     scanRun.current = run
     run.then(({ moments: ms, facts, saved, judged }) => {
       if (!alive()) return
-      ex.add(game, ms, leadsOf(pos), mine || side)
+      if (!endgamePractice) ex.add(game, ms, leadsOf(pos), mine || side)
       if (!saved) noteReview(reviewId.current, pos, ms, facts, { key: reviewKey(game), side }, () => valid() && library.active(game)).catch(console.error)
-      if (!canPlayAI || !side || side !== mine) ar.reviewed(game, library.idOf(game)) // else once the rank is read too
+      if (!endgamePractice && (!canPlayAI || !side || side !== mine)) ar.reviewed(game, library.idOf(game)) // else once the rank is read too
       setReview(x => x && { ...x, judged })
       openMoment(-1, 'try', ms) // the report first; the moments stay one click away
     }, e => live && setReview(x => x && { ...x, error: e }))
@@ -1062,7 +1071,7 @@ export function App() {
   }, [reading, review?.side, game, reviewTry]) // eslint-disable-line react-hooks/exhaustive-deps
   // The reviewed side's rank, once the moments are in: not behind scanRun (the lessons' answers don't wait for its many
   // tiny queries), at a lower priority than them; stored only for the player's own side
-  const rankSide = review?.moments && review.side && canPlayAI ? review.side : 0
+  const rankSide = !endgamePractice && review?.moments && review.side && canPlayAI ? review.side : 0
   useEffect(() => {
     if (!rankSide) return
     let live = true
@@ -1262,7 +1271,7 @@ export function App() {
   const { size, komi, playerBlack, playerWhite } = game.info
   const boardInfo: { size: number; komi: number; rules?: string } = trInfo ?? game.info
   const boardCaption = online && !review ? t.ogsBoard(size, komi, pick(t.rules, online.rules) ?? online.rules)
-    : t.board(boardInfo.size, boardInfo.komi, analysisRulesLabel(boardInfo.rules, t))
+    : [!tr.open && endgamePractice && t.endgamePractice, t.board(boardInfo.size, boardInfo.komi, analysisRulesLabel(boardInfo.rules, t))].filter(Boolean).join(' · ')
   const played = jm && game.moves[judgedAt]
   // KataGo's line, cut at its first move on an occupied or repeated point (a capture or ko replay would hide a real stone);
   // the played move crossed unless the kept line already numbers it. Off while A is held: the live position's candidates win.
@@ -1307,6 +1316,10 @@ export function App() {
   const lastMoment = !!review?.moments && review.k === review.moments.length - 1
   // [action id, label, action]: the id tells refocus whether the same action is still offered
   type Link = [string, string, () => void]
+  const practiceLink: Link[] = resignedBot ? [['continuePractice', t.continuePractice, () => {
+    const copy = practiseAfterResignation(game, resignedBot)
+    start(copy.game, copy.bot)
+  }]] : []
   const withNote = (text: string) => [text, note?.(t)].filter(Boolean).join(' ')
   const aiMoved = bot && nextAi && nextAi !== bot.rank ? nextAi : null // only on a game against the AI: a review may land while another game shows
   const mentorLine = mt.mentor ? t.mentorStops(mt.stops) : null
@@ -1323,7 +1336,7 @@ export function App() {
   const guessable = !ongoing && !joining && !playingLocal && !search && canAnalyze && canGuess(game) // Les Classiques' mode on a shown game
   const quietShown = canMemory && !bot && !dirty && !unfinished(game) && !result
   const libraryShown = quietShown && !!library.idOf(game) // a game opened from Mes parties
-  const libraryLinks: Link[] = [...(canReview ? [['review', t.reviewGame, () => startReview(mine)] as Link] : []), ['memory', t.memLink, replay],
+  const libraryLinks: Link[] = [...practiceLink, ...(canReview ? [['review', t.reviewGame, () => startReview(mine)] as Link] : []), ['memory', t.memLink, replay],
     ...(guessable ? [['guess', t.clOffer, () => cl.guess(game, shownEntry?.me || mine)] as Link] : [])]
   const undoAsk = myGame?.undo
   // outside trainers and reviews, top first: search, OGS game prompts, challenge wait, OGS game states, result, the local
@@ -1338,7 +1351,7 @@ export function App() {
     : challengeWait ? [t.ogsChallengeWait(challengeWait.who), [['cancel', t.cancel, () => cancelChallenge()]]]
     : ongoing && online.me === 0 ? [withNote(t.ogsWatching(online.players.black.username, online.players.white.username)),
       [['quit', t.ogsLeave, () => start(new Game({ size: game.info.size }), null)]]]
-    : result ? [resultLine, [...(canReview ? [['review', t.reviewGame, () => startReview(mine)] as Link] : []), ...(canMemory ? [['memory', t.memLink, replay] as Link] : []),
+    : result ? [resultLine, [...practiceLink, ...(canReview ? [['review', t.reviewGame, () => startReview(mine)] as Link] : []), ...(canMemory ? [['memory', t.memLink, replay] as Link] : []),
       ...(online && online.me !== 0 && online.phase === 'finished' ? [['rematch', t.ogsRematch, rematch] as Link] : [])]]
     : mt.stopped ? [t.mentorStop(mt.stopped.loss), [['retry', t.retry, mt.retry], ['keep', t.mentorKeep, mt.keep]]]
     : externalCount ? [withNote(t.manualCountUnavailable), []]
@@ -1404,6 +1417,8 @@ export function App() {
   const re = outcome?.re ?? recorded ?? '' // "B+R", "W+4.5", "0"; a game opened with its result reads it
   const res = readResult(re) // the caption's card reads the result from RE
   const resignation = re.endsWith('+R'), timeout = re.endsWith('+T'), countingOpen = !!final && !result
+  const canWheelBrowse = !live && !sheet && !joining && !thinking && !reading && !countingOpen && !externalCount &&
+    (!!review || !unfinished(game)) && shown.moves.length > floor
   // the count, shown while counting and, once validated, at every cursor position (scored on the final board)
   const end = game.boards.at(-1)!
   const count = counting?.game === game && (countingOpen || (!!re && !resignation && !timeout))
@@ -1496,6 +1511,7 @@ export function App() {
             ...(cands && { marks: cands.flatMap(c => c.v ? [{ v: c.v, label: c.label, tone: tone(c.loss) }] : []) }),
           }}
           onPlay={play}
+          onBrowse={canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
           inert={isMobile && sheet !== null}
         >
           <p className="note" aria-live="polite" tabIndex={-1}>

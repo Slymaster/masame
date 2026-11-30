@@ -18,6 +18,7 @@ const fixture: Sources = {
   entries: [
     entry('ai-1', at(2), 'ai', 1, 'B+R'), entry('ai-2', at(5), 'ai', -1, 'B+4.5'), entry('ai-3', at(9), 'ai', -1, 'W+R'),
     entry('ai-4', at(12), 'ai', 1), // unfinished: played, not counted in the wins
+    { ...entry('ai-practice', at(12), 'ai', 1, 'B+0.5'), endgamePractice: true },
     entry('ogs-7', at(3), 'ogs', 1, 'W+T'), entry('two-1', at(4), 'two', 0, 'B+R'), { ...entry('file-x', new Date(2019, 4, 3).getTime(), 'file', 1, 'B+R'), added: at(6) }, // a 2019 file, reviewed in October
     entry('ai-0', at(28, 8), 'ai', 1, 'B+R'), // September
   ],

@@ -77,6 +77,7 @@ The board takes the window; beside it, one floating card holds the game. Its hea
 - **The Living Atelier.** A real-time three.js board with physically based wood and stones, light that follows the time of day, two views (Study, and a seated Contemplation view you can turn and zoom with the mouse), and bowls with lids for the spare and captured stones. 9×9, 13×13 and 19×19.
 - **Stones and worlds.** Thirteen stone sets, from Japanese slate and shell to Yunnan yunzi, Korean glass, jade, agate, river pebbles and blown glass, with four more you earn; thirteen décors, from the Atelier to a bamboo garden, a snowy night, a hanok, the Honinbo hall, a terrace above the clouds and the cosmos, where you can lift your eyes to the world beyond the board; three goban shapes (table, legged, folding) in six woods. All in the Workshop, as galleries of pictures, with ready-made moods.
 - **A human opponent.** KataGo with its human SL network imitates a player from 20k to 9d, with optional automatic level adjustment and natural thinking times. Handicap games from 2 to 9 stones, proposed from the gap between your level and the AI's.
+- **Endgame practice.** If your bot resigns, choose **Continue for practice** to play through to counting with the same opponent. My games keeps the original win and the unranked practice game separately.
 - **Masters of an era.** Play the professionals of 1850, 1900, 1935, 1970, 2005 or 2023, as KataGo's human network plays them, with the handicap of the old teaching games, up to nine stones.
 - **The Mentor.** Switch it on, and Masame stops you when a move costs too much (4 points at 19×19, 3 at 13×13, 2 at 9×9): try again, or keep it. A game with the mentor is a lesson, so it never counts toward your rank.
 - **The game in progress survives a restart.** Close Masame in the middle of a game and it reopens on the same position, the clock paused, without asking.
@@ -85,7 +86,7 @@ The board takes the window; beside it, one floating card holds the game. Its hea
 - **Counting.** The engine proposes the dead stones; you correct them with a click.
 - **Free analysis.** Hold A on any position, outside an ongoing OGS game: KataGo's candidate moves appear lettered on the board, with the points each one loses. No win-rate graph.
 - **Online play on OGS.** Ranked games and challenges on [online-go.com](https://online-go.com), with clocks, correspondence included; watch the best live games. Your ongoing and finished OGS games are in My games, and your finished games are reviewed automatically.
-- **Rules and records.** Captures, ko, suicide, pass, undo, move navigation, variations, autoplay, a byo-yomi clock for local games, and SGF open and save that keep variations and comments.
+- **Rules and records.** Captures, ko, suicide, pass, undo, move navigation, variations, autoplay, a byo-yomi clock for local games, and SGF open and save that keep variations and comments. When studying a game, scroll up over the board to step back and down to step forward along the selected variation, in 2D or in the 3D Study view.
 
 ### Learn
 

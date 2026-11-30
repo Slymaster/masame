@@ -50,7 +50,7 @@ function longestRun(days: Set<string>, ts: number[]): number {
 }
 
 /** When an entry counts in the letter: a game when it began, a file when it entered the library (an old file has no month). */
-const when = (e: Entry) => (e.source === 'file' ? e.added : e.date)
+const when = (e: Entry) => e.endgamePractice ? undefined : e.source === 'file' ? e.added : e.date
 
 /** The facts of month m (0–11) of year y, local time. */
 export function monthFacts(y: number, m: number, s: Sources): Facts {

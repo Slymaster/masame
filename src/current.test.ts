@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { local, keeper, onLeave, resumable, resumeEntry, restore, snapshot, unfinished, type Shown } from './current'
+import { local, keeper, onLeave, practiseAfterResignation, resignedOpponent, resumable, resumeEntry, restore, snapshot, unfinished, type Shown } from './current'
 import { Game, type Sign } from './game'
 import * as library from './library'
 import type { Current, Entry } from './library'
@@ -11,6 +11,60 @@ vi.mock('./katago', () => ({ call: vi.fn(async () => { throw new Error('no host 
 const out = () => ({ write: vi.fn(async (..._: unknown[]) => {}), setCurrent: vi.fn(async (_: Current | null) => {}) })
 const bot = { sign: -1 as Sign, rank: '5k' }
 const shown = (game: Game, more: Partial<Shown> = {}): Shown => ({ game, bot, clock: null, myRank: '8k', ...more })
+
+describe('endgame practice after the local bot resigns', () => {
+  const original = () => loadSgf('(;SZ[9]KM[0.5]HA[3]PL[B]AB[ba][ab][cb]AW[bb]RU[Japanese]TM[60]PB[Me]PW[Bot]RE[B+R];B[bc]C[Capture])')
+
+  it('offers the continuation for the losing AI only, live and from the library', () => {
+    const g = original(), e = snapshot('ai-original', shown(g), 1000).entry
+    expect(resignedOpponent(g, bot)).toEqual(bot)
+    expect(resignedOpponent(g, null, e)).toEqual(bot)
+    for (const source of ['ogs', 'two', 'file', 'position'] as const) {
+      expect(resignedOpponent(g, null, { ...e, source })).toBeNull()
+    }
+    expect(resignedOpponent(g, null)).toBeNull()
+    expect(resignedOpponent(g, { ...bot, endgamePractice: true })).toBeNull()
+    g.goTo(0)
+    expect(resignedOpponent(g, bot)).toBeNull()
+    g.goTo(1)
+    for (const result of ['W+R', 'B+T', 'B+0.5', undefined]) {
+      g.info.result = result
+      expect(resignedOpponent(g, bot)).toBeNull()
+    }
+    const asWhite = loadSgf('(;SZ[9]RE[W+R];B[bc];W[cc])')
+    expect(resignedOpponent(asWhite, { ...bot, sign: 1 })?.sign).toBe(1)
+  })
+
+  it('keeps captures, turn, rules and opponent in an independently saved and resumable game', () => {
+    const g = original(), before = saveSgf(g)
+    library.bind(g, 'ai-original')
+    const copy = practiseAfterResignation(g, { ...bot, ritual: true, mentor: true, era: 1850 })
+    expect(copy.bot).toEqual({ ...bot, era: 1850, endgamePractice: true })
+    expect(copy.game.info).toMatchObject({ komi: 0.5, rules: 'Japanese', setup: g.info.setup })
+    expect(copy.game.toPlay).toBe(bot.sign)
+    expect(copy.game.board.signMap).toEqual(g.board.signMap)
+    expect(copy.game.board.getCaptures(1)).toBe(1)
+    expect(copy.game.root.data).not.toHaveProperty('TM')
+    expect(copy.game.info.result).toBeUndefined()
+    copy.game.leaf.data.C = ['Practice note']
+    const o = out(), k = keeper(o)
+    k.changed(() => shown(copy.game, { bot: copy.bot })); k.flush()
+    const [id, sgf, e] = o.write.mock.lastCall as [string, string, Entry]
+    expect(id).not.toBe('ai-original')
+    expect(e).toMatchObject({ source: 'ai', endgamePractice: true, handicap: 3 })
+    expect(restore(e.resume!, sgf).bot).toEqual(copy.bot)
+    const reopened = resumeEntry(e, loadSgf(sgf))!
+    expect(reopened).toMatchObject({ bot: copy.bot, clock: null })
+    expect(reopened.game.play(null)).toBe('ok')
+    expect(reopened.game.play(null)).toBe('ok')
+    expect(reopened.game.ended).toBe(true)
+    reopened.game.info.result = 'W+0.5'
+    k.changed(() => shown(reopened.game, { bot: reopened.bot }))
+    expect(o.write.mock.lastCall?.[2]).toMatchObject({ id, result: 'W+0.5', endgamePractice: true })
+    expect(o.setCurrent.mock.lastCall).toEqual([null])
+    expect(saveSgf(g)).toBe(before)
+  })
+})
 
 describe('the writer', () => {
   beforeEach(() => { vi.useFakeTimers() })
