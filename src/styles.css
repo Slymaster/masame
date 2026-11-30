@@ -119,6 +119,9 @@ canvas { display: block; -webkit-tap-highlight-color: transparent }
 @keyframes breathe { 0%, 100% { opacity: 1 } 50% { opacity: .25 } }
 
 .rv { display: flex; flex-direction: column; gap: 8px }
+.first-lesson-offer { padding: 8px 0; border-block: 1px solid var(--rule-2) }
+.first-lesson-offer p { margin: 0 0 6px }
+.first-lesson-offer > div { display: flex; align-items: center; flex-wrap: wrap; gap: 12px }
 .rv .lab { margin-bottom: 0 }
 .rv .state { margin: 0; font-size: 22px }
 
@@ -527,6 +530,10 @@ html[data-skin="laque"] .band b { --c: var(--cl) }
 .decks .say { margin-bottom: 6px }
 .lib { margin-top: 8px }
 .lib-row { flex-direction: column; gap: 3px }
+.lib-item { display: flex; align-items: center; border-bottom: 1px solid var(--line) }
+.lib-item .lib-row { flex: 1; min-width: 0; border-bottom: 0 }
+.lib-delete { flex-shrink: 0; min-height: 44px; padding: 8px; margin-right: 4px }
+.lib-delete:disabled { opacity: .5; cursor: wait }
 .lib-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px }
 .lib-who { display: flex; align-items: baseline; min-width: 0; overflow: hidden }
 .lib-who .who { display: flex; align-items: baseline; font-family: var(--f-title); font-style: italic; font-size: 18px; line-height: 1.2; white-space: nowrap }

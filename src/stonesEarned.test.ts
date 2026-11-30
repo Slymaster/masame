@@ -25,7 +25,7 @@ describe('unlocked', () => {
 
 describe('statsOf', () => {
   it('counts finished games only, and sees a reviewed one', () => {
-    const s = statsOf([...games(10), entry(99)], { streak: 3 }, noDeck)
+    const s = statsOf([...games(10), entry(99), entry(100, { result: 'B+6.5', endgamePractice: true, review: { moments: 1 } })], { streak: 3 }, noDeck)
     expect(s).toEqual({ finished: 10, streak: 3, reviewed: false, tsumego: false })
     expect(statsOf([entry(1, { review: { moments: 4 } })], { streak: 0 }, noDeck).reviewed).toBe(true)
     expect(statsOf(null, { streak: 0 }, noDeck).finished).toBe(0)

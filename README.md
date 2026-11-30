@@ -77,6 +77,7 @@ The board takes the window; beside it, one floating card holds the game. Its hea
 - **The Living Atelier.** A real-time three.js board with physically based wood and stones, light that follows the time of day, two views (Study, and a seated Contemplation view you can turn and zoom with the mouse), and bowls with lids for the spare and captured stones. 9×9, 13×13 and 19×19.
 - **Stones and worlds.** Thirteen stone sets, from Japanese slate and shell to Yunnan yunzi, Korean glass, jade, agate, river pebbles and blown glass, with four more you earn; thirteen décors, from the Atelier to a bamboo garden, a snowy night, a hanok, the Honinbo hall, a terrace above the clouds and the cosmos, where you can lift your eyes to the world beyond the board; three goban shapes (table, legged, folding) in six woods. All in the Workshop, as galleries of pictures, with ready-made moods.
 - **A human opponent.** KataGo with its human SL network imitates a player from 20k to 9d, with optional automatic level adjustment and natural thinking times. Handicap games from 2 to 9 stones, proposed from the gap between your level and the AI's.
+- **Endgame practice.** If your bot resigns, choose **Continue for practice** to play through to counting with the same opponent. My games keeps the original win and the unranked practice game separately.
 - **Masters of an era.** Play the professionals of 1850, 1900, 1935, 1970, 2005 or 2023, as KataGo's human network plays them, with the handicap of the old teaching games, up to nine stones.
 - **The Mentor.** Switch it on, and Masame stops you when a move costs too much (4 points at 19×19, 3 at 13×13, 2 at 9×9): try again, or keep it. A game with the mentor is a lesson, so it never counts toward your rank.
 - **The game in progress survives a restart.** Close Masame in the middle of a game and it reopens on the same position, the clock paused, without asking.
@@ -85,7 +86,7 @@ The board takes the window; beside it, one floating card holds the game. Its hea
 - **Counting.** The engine proposes the dead stones; you correct them with a click.
 - **Free analysis.** Hold A on any position, outside an ongoing OGS game: KataGo's candidate moves appear lettered on the board, with the points each one loses. No win-rate graph.
 - **Online play on OGS.** Ranked games and challenges on [online-go.com](https://online-go.com), with clocks, correspondence included; watch the best live games. Your ongoing and finished OGS games are in My games, and your finished games are reviewed automatically.
-- **Rules and records.** Captures, ko, suicide, pass, undo, move navigation, variations, autoplay, a byo-yomi clock for local games, and SGF open and save that keep variations and comments.
+- **Rules and records.** Captures, ko, suicide, pass, undo, move navigation, variations, autoplay, a byo-yomi clock for local games, and SGF open and save that keep variations and comments. When studying a game, scroll up over the board to step back and down to step forward along the selected variation, in 2D or in the 3D Study view.
 
 ### Learn
 
@@ -104,6 +105,7 @@ The board takes the window; beside it, one floating card holds the game. Its hea
 ### My games
 
 - **The library.** Every game you play against the AI or between two players, your OGS games, the positions you save and the files you review are kept on your machine, with their result, the rank read in your moves, their key moments and your scores. Filter by source, search by opponent, open one with a click. Your ongoing OGS games come first, the ones where it's your move on top.
+- **Delete a local game.** My games offers a separate Delete action with confirmation. The game and its analysis are removed; existing exercises, spaced repetition and earned rewards stay. Deleting an OGS copy leaves the server game untouched, and an explicit import can restore a local copy.
 - **Game review.** Up to three moments where a move cost the most points, each a short lesson: find the punishment yourself, see it, then see the better move. After a game against the AI, or at any time in a two-player or SGF game. It runs locally, in about a minute. From a key moment you can also try your own continuation, and KataGo answers. Every finished game is also read in the background, on your machine, as soon as the engine is free, and its key moments join your exercises without a click.
 - **Every move weighed.** After a review, each move gets a verdict from Brilliant to Blunder, judged by the winning chances it gives away at each player's level, as chess.com does for chess. The game report gives each player's accuracy; a seal on the board, a band on the track, KataGo's line and Retry take you to the moves that mattered. For your games, OGS games, SGF files and the Classics.
 - **Replay from memory.** The board empties and you replay the game, both sides, move by move; after a second miss the move is shown. Your score joins the game in My games.
@@ -120,6 +122,7 @@ The board takes the window; beside it, one floating card holds the game. Its hea
 - **The opponent's hand.** In the Contemplation view, against the AI, your opponent's hand takes a stone from the bowl and places it. On by default, it can be turned off in the Workshop. The model's credits: [src-tauri/assets/hand/CREDITS.md](src-tauri/assets/hand/CREDITS.md).
 - **Two languages.** Entirely in French and English, following the system language, switchable in the app.
 - **A 2D light mode.** A Canvas board, used automatically when the 3D renderer is unavailable.
+- **Remembered coordinates.** The board button and C shortcut share one preference, kept across games and restarts in both board renderers.
 
 ## Status
 
@@ -127,7 +130,7 @@ Masame is young, and honest about it.
 
 - **macOS, Apple Silicon** works today. The engine is a self-contained KataGo 1.18.2 (Metal) with static dependencies; it needs macOS 13 or later and no Homebrew libraries at run time.
 - **macOS, Intel**: the same app with KataGo 1.18.2 built for OpenCL, with automatic CPU fallback; macOS 13 or later. A preview.
-- **Windows** support is written — the code, the NSIS installer and a KataGo OpenCL build with automatic CPU fallback — and built by GitHub Actions. The installer is available as a preview, not yet tested on real hardware.
+- **Windows**: the NSIS installer, installed interface, reinstallation and updater are exercised in GitHub Actions with real CPU KataGo analysis. The app records startup failures and waits for the engine to exit before an update replaces its files. It remains an unsigned preview; the reported Avira detection and GPU execution on user hardware are not validated.
 - **Linux, x86_64**: an AppImage, a .deb and an .rpm, built on Ubuntu 22.04 by GitHub Actions, with KataGo 1.18.2 compiled from source (OpenCL, with automatic CPU fallback). Also a preview.
 
 **Download** the latest version from the [releases page](https://github.com/Slymaster/masame/releases/latest): a DMG for macOS (Apple Silicon, or Intel: the `x64` DMG), an installer for Windows (x64), and an AppImage, a .deb and an .rpm for Linux (x86_64). The macOS build is signed and notarized by Apple, so it opens without a warning. The Windows build is not signed yet: when SmartScreen appears, click **More info**, then **Run anyway**.
@@ -186,7 +189,7 @@ OGS doesn't allow engine help during a game, so while an OGS game is going on, L
 
 ## Roadmap
 
-The foundations, the 3D Living Atelier and the teacher are in place, with the OGS client. Version 0.3 added the joseki trainer, variations and autoplay; version 0.4 read your games: the automatic review, exercises from your games, your rank read in your moves, the daily ritual, handicap, free analysis, a local clock and the postcard. Version 0.5 makes your lessons from your games: the library, tsumego, counting, replay from memory and the Classics, with the Masters of an era, the mentor, the position editor and the kifu. Version 0.6 brings stones and worlds: thirteen stone sets, thirteen décors and three goban shapes in six woods. Version 0.7 weighs every move of a reviewed game, as chess.com does, and gives the AI a hand that places its stones. Next comes Masame on Android, as a beta, and a signed Windows installer. The full plan and its reasoning are in [docs/proposal.en.md](docs/proposal.en.md) (in French: [docs/proposition.md](docs/proposition.md)).
+The foundations, the 3D Living Atelier and the teacher are in place, with the OGS client. Version 0.3 added the joseki trainer, variations and autoplay; version 0.4 read your games: the automatic review, exercises from your games, your rank read in your moves, the daily ritual, handicap, free analysis, a local clock and the postcard. Version 0.5 makes your lessons from your games: the library, tsumego, counting, replay from memory and the Classics, with the Masters of an era, the mentor, the position editor and the kifu. Version 0.6 brings stones and worlds: thirteen stone sets, thirteen décors and three goban shapes in six woods. Version 0.7 weighs every move of a reviewed game, as chess.com does, and gives the AI a hand that places its stones. Version 0.8 adds confirmed deletion from the library, remembers board coordinates and improves Windows startup and update reliability. The [0.8.1 release notes](docs/release-notes/v0.8.1.md) cover joseki feedback, SGF collections, review rules and resuming a game. Version 0.9 adds first lessons for joseki and fuseki, endgame practice after bot resignation, and wheel navigation through variations. See the [0.9.0 release notes](docs/release-notes/v0.9.0.md). OGS on phones remains outside this release. Next comes Masame on Android, as a beta, and a signed Windows installer. The full plan and its reasoning are in [docs/proposal.en.md](docs/proposal.en.md) (in French: [docs/proposition.md](docs/proposition.md)).
 
 ## Credits
 
