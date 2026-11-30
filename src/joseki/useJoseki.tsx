@@ -13,6 +13,7 @@ import { gtp } from '../katago'
 import { Seg } from '../Seg'
 import { deckStep } from '../today/ritual'
 import { loadJoseki, nearestProfile, reach, TAG, validate, type Book, type JosekiDb } from './db'
+import { useFirstLesson } from './firstLesson'
 import { review } from './fsrs'
 import {
   answer, contextOf, continuation, correctMoves, counts, exploreOf, focus, isTenuki as tenukiIn, nextCard, node, pathTo, position, programme, randomOrient, reply, retryAnswer,
@@ -50,6 +51,8 @@ export function useJoseki({ book = 'joseki', setBook, view, open, preload, setOp
     : { title: t.joseki, loading: t.jLoading, failed: t.jFailed, root: t.jCorner, exploreNote: t.jExploreNote, context: t.jContext, help: t.jPractiseHelp, resetAsk: t.jResetAsk, fileName: t.jFileName, notInBook: t.jNotInBook, askPunish: t.jAskPunish }
   const [tab, setTab] = useState<Tab>('explore')
   const [db, setDb] = useState<JosekiDb | null>(null)
+  const { invitation, lesson, leave } = useFirstLesson(book, db, open)
+  const inFirstLesson = lesson !== null
   const [error, setError] = useState<unknown>(null)
   const [ex, setEx] = useState<{ path: Path; line: boolean }>({ path: { root: 0, picks: [] }, line: false })
   const [line, setLine] = useState<Line | null>(null)
@@ -74,7 +77,7 @@ export function useJoseki({ book = 'joseki', setBook, view, open, preload, setOp
 
   // the opponent's answer, then any replayed line (punishment, continuation), one stone at a time
   useEffect(() => {
-    if (!open || !db || !line || (line.phase !== 'reply' && !replaying)) return
+    if (!open || inFirstLesson || !db || !line || (line.phase !== 'reply' && !replaying)) return
     const id = setTimeout(() => {
       if (line.phase === 'reply') {
         const next = reply(db, line, p, Math.random), m = shown(walk(db, next.path).moves, line.o).at(-1)!
@@ -87,7 +90,7 @@ export function useJoseki({ book = 'joseki', setBook, view, open, preload, setOp
       } else setReplaying(false)
     }, line.phase === 'reply' ? REPLY_MS : REPLAY_MS)
     return () => clearTimeout(id)
-  }, [open, db, line, replaying, p, view])
+  }, [open, inFirstLesson, db, line, replaying, p, view])
 
   const now = Date.now(), fresh = store.p.day === today(now) ? store.p.fresh : 0
   const newLine = () => {
@@ -101,7 +104,7 @@ export function useJoseki({ book = 'joseki', setBook, view, open, preload, setOp
   const close = () => setOpen(false)
   /** The daily ritual's step (and Travailler › Opening): the Practise tab, a line started at once, or as soon as the book is loaded. */
   const [queued, setQueued] = useState(false)
-  const practise = () => { setTab('practise'); if (db) newLine(); else setQueued(true) }
+  const practise = () => { leave(); setTab('practise'); if (db) newLine(); else setQueued(true) }
   useEffect(() => { if (queued && db && R) { setQueued(false); newLine() } }, [queued, db, R]) // eslint-disable-line react-hooks/exhaustive-deps
   const left = db && counts(db, store.p.cards, fresh, now), todayStep = left && deckStep(store.p.cards, left.due + left.fresh, now) // null until loaded
   const none = { open, toggle, close, play: () => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null, today: todayStep, practise, counts: left, failed: !!error }
@@ -121,6 +124,7 @@ export function useJoseki({ book = 'joseki', setBook, view, open, preload, setOp
   // ---------- Explore ----------
   const EXPLORE = exploreOf(db)
   const goEx = (path: Path) => { setEx({ path, line: false }); setSay(null) }
+  if (lesson) return { ...none, play: lesson.play, board: lesson.board, note: lesson.note, body: lesson.body(goEx), acts, keys: muted }
   const exW = walk(db, ex.path), exNode = db.nodes[node(exW)], exEdges = exNode.e
   const exLetters = new Map<number, string>() // edge index → its marker letter
   // mirror twins (two moves, one position up to symmetry) share one child: one row, one letter, their frequencies summed
@@ -227,6 +231,7 @@ export function useJoseki({ book = 'joseki', setBook, view, open, preload, setOp
     <section className="rv jt" aria-label={T.title}>
       <div className="lab"><span>{T.title}</span><span>{lens}</span></div>
       {setBook && <Seg label={t.fFamily} value={book} options={[['joseki', t.joseki], ['fuseki', t.fuseki]]} set={setBook} />}
+      {tab === 'explore' && invitation}
       <Seg label={T.title} value={tab} options={[['explore', t.jTabs.explore], ['practise', t.jTabs.practise], ...fuseki ? [] : [['programme', t.jTabs.programme] as [Tab, string]]]} set={v => { setTab(v); setSay(null) }} />
       <div className="field">
         <span>{t.myLevel}</span>
