@@ -303,6 +303,22 @@ export const fr: Dict = {
   jStart: 'Commencer', jNextLine: 'Séquence suivante', jContinuation: 'Voir la suite de KataGo',
   jProgress: (due: number, fresh: number) => `${f.plural(due, 'carte', 'cartes')} à revoir · encore ${f.num(fresh)} nouvelles aujourd’hui`,
   jDone: 'Plus rien à revoir aujourd’hui. Explore, ou reviens demain.',
+  firstLesson: {
+    open: 'Première leçon', start: 'Essayer la première leçon', skip: 'Passer', exit: 'Quitter la leçon',
+    hint: 'Voir un indice', playHint: (coord: string) => `Jouer en ${coord}`,
+    tryAt: (coord: string) => `Essaie le point A en ${coord}. Tu peux le jouer sur le goban.`,
+    complete: 'Première leçon terminée.', explore: 'Explorer cette position',
+    joseki: {
+      intro: 'Un joseki est une séquence de coups dans un coin. Essaie de répondre à une invasion.',
+      task: 'Tu joues Noir. Blanc s’est glissé entre ta pierre et le coin. Pose une pierre noire au contact de Blanc pour lui bloquer un côté.',
+      result: 'Tu as bloqué un côté. Blanc peut encore s’étendre de l’autre. Dans Explorer, les lettres indiquent les suites possibles.',
+    },
+    fuseki: {
+      intro: 'Le fuseki est l’ouverture sur tout le goban. Essaie de choisir un coin pour ta première pierre.',
+      task: 'Tu joues Blanc. Noir a pris un coin. Pose ta première pierre près d’un coin libre pour y prendre de la place.',
+      result: 'Blanc s’est installé dans un autre coin. Dans Explorer, choisis une lettre pour voir où Noir peut jouer ensuite.',
+    },
+  },
   jAsk: (s: number) => `${color(s)} joue. À toi ?`,
   jAskPunish: (loss: number) => `Ton adversaire sort du joseki (−${pts(loss)}). Punis-le.`,
   jGood: 'Juste. ', jHard: 'Jouable, mais pas le meilleur. ',

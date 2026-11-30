@@ -302,6 +302,22 @@ export const en = {
   jStart: 'Start practising', jNextLine: 'Next line', jContinuation: 'See KataGo’s continuation',
   jProgress: (due: number, fresh: number) => `${f.plural(due, 'card', 'cards')} due · ${f.num(fresh)} new left today`,
   jDone: 'Nothing left to practise today. Explore, or come back tomorrow.',
+  firstLesson: {
+    open: 'First lesson', start: 'Try the first lesson', skip: 'Skip', exit: 'Leave the lesson',
+    hint: 'Show a hint', playHint: (coord: string) => `Play at ${coord}`,
+    tryAt: (coord: string) => `Try A at ${coord}. You can play it on the board.`,
+    complete: 'First lesson complete.', explore: 'Explore from here',
+    joseki: {
+      intro: 'A joseki is a sequence of moves in one corner. Try responding to a corner invasion.',
+      task: 'You are Black. White has slipped between your stone and the corner. Place a black stone next to White to block one side.',
+      result: 'You blocked one side. White can still extend along the other. In Explore, the letters show how the sequence can continue.',
+    },
+    fuseki: {
+      intro: 'Fuseki is the opening on the whole board. Try choosing a corner for your first stone.',
+      task: 'You are White. Black has taken a corner. Place your first stone near an empty corner to claim room of your own.',
+      result: 'White now has a foothold in another corner. In Explore, try a letter to see where Black might play next.',
+    },
+  },
   jAsk: (s: number) => `${color(s)} to play. Your move?`,
   jAskPunish: (loss: number) => `Your opponent left the book (−${pts(loss)}). Punish it.`,
   jGood: 'Right. ', jHard: 'Playable, not the best. ',

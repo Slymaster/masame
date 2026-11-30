@@ -3,6 +3,29 @@ import { loadSettings } from './App'
 
 const saved = (s: object | null) => vi.stubGlobal('localStorage', { getItem: () => s && JSON.stringify(s), setItem() {} })
 
+describe('the bot resignation setting', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  it('defaults to off in a fresh profile', () => {
+    saved(null)
+    expect(loadSettings().botResign).toBe(false)
+  })
+  it.each([{}, { botResign: true }, { botResign: false }])('migrates older profiles once: %j', old => {
+    const otherSettings = { lang: 'fr', langChosen: true, renderer: '2d', coords: false }
+    saved({ ...otherSettings, ...old })
+    const migrated = loadSettings()
+    expect(migrated).toMatchObject({ ...otherSettings, botResign: false })
+
+    saved({ ...migrated, botResign: true })
+    const restarted = loadSettings()
+    expect(restarted.botResign).toBe(true)
+    saved(restarted)
+    expect(loadSettings()).toMatchObject({ ...otherSettings, botResign: true })
+
+    saved({ ...restarted, botResign: false })
+    expect(loadSettings().botResign).toBe(false)
+  })
+})
+
 describe('the board coordinates setting', () => {
   afterEach(() => { vi.unstubAllGlobals() })
   it('defaults to visible in a new or existing profile without the preference', () => {

@@ -119,6 +119,9 @@ canvas { display: block; -webkit-tap-highlight-color: transparent }
 @keyframes breathe { 0%, 100% { opacity: 1 } 50% { opacity: .25 } }
 
 .rv { display: flex; flex-direction: column; gap: 8px }
+.first-lesson-offer { padding: 8px 0; border-block: 1px solid var(--rule-2) }
+.first-lesson-offer p { margin: 0 0 6px }
+.first-lesson-offer > div { display: flex; align-items: center; flex-wrap: wrap; gap: 12px }
 .rv .lab { margin-bottom: 0 }
 .rv .state { margin: 0; font-size: 22px }
 
