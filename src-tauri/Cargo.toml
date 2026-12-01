@@ -17,13 +17,19 @@ tauri-plugin-fs = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "stream"] }
-futures-util = { version = "0.3", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 sha2 = "0.10"
 getrandom = "0.4" # PKCE verifier and OAuth state
 base64 = "0.23"
 # OGS tokens in the OS keychain. Linux: the blocking libdbus Secret Service client (libdbus is already linked by tao), not the zbus one, which brings its own runtime.
 keyring = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service"] }
 tokio = { version = "1", features = ["process", "io-util", "sync", "fs", "macros", "rt-multi-thread", "time", "net"] }
+# Remote KataGo over a WebSocket (src/remote.rs). TLS (wss://) is ours, below: the same stack as reqwest's.
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+
+# IPv4-first lookup of mDNS (.local) hosts for the remote engine; already in the dependency tree via tokio.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 # Self-update and OGS notifications: desktop only (the stores update the phone apps; OGS is off on phones).
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
@@ -31,10 +37,16 @@ tauri-plugin-updater = { version = "~2.13", default-features = false, features =
 tauri-plugin-notification = "2"
 
 # TLS: rustls everywhere but iOS, where Apple's TLS keeps the app on the OS's encryption only (export compliance).
+# The remote engine's wss:// uses the same: rustls with the OS's verifier (aws-lc-rs, as reqwest's), Apple's TLS on iOS.
 [target.'cfg(not(target_os = "ios"))'.dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false }
+rustls-platform-verifier = "0.7"
 [target.'cfg(target_os = "ios")'.dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
+tokio-native-tls = "0.3"
 # App activity observers and the iCloud backup flag (src/ios.rs); already in the dependency tree via tao.
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSError", "NSNotification", "NSOperation", "NSString", "NSURL", "NSValue"] }
 block2 = "0.6"
@@ -43,7 +55,6 @@ block2 = "0.6"
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-opener = "2"
 [target.'cfg(target_os = "android")'.dependencies]
-rustls-platform-verifier = "0.7"
 jni = { version = "0.22", default-features = false }
 ndk-context = "0.1"
 
@@ -59,4 +70,9 @@ tauri-plugin-single-instance = "2"
 
 # The mock runtime, for the (ignored) TLS test that runs the updater next to our own client.
 [dev-dependencies]
+tempfile = "3"
 tauri = { version = "2", features = ["test"] }
+
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dev-dependencies]
+# A throwaway CA and server certificates for the remote engine's wss:// tests.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
