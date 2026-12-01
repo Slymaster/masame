@@ -9,17 +9,21 @@ import { askFirst } from './files'
 import { modelStatus, setupStatus } from './networkPlan'
 import { Plate } from './today/Activities'
 
+import type { RemoteState } from './remoteEngine'
+import { RemoteEngineRows } from './RemoteEngineRows'
+
 interface Props {
   nets: NetState | null; progress: Record<string, Progress>; onClose: () => void; onChanged: () => void; opener: HTMLElement | null
   damaged: ReadonlySet<string>; checkedModel: (name: string, valid: boolean) => void
   game?: { configure: () => void; size: number }; scanError: string | null
+  remote: RemoteState | null
 }
 
 const link = (which: string) => (e: React.MouseEvent) => { e.preventDefault(); void call('open_link', { which }) }
 const label = (e: NetEntry) => pick(t.labels, e.key) ?? e.name
 const size = (n: number) => n > 0 && n < 500_000 ? '< ' + t.mb(1_000_000) : t.mb(n)
 
-export function Networks({ nets, progress, onClose, onChanged, opener, scanError, game, damaged, checkedModel }: Props) {
+export function Networks({ nets, progress, onClose, onChanged, opener, remote, scanError, game, damaged, checkedModel }: Props) {
   const [entries, setEntries] = useState<NetEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
@@ -46,7 +50,12 @@ export function Networks({ nets, progress, onClose, onChanged, opener, scanError
     )
   })
   return (
-    <Sheet title={game ? (ui('Jouer contre l’IA', 'Play against AI', 'Jugar contra la IA', 'Jogar contra a IA')) : t.networks} onClose={onClose} opener={opener}>
+    <Sheet title={game ? (ui('Jouer contre l’IA', 'Play against AI', 'Jugar contra la IA', 'Jogar contra a IA')) : t.engine} onClose={onClose} opener={opener}>
+      {!game && <>
+        {remote && <RemoteEngineRows state={remote} />}
+        <h3 className="sheet-sub">{t.networks}</h3>
+        {remote && remote.link.state !== 'off' && <p className="quiet" role="note">{t.networksLocalOnly}</p>}
+      </>}
       {scanError && <p className="net-err" role="alert">{scanError} <button className="link" onClick={onChanged}>{t.retry}</button></p>}
       {!entries && !error && <p className="quiet">{t.loading}</p>}
       {entries && nets && !scanError && <OfflinePlay entries={entries} nets={nets} progress={progress} onChanged={onChanged} game={game} damaged={damaged} />}

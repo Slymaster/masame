@@ -33,6 +33,7 @@ import { RuleOptions, areaTally } from './RuleOptions'
 import { analysisRulesLabel, canCountLocally, gameRules, localRules, scoringMethod, validKomi, type LocalRules } from './rules'
 import { Game, type GameNode, type Move, type Sign, type Vertex } from './game'
 import { analyze, call, candidates, gtp, inTauri, on, type Analysis, type EngineStatus, type NetState, type Progress } from './katago'
+import { remoteSuffix, useRemoteEngine } from './remoteEngine'
 import { Networks } from './Networks'
 import { PlaySetup } from './PlaySetup'
 import { handMove, handWanted, loadHand } from './opponentHand'
@@ -355,6 +356,8 @@ export function App() {
   const [clockPaused, setClockPaused] = useState(false) // a restored game's clock waits for the next move
 
   const [engine, setEngine] = useState<EngineStatus>({ state: 'stopped' })
+  // the remote KataGo (off by default): its setting, and a one-off note when the answering engine changes
+  const remote = useRemoteEngine((n, host) => setNote(short(d => (n === 'fallback' ? d.remoteNoticeFallback(host) : d.remoteNoticeBack(host)))))
   const [nets, setNets] = useState<NetState | null>(null)
   const [progress, setProgress] = useState<Record<string, Progress>>({})
   const [firstPlay] = useState(settings.opponent === 'ai')
@@ -1650,13 +1653,15 @@ export function App() {
   // tuning progress: outside the key (no re-fade per update) and aria-hidden (announced once)
   const tuned = message === t.tuningCaption && engine.state === 'tuning' ? t.tuningProgress(engine.step, engine.done, engine.total)
     : review && message === t.reading ? t.percent(review.pct) : ''
-  const engineLine = !inTauri() ? t.engineInAppOnly
+  const localLine = !inTauri() ? t.engineInAppOnly
     : engine.state === 'error' ? failureText(engine.error)
     : engine.state === 'starting' ? t.engineStarting
     : engine.state === 'tuning' ? t.engineTuning(engine.step, engine.done, engine.total)
     : engine.state === 'warming' ? t.engineWarming
     : !canAnalyze ? t.noAnalysisNet
     : `${engine.state === 'ready' ? t.engineReady : t.engineIdle} · ${pick(t.labels, nets?.activeKey ?? '') ?? nets?.active}`
+  const remoteNow = remoteSuffix(remote, t) // only with a remote engine enabled: the line is otherwise unchanged
+  const engineLine = remoteNow ? `${localLine} · ${remoteNow}` : localLine
   // A promised ClipboardItem first: WebKit refuses a clipboard write made after an await, outside the click; older
   // WebKitGTK lacks it, and may accept the plain write.
   const copyDiagnostics = async () => {
@@ -2265,7 +2270,7 @@ export function App() {
         source={exportGame.root.data.EV?.[0] || (ws.open ? 'Masame' : online ? `online-go.com/game/${online.id}` : bot ? t.kifuVsAi : 'Masame')} />}
       {cl.sheet}
       {!isMobile && inUpdate(upd) && <UpdateProgress phase={upd} />}
-      {sheet === 'nets' && <Networks nets={nets} progress={progress} onClose={closeNets} onChanged={refreshNets} opener={opener.current}
+      {sheet === 'nets' && <Networks remote={remote} nets={nets} progress={progress} onClose={closeNets} onChanged={refreshNets} opener={opener.current}
         scanError={scanError} damaged={damaged} checkedModel={checkedModel}
         game={netsFrom.current === 'game' || netsFrom.current === 'welcome' ? { size: nextSize, configure: setupGame } : undefined} />}
     </>
