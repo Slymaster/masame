@@ -7,9 +7,10 @@ vi.mock('./katago', () => ({
   call: async (cmd: string, args?: unknown) => { bridge.calls.push([cmd, args]); return bridge.reply },
 }))
 
-import { REMOTE_URL_PLACEHOLDER, remoteSuffix, linkNotice, loadRemote, observeRemote, remoteHost, saveRemote, urlProblem, type RemoteLink, type RemoteState } from './remoteEngine'
+import { REMOTE_URL_PLACEHOLDER, engineAvailability, settingsEngineLine, remoteSuffix, linkNotice, loadRemote, observeRemote, remoteHost, saveRemote, urlProblem, type RemoteLink, type RemoteState } from './remoteEngine'
 import { remoteLine } from './RemoteEngineRows'
 import { dicts } from './i18n'
+import { countingMethod } from './scoring'
 
 describe('the remote engine setting', () => {
   beforeEach(() => { bridge.calls = [] })
@@ -89,6 +90,75 @@ describe('which engine answers', () => {
   })
 })
 
+describe('engine availability', () => {
+  const url = 'ws://host'
+  const connected = (human?: boolean): RemoteState => ({ enabled: true, url, link: { state: 'connected', url, server: { human } } })
+  const local = { active: 'main', activeKey: null, human: 'human', installed: [{ name: 'human', bytes: 1, complete: true }], downloading: [] }
+
+  it('offers analysis and human play with only a remote, according to its advertised models', () => {
+    expect(engineAvailability(null, connected(true))).toEqual({ canAnalyze: true, canPlayAI: true })
+    expect(engineAvailability(null, connected())).toEqual({ canAnalyze: true, canPlayAI: true })
+    expect(engineAvailability(null, connected(false))).toEqual({ canAnalyze: true, canPlayAI: false })
+    expect(engineAvailability(null, { enabled: true, url, link: { state: 'fallback', url, error: { code: 'remote_lost' } } }))
+      .toEqual({ canAnalyze: false, canPlayAI: false })
+  })
+
+  it('keeps confirmed capabilities through brief reconnects and expires them once per outage', () => {
+    vi.useFakeTimers()
+    const update = vi.fn<(s: RemoteState) => void>()
+    const stop = observeRemote(update, () => {})
+    const emit = (s: RemoteState) => bridge.listener!(s)
+    const current = () => engineAvailability(null, update.mock.lastCall![0])
+    const down: RemoteState = { enabled: true, url, link: { state: 'fallback', url, error: { code: 'remote_lost' } } }
+    try {
+      emit(connected(false))
+      emit(down)
+      expect(current()).toEqual({ canAnalyze: true, canPlayAI: false })
+      vi.advanceTimersByTime(20_000)
+      emit({ ...down, link: { state: 'connecting', url } })
+      emit(down)
+      vi.advanceTimersByTime(10_000)
+      expect(current()).toEqual({ canAnalyze: false, canPlayAI: false })
+      emit(connected(true))
+      emit(down)
+      expect(current().canPlayAI).toBe(true)
+      emit({ ...down, url: 'wss://another.invalid', link: { state: 'connecting', url: 'wss://another.invalid' } })
+      expect(current().canPlayAI).toBe(false)
+      emit(connected(true))
+      emit(down)
+      emit(connected(true))
+      vi.advanceTimersByTime(30_000)
+      expect(current().canPlayAI).toBe(true)
+    } finally { stop(); vi.useRealTimers() }
+  })
+
+  it('allows a manual count after two passes once the remote-only grace period expires', () => {
+    vi.useFakeTimers()
+    const count = vi.fn()
+    const stop = observeRemote(state => {
+      const { canAnalyze } = engineAvailability(null, state)
+      count(countingMethod(canAnalyze, state.link.state !== 'connected'))
+    }, () => {})
+    const down: RemoteState = { enabled: true, url, link: { state: 'fallback', url, error: { code: 'remote_lost' } } }
+    try {
+      bridge.listener!(down)
+      expect(count).toHaveBeenLastCalledWith('manual') // offline at launch
+      bridge.listener!(connected(true))
+      expect(count).toHaveBeenLastCalledWith('estimate')
+      bridge.listener!(down)
+      expect(count).toHaveBeenLastCalledWith('wait')
+      vi.advanceTimersByTime(30_000)
+      expect(count).toHaveBeenLastCalledWith('manual')
+    } finally { stop(); vi.useRealTimers() }
+  })
+
+  it('keeps local human fallback available only with both local models', () => {
+    expect(engineAvailability(local, connected(false)).canPlayAI).toBe(true)
+    expect(engineAvailability({ ...local, active: null }, connected(false)).canPlayAI).toBe(false)
+    expect(engineAvailability(local, null)).toEqual({ canAnalyze: true, canPlayAI: true })
+  })
+})
+
 describe('Settings’ engine line', () => {
   const url = 'ws://katago-server.local:8050'
   const line = (state: RemoteState | null, d = dicts.en) => ['Engine ready · Balanced', remoteSuffix(state, d)].filter(Boolean).join(' · ')
@@ -97,6 +167,16 @@ describe('Settings’ engine line', () => {
     expect(line(null)).toBe('Engine ready · Balanced')
     expect(line({ enabled: false, url, link: { state: 'off' } })).toBe('Engine ready · Balanced')
     expect(line({ enabled: true, url: '  ', link: { state: 'off' } })).toBe('Engine ready · Balanced')
+  })
+
+  it.each(['en', 'fr'] as const)('describes a remote-only engine and shows the local network hint on loss (%s)', lang => {
+    const d = dicts[lang]
+    const up: RemoteState = { enabled: true, url, link: { state: 'connected', url } }
+    const down: RemoteState = { ...up, link: { state: 'fallback', url, error: { code: 'remote_lost' } } }
+    expect(settingsEngineLine(d.noAnalysisNet, up, null, d)).toBe(d.remoteShort.connected)
+    expect(settingsEngineLine(d.noAnalysisNet, up, true, d)).toBe(`${d.remoteOnly} · ${d.remoteShort.connected}`)
+    expect(settingsEngineLine(d.noAnalysisNet, down, true, d)).toBe(`${d.noAnalysisNet} · ${d.remoteDown}`)
+    expect(settingsEngineLine(d.engineReady, down, false, d)).toBe(`${d.engineReady} · ${d.remoteShort.fallback}`)
   })
 
   it('says briefly how the remote engine is doing, without the model', () => {

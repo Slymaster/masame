@@ -25,10 +25,10 @@ export function Networks({ nets, progress, onClose, onChanged, opener, remote }:
 
   return (
     <Sheet title={t.engine} onClose={onClose} opener={opener}>
-      {remote && <RemoteEngineRows state={remote} />}
+      {remote && <RemoteEngineRows state={remote} nets={nets} />}
       <h3 className="sheet-sub">{t.networks}</h3>
-      {remote && remote.link.state !== 'off' && <p className="quiet" role="note">{t.networksLocalOnly}</p>}
-      <p className="quiet">{t.humanRequired}</p>
+      {remote && remote.link.state !== 'off' && nets?.active && <p className="quiet" role="note">{t.networksLocalOnly}</p>}
+      <p className="quiet">{remote?.enabled && !nets?.active ? t.localNetworksHelp : t.humanRequired}</p>
       {error && <p className="note">{error}</p>}
       {!entries && !error && <p className="quiet">{t.loading}</p>}
       {entries && (['recommended', 'current'] as const).map(id => {

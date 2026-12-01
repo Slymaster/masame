@@ -10,7 +10,7 @@ import { askFirst, confirmDiscard, openSgfFile, readDroppedSgf, savePngFile, sav
 import { analysisRulesLabel, canCountLocally } from './rules'
 import { Game, type GameNode, type Move, type Sign, type Vertex } from './game'
 import { analyze, call, candidates, gtp, inTauri, on, type Analysis, type EngineStatus, type NetState, type Progress } from './katago'
-import { remoteSuffix, useRemoteEngine } from './remoteEngine'
+import { engineAvailability, settingsEngineLine, useRemoteEngine } from './remoteEngine'
 import { Networks } from './Networks'
 import { handMove, handWanted, loadHand } from './opponentHand'
 import type { OpponentHand } from './board3d/hand'
@@ -27,7 +27,7 @@ import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { Timeline } from './Timeline'
 import { cardSkin, LOOKS, readyDecors } from './board3d/logic'
-import { noDead, score, suggestDead, toggleDead, type Dead } from './scoring'
+import { countingMethod, noDead, score, suggestDead, toggleDead, type Dead } from './scoring'
 import { sgfGameCount, loadSgf, MAX_SGF, readResult, resignResult, saveSgf, scoreResult, timeResult } from './sgf'
 import { failureText, LocalizedError, pick, setLang, storedLang, t, type Lang, type Msg } from './i18n'
 import type { Decor } from './board3d/decors'
@@ -285,8 +285,10 @@ export function App() {
 
   const [engine, setEngine] = useState<EngineStatus>({ state: 'stopped' })
   // the remote KataGo (off by default): its setting, and a one-off note when the answering engine changes
-  const remote = useRemoteEngine((n, host) => setNote(short(d => (n === 'fallback' ? d.remoteNoticeFallback(host) : d.remoteNoticeBack(host)))))
   const [nets, setNets] = useState<NetState | null>(null)
+  const noLocal = nets && !nets.active
+  const remote = useRemoteEngine((n, host) => setNote(short(d => n === 'reconnected' ? d.remoteNoticeBack(host)
+    : nets?.active ? d.remoteNoticeFallback(host) : d.remoteNoticeDown(host))))
   const [progress, setProgress] = useState<Record<string, Progress>>({})
   // the four doors' sheets (play, learn, games, settings), Share, and 'atelier': Settings scrolled to its Atelier section
   const [sheet, setSheet] = useState<'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
@@ -322,18 +324,19 @@ export function App() {
     return () => { subs.forEach(s => s.then(off => off())) }
   }, [refreshNets])
 
-  const canAnalyze = !!nets?.active
-  const canPlayAI = canAnalyze && !!nets?.installed.some(i => i.complete && i.name === nets.human)
+  const { canAnalyze, canPlayAI } = engineAvailability(nets, remote)
+  const connected = remote?.link.state === 'connected'
+  const waitingForRemote = noLocal === true && !!remote?.enabled && !connected
   const engineBusy = engine.state === 'starting' || engine.state === 'tuning' || engine.state === 'warming'
 
   // Start the engine a few seconds after launch when an AI game is likely, so a first-run OpenCL tuning (minutes)
   // happens while the player sets up rather than on the bot's first move.
   const earlyStart = useRef(false)
   useEffect(() => {
-    if (earlyStart.current || settings.opponent !== 'ai' || !canPlayAI) return
+    if (earlyStart.current || settings.opponent !== 'ai' || !canPlayAI || waitingForRemote) return
     const id = setTimeout(() => { earlyStart.current = true; call('engine_start').catch(() => {}) }, 5000) // errors arrive as engine-status
     return () => clearTimeout(id)
-  }, [settings.opponent, canPlayAI])
+  }, [settings.opponent, canPlayAI, waitingForRemote])
 
   // The opponent's hand (desktop, on by default): hand.ts and the built-in model, loaded the first time it could play
   // (handWanted); the bot's moves use it in Contemplation (see botTurn)
@@ -447,7 +450,7 @@ export function App() {
   }
   const keep = useRef(keepRank)
   keep.current = keepRank
-  const bgFree = canAnalyze && engine.state !== 'error' && !thinking && !review && !panel && !ongoing && !joining && !playingLocal && !auto && !held
+  const bgFree = canAnalyze && !waitingForRemote && (connected || engine.state !== 'error') && !thinking && !review && !panel && !ongoing && !joining && !playingLocal && !auto && !held
   const ar = useAutoReview({
     free: bgFree,
     ask: (g, q) => analyze(g, { ...q, priority: -1 }), // KataGo serves higher priorities first: the bot, the trainers jump the queue
@@ -492,7 +495,7 @@ export function App() {
   useEffect(() => setRitualSaid(null), [panel])
   // the ritual's joseki or fuseki step: the fuseki only once its book is loaded (a book still loading may turn out missing)
   const opening = ft.counts && openingBook(weakest(ex.games)) === 'fuseki' ? 'fuseki' : 'joseki'
-  const netsUnknown = inTauri() && !nets // at launch: the steps needing a net are neither done nor off yet
+  const netsUnknown = inTauri() && !nets && !connected // at launch: the steps needing a net are neither done nor off yet
   const td = useToday({
     blocked: ongoing || !!review,
     // the exercises step: a hand of exercises, then two positions to count when your reviewed games give some
@@ -897,7 +900,7 @@ export function App() {
   }
   // the local clock runs for the side to move at the end of the line; stopped after two passes, once decided, under a trainer
   const tail = game.moves.slice(-2), endTurn = (game.moves.length ? -game.moves.at(-1)!.sign : game.info.firstSign) as Sign
-  const clockTurn = result || panel || tail.length === 2 && tail.every(m => !m.vertex) || clockPaused ? null : endTurn
+  const clockTurn = result || panel || tail.length === 2 && tail.every(m => !m.vertex) || clockPaused || waitingForRemote && endTurn === bot?.sign ? null : endTurn
   useEffect(() => { if (clock) { const c = sync(clock, clockTurn, Date.now(), game.moves.length); if (c !== clock) setClock(c) } })
   // a human side out of time loses (checked late too, after a sleep); the bot's clock runs but it never loses on time
   const loseOnTime = (s: Sign) => finish(d => d.losesOnTime(s), bot ? true : null, timeResult(-s as Sign))
@@ -964,6 +967,9 @@ export function App() {
     start(g, null); if (SIZES.includes(g.info.size)) resize(g.info.size)
   }
   useEffect(() => { if (pendingReview.current === game) { pendingReview.current = null; startReview(0) } }, [game]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (connected) setReview(r => r && (r.error as { code?: string })?.code === 'remote_no_local' ? { ...r, error: null } : r)
+  }, [connected])
   const retryLesson = () => { setReview(x => x && { ...x, error: null }); retryReview() }
 
   // The bot's turn: ask KataGo (human policy at the bot's rank + a small search), then play after a human-like pause.
@@ -971,7 +977,7 @@ export function App() {
   // attempt the note offers "Réessayer" — undo and new game stay available throughout.
   const botTurn = !!bot && deletingGame !== game && !result && !game.ended && atEnd && game.toPlay === bot.sign && !panel && !mt.stopped
   useEffect(() => {
-    if (!botTurn || !bot) return
+    if (!botTurn || !bot || waitingForRemote) return
     let live = true
     const t0 = performance.now()
     setThinking(true)
@@ -983,7 +989,7 @@ export function App() {
           overrideSettings: { humanSLProfile: botProfile(bot), ignorePreRootHistory: false },
         })
       } catch (e) {
-        if (!live || attempt >= BOT_ATTEMPTS) throw e
+        if (!live || attempt >= BOT_ATTEMPTS || (e as { code?: string })?.code === 'remote_no_local') throw e
         await sleep(1000 * attempt)
         if (!live) throw e // undo / new game during the wait: send nothing more
         return ask(attempt + 1)
@@ -1016,35 +1022,36 @@ export function App() {
       setClockPaused(false); setDirty(true); changed()
     }).catch(e => live && setBotError(d => d.botFailed(failureText(e, d)))).finally(() => live && setThinking(false))
     return () => { live = false; setThinking(false); if (handRef.current?.pending) handRef.current.stop() } // a move still in his fingers is dropped
-  }, [botTurn, ver, game, botRetry, settings.botResign]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [botTurn, ver, game, botRetry, settings.botResign, waitingForRemote]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Two passes: counting. KataGo's ownership suggests the dead stones (without an engine, none are suggested);
   // the player corrects them, then validates a Japanese count (territory + prisoners + komi).
+  const countMode = countingMethod(canAnalyze, waitingForRemote)
   useEffect(() => {
     if (!game.ended || !atEnd || result || counting || online || recorded || externalCount) return // OGS counts its own games; a game with its result is not counted again
     let live = true
     const enter = (own: number[] | null) => {
       if (live) setCounting({ game, own, dead: own ? suggestDead(game.board.signMap, own) : noDead(game.board.signMap) })
     }
-    if (!canAnalyze) enter(null)
-    else analyze(game, { maxVisits: FINAL_VISITS, includeOwnership: true }).then(a => enter(a.ownership), () => enter(null))
+    if (countMode === 'manual') enter(null)
+    else if (countMode === 'estimate') analyze(game, { maxVisits: FINAL_VISITS, includeOwnership: true }).then(a => enter(a.ownership), () => enter(null))
     return () => { live = false }
-  }, [game.ended, atEnd, ver, game, canAnalyze, counting, result, online, recorded, externalCount])
+  }, [game.ended, atEnd, ver, game, countMode, counting, result, online, recorded, externalCount])
 
   // "Ombre et lumière": ownership of the displayed position, debounced, kept until the next estimate arrives.
   useEffect(() => {
-    if (!settings.territory || !canAnalyze || review || ongoing || joining) return
+    if (!settings.territory || !canAnalyze || waitingForRemote || review || ongoing || joining) return
     let live = true
     const t = setTimeout(() => {
       analyze(game, { maxVisits: TERRITORY_VISITS, includeOwnership: true })
         .then(a => live && setOwn({ game, data: a.ownership, score: a.scoreLead }), e => live && setNote(d => failureText(e, d)))
     }, 250)
     return () => { live = false; clearTimeout(t) }
-  }, [settings.territory, ver, game, canAnalyze, !!review, ongoing, joining]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings.territory, ver, game, canAnalyze, !!review, ongoing, joining, waitingForRemote]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reading: resumes from the scan cache after an error ("Try again") or a colour change.
   useEffect(() => {
-    if (!reading || !review || !scan.current) return
+    if (!reading || !review || !scan.current || waitingForRemote) return
     let live = true
     const pos = scan.current.pos, { side, levels } = review, end = reviewEnd(game), id = library.idOf(game)
     const valid = library.guard(id), alive = () => live && valid() && library.active(game)
@@ -1071,7 +1078,7 @@ export function App() {
       openMoment(-1, 'try', ms) // the report first; the moments stay one click away
     }, e => live && setReview(x => x && { ...x, error: e }))
     return () => { live = false }
-  }, [reading, review?.side, game, reviewTry]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reading, review?.side, game, reviewTry, waitingForRemote]) // eslint-disable-line react-hooks/exhaustive-deps
   // The reviewed side's rank, once the moments are in: not behind scanRun (the lessons' answers don't wait for its many
   // tiny queries), at a lower priority than them; stored only for the player's own side
   const rankSide = !endgamePractice && review?.moments && review.side && canPlayAI ? review.side : 0
@@ -1097,7 +1104,7 @@ export function App() {
   // only for the try that asked: a switch to an answered try (its end is the engine's move) asks nothing more
   const answering = !!lesson && review?.ask === lesson.leaf && !review.error && lesson.cursor === lesson.moves.length && !lesson.ended
   useEffect(() => {
-    if (!answering || !lesson || !m) return
+    if (!answering || !lesson || !m || waitingForRemote) return
     let live = true
     const graded = review!.step === 'try' && lesson.cursor === from + 1, tried = lesson.lastMove!.vertex
     setThinking(true)
@@ -1114,14 +1121,14 @@ export function App() {
       changed()
     }).catch(e => live && setReview(x => x && { ...x, error: e })).finally(() => live && setThinking(false))
     return () => { live = false; setThinking(false) }
-  }, [answering, ver, lesson, reviewTry]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [answering, ver, lesson, reviewTry, waitingForRemote]) // eslint-disable-line react-hooks/exhaustive-deps
   // Free analysis while A is held: a quick read, then a deep one, cached per position (the deep one replaces it)
   const reads = useRef(new WeakMap<Game['board'], { a: Analysis; deep: boolean; toPlay: Sign }>()) // a PL pseudo-move keeps the board, not the side to move
   const [anError, setAnError] = useState<unknown>(null)
   const an = held && !ongoing && !joining && !panel && !countingNow && !removal && !reading // OGS forbids engine help in an ongoing game
   const anRead = an ? [reads.current.get(shown.board)].find(r => r?.toPlay === shown.toPlay) : undefined
   useEffect(() => {
-    if (!an || !canAnalyze || anRead?.deep) return
+    if (!an || !canAnalyze || anRead?.deep || waitingForRemote) return
     let live = true
     const g = shown, b = g.board
     setAnError(null)
@@ -1132,7 +1139,7 @@ export function App() {
     }
     ;(anRead ? Promise.resolve() : ask(false, QUICK)).then(() => { if (live) return ask(true, DEEP) }).catch(e => live && e && setAnError(e))
     return () => { live = false }
-  }, [an, canAnalyze, shown.board, shown.toPlay]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [an, canAnalyze, shown.board, shown.toPlay, waitingForRemote]) // eslint-disable-line react-hooks/exhaustive-deps
   const cands = anRead ? candidates(anRead.a, shown.toPlay) : null
   // a caption link remounts the caption (keyed by its text): right after one is activated, focus the link with the same
   // action if it came back, else the caption itself, so a second Enter never changes step, moment or leaves the review
@@ -1359,7 +1366,8 @@ export function App() {
     : mt.stopped ? [t.mentorStop(mt.stopped.loss), [['retry', t.retry, mt.retry], ['keep', t.mentorKeep, mt.keep]]]
     : externalCount ? [withNote(t.manualCountUnavailable), []]
     : countingNow ? [t.countingHelp, []]
-    : game.ended && !recorded ? [t.countingWait, []]
+    : waitingForRemote && botTurn ? [t.remoteWaiting, []]
+    : game.ended && !recorded ? [countMode === 'wait' ? t.remoteWaiting : t.countingWait, []]
     : [[(botError ?? note)?.(t), engineWait].filter(Boolean).join(' ') || (mt.late && !result ? t.mentorLate : null) || (last && !last.vertex && !(libraryShown && atEnd) ? (atEnd && bot?.sign === last.sign ? t.botPasses : t.passes)(last.sign) : null),
       botError ? [['retry', t.retry, retryBot]] : quietShown ? libraryLinks : []]
   const [gameLine, gameLinks]: [string | null | undefined, Link[]] = line ? [line, lineLinks]
@@ -1379,9 +1387,9 @@ export function App() {
     : review.step === 'try' ? [...(graded ? [['again', t.retry, () => openMoment(review.k, 'try')] as Link] : []), ['punish', t.seePunishment, () => openMoment(review.k, 'punish')]]
     : review.step === 'punish' ? [['better', t.seeBetter, () => openMoment(review.k, 'better')]]
     : lastMoment ? [['back', t.backToGame, leaveReview]] : [['next', t.nextMoment, () => openMoment(review.k + 1, 'try')]]
-  const anLine = !an ? null : !canAnalyze ? t.anNeedsNet : anError ? t.anFailed(failureText(anError)) : engineWait
+  const anLine = !an ? null : waitingForRemote ? t.remoteWaiting : !canAnalyze ? t.anNeedsNet : anError ? t.anFailed(failureText(anError)) : engineWait
     ?? (cands ? t.anFor(toPlay) : t.anReading)
-  const message = anLine ?? (tr.open ? (thinking && engineWait) || [tr.note, ritualSaid && t.ritualDone(ritualSaid)].filter(Boolean).join(' ') : review ? (review.error ? (review.branch ? t.answerFailed : t.reviewFailed)(failureText(review.error)) : note?.(t)) ?? engineWait ?? lessonLine
+  const message = anLine ?? (tr.open ? (thinking && engineWait) || [tr.note, ritualSaid && t.ritualDone(ritualSaid)].filter(Boolean).join(' ') : review ? (waitingForRemote && (reading || answering) ? t.remoteWaiting : review.error ? (review.branch ? t.answerFailed : t.reviewFailed)(failureText(review.error)) : note?.(t)) ?? engineWait ?? lessonLine
     : gameLine)
   // tuning progress: outside the key (no re-fade per update) and aria-hidden (announced once)
   const tuned = message === t.tuningCaption && engine.state === 'tuning' ? t.tuningProgress(engine.step, engine.done, engine.total)
@@ -1392,10 +1400,9 @@ export function App() {
     : engine.state === 'starting' ? t.engineStarting
     : engine.state === 'tuning' ? t.engineTuning(engine.step, engine.done, engine.total)
     : engine.state === 'warming' ? t.engineWarming
-    : !canAnalyze ? t.noAnalysisNet
+    : !nets?.active ? t.noAnalysisNet
     : `${engine.state === 'ready' ? t.engineReady : t.engineIdle} · ${pick(t.labels, nets?.activeKey ?? '') ?? nets?.active}`
-  const remoteNow = remoteSuffix(remote, t) // only with a remote engine enabled: the line is otherwise unchanged
-  const engineLine = remoteNow ? `${localLine} · ${remoteNow}` : localLine
+  const engineLine = settingsEngineLine(localLine, remote, noLocal, t)
   const app = version ? `Masame ${version}` : 'Masame'
   // A promised ClipboardItem first: WebKit refuses a clipboard write made after an await, outside the click; older
   // WebKitGTK lacks it, and may accept the plain write.
@@ -1815,8 +1822,8 @@ export function App() {
               <span>{t.engine}</span>
               <button className="link" data-nets onClick={() => { netsFromSettings.current = true; setSheet('nets') }}>{t.networksBtn}</button>
             </div>
-            <p className={`engine${engine.state === 'error' ? ' err' : ''}`}>{engineLine}
-              {engine.state === 'error' && engine.error.code === 'engine_crashed_at_start'
+            <p className={`engine${engine.state === 'error' && !(noLocal && connected) ? ' err' : ''}`}>{engineLine}
+              {!connected && nets?.active && engine.state === 'error' && engine.error.code === 'engine_crashed_at_start'
                 && <> · <button className="link" onClick={() => call('engine_start').catch(() => {})}>{t.retry}</button></>}</p>
             {inTauri() && <p className="engine" aria-live="polite">
               <button className="link" onClick={copyDiagnostics}>{t.copyDiagnostics}</button>
