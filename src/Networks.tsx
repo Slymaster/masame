@@ -9,7 +9,7 @@ import { askFirst } from './files'
 import { modelStatus, setupStatus } from './networkPlan'
 import { Plate } from './today/Activities'
 
-import type { RemoteState } from './remoteEngine'
+import { usableNetworks, type RemoteState } from './remoteEngine'
 import { RemoteEngineRows } from './RemoteEngineRows'
 
 interface Props {
@@ -28,6 +28,7 @@ export function Networks({ nets, progress, onClose, onChanged, opener, remote, s
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const [checked, setChecked] = useState(false)
+  const localNets = usableNetworks(nets, damaged)
   const catalogue = () => {
     setChecking(true); setError(null)
     call<{ entries: NetEntry[]; error: unknown }>('networks_catalog')
@@ -52,10 +53,11 @@ export function Networks({ nets, progress, onClose, onChanged, opener, remote, s
   return (
     <Sheet title={game ? (ui('Jouer contre l’IA', 'Play against AI', 'Jugar contra la IA', 'Jogar contra a IA')) : t.engine} onClose={onClose} opener={opener}>
       {!game && <>
-        {remote && <RemoteEngineRows state={remote} />}
+        {remote && <RemoteEngineRows state={remote} nets={localNets} />}
         <h3 className="sheet-sub">{t.networks}</h3>
-        {remote && remote.link.state !== 'off' && <p className="quiet" role="note">{t.networksLocalOnly}</p>}
+        {remote && remote.link.state !== 'off' && localNets?.active && <p className="quiet" role="note">{t.networksLocalOnly}</p>}
       </>}
+      {!game && remote?.enabled && !localNets?.active && <p className="quiet">{t.localNetworksHelp}</p>}
       {scanError && <p className="net-err" role="alert">{scanError} <button className="link" onClick={onChanged}>{t.retry}</button></p>}
       {!entries && !error && <p className="quiet">{t.loading}</p>}
       {entries && nets && !scanError && <OfflinePlay entries={entries} nets={nets} progress={progress} onChanged={onChanged} game={game} damaged={damaged} />}

@@ -425,14 +425,17 @@ impl Remote {
 
     /// Preserve the original query for local KataGo if the remote cannot answer it.
     pub async fn analyze_or_local(self: &Arc<Self>, query: Value, local: impl AsyncFnOnce(Value) -> Res<Value>) -> Res<Value> {
-        if self.enabled() {
+        let remote = self.enabled();
+        if remote {
             match self.analyze(&query).await {
                 Ok(v) => return Ok(v),
                 Err(e) if !falls_back(&e) => return Err(e),
                 Err(_) => {}
             }
         }
-        local(query).await
+        local(query).await.map_err(|e| {
+            if remote && e.code == "no_analysis_net" { Failure::new("remote_no_local") } else { e }
+        })
     }
 
     /// Send one analysis query, preserving the caller’s valid id in replies and partial reports.
@@ -1015,6 +1018,22 @@ mod tests {
         r.configure(Config { enabled: true, url });
         assert!(r.connect().await);
         assert_eq!(r.state().backoff, Duration::from_millis(300));
+    }
+
+    #[tokio::test]
+    async fn a_drop_during_a_remote_only_bot_turn_can_retry_the_same_position() {
+        let (url, seen, _) = server(Mode::DropFirstQuery).await;
+        let (r, _) = remote(&url, fast());
+        let position = json!({"moves": [["B", "D4"]], "includePolicy": true, "overrideSettings": {"humanSLProfile": "rank_5k"}});
+        let error = r.analyze_or_local(position.clone(), async |_| Err(Failure::new("no_analysis_net"))).await.unwrap_err();
+        assert_eq!(error.code, "remote_no_local");
+        let mut link = r.link.subscribe();
+        tokio::time::timeout(fast().connect, link.wait_for(|l| matches!(l, Link::Connected { .. }))).await.unwrap().unwrap();
+        let answer = r.analyze_or_local(position, async |_| panic!("the remote has recovered")).await.unwrap();
+        assert_eq!(answer["humanPolicy"].as_array().unwrap().len(), 362);
+        let queries = seen.lock().unwrap();
+        assert_eq!(queries.len(), 2);
+        for key in ["moves", "includePolicy", "overrideSettings"] { assert_eq!(queries[0][key], queries[1][key]) }
     }
 
     #[tokio::test]
