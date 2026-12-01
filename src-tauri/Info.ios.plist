@@ -8,6 +8,10 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<!-- When the remote KataGo engine (Settings › Engine) is on the local network, macOS 15+ and iOS ask before the
+	     first connection (not for a server reached over the internet). Only asked when that setting is on. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Masame connects to the KataGo server you set as its remote engine on your local network.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

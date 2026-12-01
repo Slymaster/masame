@@ -15,4 +15,14 @@ impl Failure {
     pub fn with(code: &'static str, detail: impl ToString) -> Self { Self { code, detail: Some(detail.to_string()) } }
 }
 
+/// For logs: "code: detail".
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.detail {
+            Some(d) => write!(f, "{}: {d}", self.code),
+            None => f.write_str(self.code),
+        }
+    }
+}
+
 pub type Res<T> = Result<T, Failure>;

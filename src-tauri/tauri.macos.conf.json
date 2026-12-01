@@ -22,6 +22,10 @@
       "binaries/katago"
     ],
     "macOS": {
+      "files": {
+        "Resources/en.lproj/InfoPlist.strings": "gen/apple/baduk_iOS/en.lproj/InfoPlist.strings",
+        "Resources/fr.lproj/InfoPlist.strings": "gen/apple/baduk_iOS/fr.lproj/InfoPlist.strings"
+      },
       "minimumSystemVersion": "13.0",
       "signingIdentity": "-"
     }
