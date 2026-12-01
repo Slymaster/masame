@@ -182,10 +182,12 @@ OGS n'autorise aucune aide d'un moteur pendant une partie : tant qu'une partie 
 ## Vie privée
 
 - Aucune télémétrie, aucune mesure d'audience, aucun compte Masame.
-- Les requêtes réseau vont à katagotraining.org (le catalogue des réseaux et leur téléchargement) et à GitHub pour les mises à jour (github.com et ses serveurs de fichiers). Si tu te connectes à OGS, Masame se connecte à online-go.com dès son démarrage, donc tu apparais en ligne là-bas tant qu'il est ouvert. Pour proposer les pierres mortes quand la proposition d'OGS échoue, il peut envoyer la position finale à ai.online-go.com (le compteur d'OGS). Regarder des parties sans compte passe par une connexion OGS anonyme.
+- Les requêtes réseau vont à katagotraining.org (le catalogue des réseaux et leur téléchargement) et à GitHub pour les mises à jour (github.com et ses serveurs de fichiers). Si tu te connectes à OGS, Masame se connecte à online-go.com dès son démarrage, donc tu apparais en ligne là-bas tant qu'il est ouvert. Pour proposer les pierres mortes quand la proposition d'OGS échoue, il peut envoyer la position finale à ai.online-go.com (le compteur d'OGS). Regarder des parties sans compte passe par une connexion OGS anonyme. Si tu actives l'analyse à distance, Masame contacte aussi le moteur que tu choisis.
 - Au plus une fois par jour, Masame demande à GitHub si une nouvelle version existe (tu peux le désactiver dans les Réglages). Une mise à jour n'est téléchargée que si tu cliques sur Installer, et elle est vérifiée avec la clé de signature de Masame avant d'être installée.
-- Tes parties restent sur ta machine. La bibliothèque est un dossier dans le dossier de données de l'app (`games/`, à côté de `models/`), et rien de ce qu'il contient n'est envoyé nulle part. Les fichiers SGF que tu exportes sont enregistrés là où tu le choisis.
+- Tes parties restent sur ta machine. La bibliothèque est un dossier dans le dossier de données de l'app (`games/`, à côté de `models/`), et rien de ce qu'il contient n'est envoyé nulle part.[^remote] Les fichiers SGF que tu exportes sont enregistrés là où tu le choisis.
 - La politique de confidentialité complète, pour l'ordinateur et les téléphones : [PRIVACY.md](PRIVACY.md).
+
+[^remote]: [Sauf pour un moteur distant que tu configures toi-même.](PRIVACY.md#moteur-distant)
 
 ## Feuille de route
 

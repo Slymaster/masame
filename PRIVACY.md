@@ -1,23 +1,26 @@
 # Privacy policy · Politique de confidentialité
 
-*Masame, on macOS, Windows, Linux, iPhone and Android. Effective 15 October 2026.*
+*Masame, on macOS, Windows, Linux, iPhone and Android. Effective 1 December 2026.*
 *En français plus bas.*
 
 ## English
 
-**Masame collects no data.** There is no Masame account, no analytics, no tracking, no advertising and no crash reporting. Masame has no server: nothing you do in the app is sent to its author or to anyone else.
+**Masame collects no data.** There is no Masame account, no analytics, no tracking, no advertising and no crash reporting. Masame has no server: nothing you do in the app is sent to its author or to anyone else.[^remote-en]
 
 ### What the app connects to, and why
 
 - **katagotraining.org** (and its download server, media.katagotraining.org), the official KataGo site: to read the list of networks and to download the networks you choose. The phones need two, downloaded once from the app; after that, Masame plays and reviews offline. These requests carry nothing about you beyond what any download does (your IP address, seen by that site).
 - **Desktop only — GitHub** (github.com and its file servers): at most once a day, Masame asks whether a new version exists (you can turn this off in Settings), and downloads an update only when you click Install.
 - **Desktop only — OGS** (online-go.com, and ai.online-go.com, OGS's scorer): only if you sign in to OGS or watch games there. Sign-in happens in your browser; Masame never sees your password and keeps its OGS token in the system keychain. What you then share with OGS is governed by OGS's own privacy policy.
-- **The phones have no OGS in this version**, so on iPhone and Android the only host Masame contacts is katagotraining.org.
+- **The phones have no OGS in this version**, so on iPhone and Android the only host Masame contacts is katagotraining.org.[^remote-en]
+- <a id="remote-engine"></a>**Optional remote KataGo.** Analysis runs on your device by default. If you enable a remote engine, the server you choose receives the board position, move history and analysis settings for each analysis it runs, including background reviews. At launch and on retries, Masame opens a WebSocket connection and requests `/health` to identify the engine. Those requests carry no positions. `ws://` is unencrypted, so use `wss://` over the internet.
 - A link you tap (the source code, a licence) opens in your browser.
+
+[^remote-en]: Except for a [remote engine you set up yourself](#remote-engine).
 
 ### What stays on your device
 
-Your games library, your settings, your learning progress (exercises, decks, streak, rank) and the downloaded networks are stored in the app's own folder on your device. Nothing in it is sent anywhere. SGF files you export go where you choose. Deleting the app deletes them.
+Your games library, your settings, your learning progress (exercises, decks, streak, rank) and the downloaded networks are stored in the app's own folder on your device. Nothing in it is sent anywhere.[^remote-en] SGF files you export go where you choose. Deleting the app deletes them.
 
 ### Backups
 
@@ -44,19 +47,22 @@ Questions or concerns: open an issue at [github.com/Slymaster/masame/issues](htt
 
 ## Français
 
-**Masame ne collecte aucune donnée.** Pas de compte Masame, pas de statistiques d'usage, pas de pistage, pas de publicité, pas de rapports de plantage. Masame n'a pas de serveur : rien de ce que tu fais dans l'app n'est envoyé à son auteur ni à personne d'autre.
+**Masame ne collecte aucune donnée.** Pas de compte Masame, pas de statistiques d'usage, pas de pistage, pas de publicité, pas de rapports de plantage. Masame n'a pas de serveur : rien de ce que tu fais dans l'app n'est envoyé à son auteur ni à personne d'autre.[^remote-fr]
 
 ### À quoi l'app se connecte, et pourquoi
 
 - **katagotraining.org** (et son serveur de téléchargement, media.katagotraining.org), le site officiel de KataGo : pour lire la liste des réseaux et télécharger ceux que tu choisis. Sur téléphone, il en faut deux, téléchargés une fois depuis l'app ; ensuite Masame joue et analyse hors ligne. Ces requêtes ne disent rien de toi au-delà de ce que dit n'importe quel téléchargement (ton adresse IP, vue par ce site).
 - **Sur ordinateur seulement — GitHub** (github.com et ses serveurs de fichiers) : au plus une fois par jour, Masame demande s'il existe une nouvelle version (désactivable dans les Réglages), et ne télécharge une mise à jour que si tu cliques sur Installer.
 - **Sur ordinateur seulement — OGS** (online-go.com, et ai.online-go.com, le compteur de points d'OGS) : seulement si tu te connectes à OGS ou si tu y regardes des parties. La connexion se fait dans ton navigateur ; Masame ne voit jamais ton mot de passe et garde son jeton OGS dans le trousseau du système. Ce que tu partages ensuite avec OGS relève de la politique de confidentialité d'OGS.
-- **Les téléphones n'ont pas OGS dans cette version** : sur iPhone et Android, le seul site que Masame contacte est katagotraining.org.
+- **Les téléphones n'ont pas OGS dans cette version** : sur iPhone et Android, le seul site que Masame contacte est katagotraining.org.[^remote-fr]
+- <a id="moteur-distant"></a>**Moteur KataGo distant facultatif.** Par défaut, l'analyse se fait sur ton appareil. Si tu actives un moteur distant, le serveur que tu choisis reçoit la position, l'historique des coups et les paramètres de chaque analyse qu'il effectue, y compris pour les revues en arrière-plan. Au démarrage et à chaque tentative de reconnexion, Masame ouvre une connexion WebSocket et demande `/health` pour identifier le moteur. Ces requêtes ne contiennent aucune position. La connexion `ws://` n'est pas chiffrée, donc utilise `wss://` sur Internet.
 - Un lien que tu touches (le code source, une licence) s'ouvre dans ton navigateur.
+
+[^remote-fr]: Sauf pour un [moteur distant que tu configures toi-même](#moteur-distant).
 
 ### Ce qui reste sur ton appareil
 
-Ta bibliothèque de parties, tes réglages, ta progression (exercices, decks, série de jours, rang) et les réseaux téléchargés sont rangés dans le dossier de l'app sur ton appareil. Rien n'en sort. Les fichiers SGF que tu exportes vont où tu le décides. Supprimer l'app les supprime.
+Ta bibliothèque de parties, tes réglages, ta progression (exercices, decks, série de jours, rang) et les réseaux téléchargés sont rangés dans le dossier de l'app sur ton appareil. Rien n'en sort.[^remote-fr] Les fichiers SGF que tu exportes vont où tu le décides. Supprimer l'app les supprime.
 
 ### Sauvegardes
 
