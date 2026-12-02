@@ -13,10 +13,12 @@ mod library;
 mod menu;
 mod networks;
 mod ogs;
+mod remote;
 
 use engine::{Engine, Spec, Status};
 use failure::{Failure, Res};
 use networks::Entry;
+use remote::Remote;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -31,6 +33,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 struct App {
     engine: Arc<Engine>,
+    remote: Arc<Remote>, // a remote KataGo (settings "remoteEngine"), tried before the local engine when enabled
     http: reqwest::Client,
     catalog: Mutex<Vec<Entry>>,
     downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
@@ -54,10 +57,18 @@ fn read_settings(app: &AppHandle) -> Value { parse_settings(&settings_path(app).
 fn parse_settings(bytes: &[u8]) -> Value { serde_json::from_slice(bytes).ok().filter(Value::is_object).unwrap_or(json!({})) }
 
 fn write_setting(app: &AppHandle, key: &str, value: Value) -> Res<()> {
-    let path = settings_path(app)?;
-    let mut settings = read_settings(app);
+    update_setting(&settings_path(app)?, key, value, || {})
+}
+
+/// Apply concurrent engine settings in the same order as their in-place writes.
+fn update_setting(path: &Path, key: &str, value: Value, applied: impl FnOnce()) -> Res<()> {
+    static WRITES: Mutex<()> = Mutex::new(());
+    let _guard = WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut settings = parse_settings(&std::fs::read(path).unwrap_or_default());
     settings[key] = value;
-    std::fs::write(&path, serde_json::to_vec_pretty(&settings).unwrap()).map_err(|e| Failure::with("settings_write", e))
+    std::fs::write(path, serde_json::to_vec_pretty(&settings).unwrap()).map_err(|e| Failure::with("settings_write", e))?;
+    applied();
+    Ok(())
 }
 
 /// Active analysis net: the saved choice if installed and listed here, else the default, else any installed listed net.
@@ -368,8 +379,32 @@ async fn network_set_active(app: AppHandle, s: State<'_, App>, name: String) -> 
 #[tauri::command]
 fn engine_status(s: State<'_, App>) -> Status { s.engine.status() }
 
+/// The early start: with the remote engine on, its connection (the local engine starts only if it cannot be reached).
 #[tauri::command]
-async fn engine_start(app: AppHandle, s: State<'_, App>) -> Res<()> { ensure_engine(&app, &s) } // async: spawning needs the tokio runtime
+async fn engine_start(app: AppHandle, s: State<'_, App>) -> Res<()> { // async: spawning needs the tokio runtime
+    if s.remote.enabled() && s.remote.connect().await { return Ok(()) }
+    ensure_engine(&app, &s)
+}
+
+const REMOTE_KEY: &str = "remoteEngine";
+
+/// The remote engine setting and which engine answers: { enabled, url, link } (link: see remote::Link).
+#[tauri::command]
+fn engine_remote(s: State<'_, App>) -> Value { s.remote.snapshot() }
+
+/// Saves the remote engine setting (an invalid URL is refused when enabling, and nothing is saved) and applies it at
+/// once: when enabled, a new connection attempt starts, whatever the backoff.
+#[tauri::command]
+async fn engine_remote_set(app: AppHandle, s: State<'_, App>, enabled: bool, url: String) -> Res<()> { // async: connecting needs the tokio runtime
+    let config = remote_config(enabled, &url)?;
+    update_setting(&settings_path(&app)?, REMOTE_KEY, config.to_value(), || s.remote.configure(config))
+}
+
+fn remote_config(enabled: bool, url: &str) -> Res<remote::Config> {
+    let url = url.trim();
+    if enabled { remote::parse_url(url)?; }
+    Ok(remote::Config { enabled, url: url.into() })
+}
 
 const ENGINE_LOG: &str = "engine.log";
 
@@ -384,11 +419,14 @@ fn engine_log_tail(app: AppHandle, s: State<'_, App>) -> Res<String> {
 #[tauri::command]
 fn engine_stop(s: State<'_, App>) { s.engine.stop() }
 
-/// One analysis query (positions are built by the frontend); starts or restarts the engine as needed.
+/// One analysis query (positions are built by the frontend): to the remote engine when it is on and answers, else
+/// (unreachable, dropped, refused or incomplete) to the local one, which is started or restarted as needed.
 #[tauri::command]
 async fn engine_analyze(app: AppHandle, s: State<'_, App>, query: Value) -> Res<Value> {
-    ensure_engine(&app, &s)?;
-    s.engine.analyze(query).await
+    s.remote.analyze_or_local(query, async |q| {
+        ensure_engine(&app, &s)?;
+        s.engine.analyze(q).await
+    }).await
 }
 
 /// Opens one of a few fixed pages (credits) in the default browser; the webview never passes a URL.
@@ -640,8 +678,13 @@ pub fn run() {
                 #[cfg(windows)]
                 startup::record(&format!("config unavailable: {e:?}"));
             }
+            let h = app.handle().clone();
+            let logger = engine.clone();
+            let remote = Remote::new(remote::Config::from_settings(&read_settings(app.handle())), remote::TIMINGS,
+                move |ev, payload| { let _ = h.emit(ev, payload); }, move |m| logger.log(m));
+            if remote.enabled() { let r = remote.clone(); tauri::async_runtime::spawn(async move { r.connect().await }); }
             app.manage(App {
-                engine, http: networks::client(), catalog: Default::default(), downloads: Default::default(), ogs: Default::default(),
+                engine, remote, http: networks::client(), catalog: Default::default(), downloads: Default::default(), ogs: Default::default(),
                 #[cfg(desktop)]
                 update: Default::default(),
                 #[cfg(engine_variants)]
@@ -664,7 +707,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             networks_catalog, networks_state, network_download, network_cancel, network_delete, network_set_active,
-            engine_status, engine_start, engine_stop, engine_analyze, engine_log_tail, open_link, set_language, set_menu_enabled, take_opened,
+            engine_status, engine_start, engine_stop, engine_analyze, engine_log_tail, engine_remote, engine_remote_set, open_link, set_language, set_menu_enabled, take_opened,
             #[cfg(desktop)] update_check, #[cfg(desktop)] update_install, #[cfg(desktop)] print_page,
             ogs::ogs_login, ogs::ogs_login_cancel, ogs::ogs_token, ogs::ogs_logout, ogs::ogs_rating_history,
             library::library_list, library::library_read, library::library_write, library::library_delete,
@@ -716,6 +759,44 @@ mod tests {
             v["activeNetwork"] = json!("n"); // would panic on an array, number or string
             assert_eq!(v, json!({"activeNetwork": "n"}));
         }
+    }
+
+    #[test]
+    fn remote_engine_setting_is_saved_beside_the_others() {
+        // As engine_remote_set writes it and setup reads it back.
+        let mut settings = parse_settings(br#"{"engineVariant":"opencl","activeNetwork":"b18"}"#);
+        assert_eq!(remote::Config::from_settings(&settings), remote::Config { enabled: false, url: String::new() }, "off for existing users, no server");
+        settings[REMOTE_KEY] = remote_config(true, " wss://katago.example.org ").unwrap().to_value();
+        let saved = parse_settings(&serde_json::to_vec_pretty(&settings).unwrap());
+        assert_eq!(remote::Config::from_settings(&saved), remote::Config { enabled: true, url: "wss://katago.example.org".into() });
+        assert_eq!((saved["engineVariant"].as_str(), saved["activeNetwork"].as_str()), (Some("opencl"), Some("b18")));
+        // Enabling needs a usable URL; switching off keeps whatever was typed (or nothing).
+        assert_eq!(remote_config(true, "http://x").unwrap_err().code, "remote_url_invalid");
+        assert_eq!(remote_config(true, "").unwrap_err().code, "remote_url_invalid", "no server to switch on");
+        assert_eq!(remote_config(false, "http://x").unwrap().url, "http://x");
+        assert_eq!(remote_config(false, "").unwrap(), remote::Config { enabled: false, url: String::new() });
+    }
+
+    #[test]
+    fn concurrent_settings_saves_preserve_other_keys_and_apply_in_disk_order() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("settings.json");
+        let applied = Mutex::new(None);
+        let barrier = std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            for n in 0..8 {
+                let (path, applied, barrier) = (&path, &applied, &barrier);
+                scope.spawn(move || {
+                    barrier.wait();
+                    update_setting(path, &format!("key{n}"), json!(n), || {}).unwrap();
+                    update_setting(path, REMOTE_KEY, json!(n), || *applied.lock().unwrap() = Some(n)).unwrap();
+                });
+            }
+        });
+        let saved = parse_settings(&std::fs::read(&path).unwrap());
+        for n in 0..8 { assert_eq!(saved[format!("key{n}")], n) }
+        assert_eq!(saved[REMOTE_KEY], applied.into_inner().unwrap().unwrap());
+        assert!(update_setting(temp.path(), REMOTE_KEY, Value::Null, || panic!("failed save was applied")).is_err());
     }
 
     #[test]

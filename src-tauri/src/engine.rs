@@ -140,7 +140,7 @@ pub struct Engine {
     start_timeout: Duration,
 }
 
-fn valid_id(s: &str) -> bool { !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b)) }
+pub(crate) fn valid_id(s: &str) -> bool { !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b)) }
 
 impl Engine {
     /// `emit(event, payload)` forwards status changes ("engine-status") and partial results ("engine-partial").
@@ -172,7 +172,7 @@ impl Engine {
         self
     }
 
-    fn log(&self, msg: impl std::fmt::Display) {
+    pub(crate) fn log(&self, msg: impl std::fmt::Display) {
         if cfg!(debug_assertions) { eprintln!("[katago] {msg}") }
         let Some(tx) = &self.log else { return };
         let t = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();

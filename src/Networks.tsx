@@ -2,12 +2,18 @@ import { useEffect, useState } from 'react'
 import { call, inTauri, type NetEntry, type NetState, type Progress } from './katago'
 import { failureText, pick, t } from './i18n'
 import { Sheet } from './Sheet'
+import type { RemoteState } from './remoteEngine'
+import { RemoteEngineRows } from './RemoteEngineRows'
 
-interface Props { nets: NetState | null; progress: Record<string, Progress>; onClose: () => void; onChanged: () => void; opener: HTMLElement | null }
+interface Props {
+  nets: NetState | null; progress: Record<string, Progress>; onClose: () => void; onChanged: () => void; opener: HTMLElement | null
+  // the remote engine's setting and link (in the app only): the networks below are then the local engine's
+  remote: RemoteState | null
+}
 
 const link = (which: string) => (e: React.MouseEvent) => { e.preventDefault(); void call('open_link', { which }) }
 
-export function Networks({ nets, progress, onClose, onChanged, opener }: Props) {
+export function Networks({ nets, progress, onClose, onChanged, opener, remote }: Props) {
   const [entries, setEntries] = useState<NetEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -18,8 +24,11 @@ export function Networks({ nets, progress, onClose, onChanged, opener }: Props) 
   const top = Math.max(0, ...(entries ?? []).map(e => e.elo ?? 0))
 
   return (
-    <Sheet title={t.networks} onClose={onClose} opener={opener}>
-      <p className="quiet">{t.humanRequired}</p>
+    <Sheet title={t.engine} onClose={onClose} opener={opener}>
+      {remote && <RemoteEngineRows state={remote} nets={nets} />}
+      <h3 className="sheet-sub">{t.networks}</h3>
+      {remote && remote.link.state !== 'off' && nets?.active && <p className="quiet" role="note">{t.networksLocalOnly}</p>}
+      <p className="quiet">{remote?.enabled && !nets?.active ? t.localNetworksHelp : t.humanRequired}</p>
       {error && <p className="note">{error}</p>}
       {!entries && !error && <p className="quiet">{t.loading}</p>}
       {entries && (['recommended', 'current'] as const).map(id => {
