@@ -74,7 +74,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf rpm rpm2cpio cpio minisign \
+            libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf rpm rpm2cpio cpio \
             ninja-build cmake zlib1g-dev libeigen3-dev ocl-icd-opencl-dev opencl-headers
 
       - run: pnpm install --frozen-lockfile
@@ -250,7 +250,13 @@ jobs:
           cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored packaged_update_inputs | tee "$RUNNER_TEMP/masame-packages.log"
           # cargo also exits successfully when a test filter accidentally matches nothing.
           grep -Eq '^test .*packaged_update_inputs \.\.\. ok$' "$RUNNER_TEMP/masame-packages.log"
-          python3 -B scripts/test_updater_manifest.py "$BUNDLE"
+          # Jammy does not ship minisign. Pin the upstream CLI for this isolated rehearsal only.
+          tools=$(mktemp -d)
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-linux.tar.gz -o "$tools/cli.tar.gz"
+          echo "a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d  $tools/cli.tar.gz" | sha256sum --check
+          tar -xzf "$tools/cli.tar.gz" -C "$tools" minisign-linux/x86_64/minisign
+          PATH="$tools/minisign-linux/x86_64:$PATH" python3 -B scripts/test_updater_manifest.py "$BUNDLE"
 
       # The frozen CLI's signer binds the trusted comment to the app version.
       # Do not overwrite any signature Tauri already emitted during bundling.
