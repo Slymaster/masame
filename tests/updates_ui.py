@@ -44,8 +44,10 @@ def exercise(browser):
     button.click()
     bar = panel.get_by_role("progressbar")
     expect(bar).to_be_visible()
+    assert bar.get_attribute("aria-valuenow") is None
     page.evaluate("window.__badukMock.emit('update-progress', {received: 5, total: 10})")
     expect(bar).to_have_attribute("aria-valuenow", "50")
+    assert abs(bar.evaluate("e=>e.firstElementChild.getBoundingClientRect().width/e.getBoundingClientRect().width") - 0.5) < 0.01
     page.evaluate("window.__badukMock.emit('update-installing')")
     expect(panel).to_contain_text("Installing the update")
     expect(button).to_have_count(0)

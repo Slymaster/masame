@@ -1,0 +1,367 @@
+"""Desktop UI regressions with isolated storage and scripted engine replies. Optional --3d requires WebGL."""
+import json
+import sys
+
+from playwright.sync_api import expect, sync_playwright
+from workspaces_ui import point
+
+URL = next((v for v in sys.argv[1:] if v.startswith("http")), "http://127.0.0.1:1420")
+RECORD = "(;FF[4]GM[1]SZ[9]RU[Chinese];B[cf];W[df];B[dg];W[gg];B[ef];W[fc])"
+BRANCHES = "(;SZ[9];B[ab];W[bb](;B[cc])(;B[gg];C[notes];W[aa](;B[dc])(;B[ff];W[hh]))(;B[dd]))"
+
+
+def launch(browser, record=RECORD, lang="en", mode="2d", commands=None, mobile=False, network=True):
+    profile = {"lang": lang, "langChosen": True, "renderer": mode, "camera": "study",
+               "coords": True, "opponent": "human" if network else "ai", "autoUpdate": False, "opponentHand": False}
+    calls = {"take_opened": {"ok": {"name": "example.sgf", "text": record} if record else None},
+             "networks_state": {"ok": {"active": "test-net" if network else None, "human": None, "installed": []}},
+             "engine_status": {"ok": {"state": "ready" if network else "idle"}},
+             "library_current_read": {"ok": None}, "library_list": {"ok": []},
+             "plugin:app|version": {"ok": "1.0.0"}, **(commands or {})}
+    device = {"is_mobile": True, "has_touch": True, "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"} if mobile else {}
+    width, height = (390, 844) if mobile else (1440, 900) if mode == "3d" else (900, 640)
+    page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce", **device)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script("""(([settings, commands]) => {
+      if (!localStorage.getItem('baduk.settings')) {
+        localStorage.setItem('baduk.settings', JSON.stringify(settings))
+        localStorage.setItem('masame.workspace', JSON.stringify({v:1,contrast:false,still:false,zoom:settings.renderer==='3d'?100:150}))
+      }
+      sessionStorage.setItem('baduk.devMock', JSON.stringify({commands}))
+    })(""" + json.dumps([profile, calls]) + ")")
+    page.set_default_timeout(8000)
+    page.goto(URL)
+    page.wait_for_function("window.__badukState && document.querySelector('.doors')")
+    if record:
+        page.wait_for_function("window.__badukState.signMap.some(row => row.some(Boolean))")
+    page.evaluate("document.fonts.ready")
+    return page, errors
+
+
+def finish(page, errors):
+    page.close()
+    assert not errors, errors
+
+
+def board(page):
+    return page.evaluate("window.__badukState.signMap")
+
+
+def fits(page, selector):
+    spill = page.locator(selector).evaluate_all("els => els.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className)")
+    assert not spill, spill
+
+
+def compare(browser):
+    def reply(lead, visits):
+        return {"ok": {"rootInfo": {"winrate": 0.5, "visits": visits, "scoreLead": lead},
+                       "moveInfos": [{"move": "H8", "order": 0, "pv": ["H8"]}]}}
+    answers = [{"err": {"code": "engine_stopped"}}, reply(-2, 100), reply(1, 100), reply(-3, 400), reply(1, 400)]
+    page, errors = launch(browser, commands={"engine_analyze": answers})
+    original = board(page)
+    analyze = page.locator(".workspaces button").nth(2)
+    analyze.click()
+    point(page, 3, 4)
+    analyze.click()
+    page.keyboard.press("Alt+3")
+    expect(page.locator(".candidate").first).to_contain_text("D5")
+    point(page, 4, 3)
+    page.get_by_role("button", name="Try again", exact=True).click()
+    page.locator(".compare-together").click()
+    dialog = page.locator("dialog.parallel")
+    expect(dialog.locator("canvas")).to_have_count(2)
+    expect(dialog.locator("footer label")).to_contain_text("(3)")  # includes the capture on D4
+    for width, height in [(900, 640), (2560, 1080)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_function("""() => {
+          const [a,b] = document.querySelectorAll('dialog canvas')
+          return a.clientWidth>250 && a.clientWidth===b.clientWidth && b.getBoundingClientRect().right<=innerWidth &&
+            a.getBoundingClientRect().bottom <= innerHeight && a.clientWidth <= a.parentElement.clientWidth+1
+        }""")
+        fits(page, "dialog, dialog header, dialog footer, dialog figure")
+    page.mouse.move(1, 1)
+    dialog.locator(".parallel-boards").focus()
+    page.keyboard.press("ArrowLeft")
+    for text in ["D5", "A · Black · 4 liberties", "B · empty"]:
+        expect(dialog.locator("output")).to_contain_text(text)
+    page.keyboard.press("ArrowDown")
+    expect(dialog.locator("output")).to_contain_text("B · White")
+    dialog.get_by_role("checkbox").uncheck()
+    dialog.get_by_role("radio", name="Possible reply").click()
+    expect(dialog.locator("figcaption").first).to_contain_text("H8")
+    dialog.get_by_role("radio", name="Start").click()
+    expect(dialog.get_by_role("checkbox")).to_be_disabled()
+    page.keyboard.press("Alt+1")
+    page.keyboard.press("p")
+    expect(dialog).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".compare-together")).to_be_focused()
+    assert page.evaluate("window.__badukMock.calls.filter(c=>c.cmd==='engine_analyze').length") == 5
+    page.get_by_role("button", name="Change A").click()
+    expect(page.locator(".candidate").last).to_contain_text("E6")
+    expect(page.locator(".candidate").first).not_to_contain_text("D5")
+    page.locator(".workspaces button").first.click()
+    assert board(page) == original
+    finish(page, errors)
+
+
+def offline(browser):
+    # A local read must be just as useful when the engine is absent. No score or reply may be invented.
+    page, errors = launch(browser, lang="fr", network=False)
+    initial = board(page)
+    page.locator(".workspaces button").nth(2).click()
+    point(page, 3, 4)
+    point(page, 4, 3)
+    expect(page.locator(".compare-values tbody tr")).to_have_count(2)
+    expect(page.locator(".verdict")).to_have_count(0)
+    page.locator(".compare-together").click()
+    dialog = page.locator("dialog.parallel")
+    expect(dialog.get_by_role("radio")).to_have_count(2)
+    dialog.locator(".parallel-boards").focus()
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowDown")
+    expect(dialog.locator("output")).to_contain_text("A · vide")
+    expect(dialog.locator("output")).to_contain_text("B · Blanc · 1 liberté")
+    page.keyboard.press("Escape")
+    page.locator(".explore-actions button").first.click()
+    expect(page.locator(".tl input[type=range]")).to_have_value("7")
+    page.locator(".workspaces button").first.click()
+    assert board(page) == initial
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
+def study(browser):
+    page, errors = launch(browser, record=BRANCHES, lang="fr")
+    original = board(page)
+    page.locator(".workspaces button").nth(1).click()
+    rows = page.locator(".vm-row")
+    expect(rows).to_have_count(3)
+    rows.first.locator("button").first.press("ArrowDown")
+    expect(rows.nth(1).locator("button").first).to_be_focused()
+    assert board(page) == original
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Enter")
+    expect(page.locator(".folio textarea")).to_have_value("notes")
+    expect(page.locator(".vm-cell [aria-current]")).to_be_focused()
+    slider = page.locator(".tl input[type=range]")
+    expect(slider).to_have_value("4")
+    jump = page.locator("button.mv.jump")
+    jump.click()
+    field = page.locator(".jump-field")
+    field.fill("4")
+    field.press("Enter")
+    expect(jump).to_be_focused()
+    expect(slider).to_have_value("5")  # move 4, with a comment-only node
+    expect(rows).to_have_count(2)
+    rows.last.locator("button").last.click()
+    expect(slider).to_have_value("7")
+    slider.press("ArrowLeft")
+    expect(slider).to_have_value("6")
+    jump.click()
+    field.fill("1")
+    field.press("Escape")
+    expect(slider).to_have_value("6")
+    fits(page, ".folio, .variation-map, .vm-row, .card, .body")
+    page.locator(".vm-main").click()
+    page.locator(".workspaces button").first.click()
+    assert board(page) == original
+    finish(page, errors)
+
+
+def panels(browser):
+    page, errors = launch(browser)
+    doors = page.locator(".doors button")
+    doors.first.click()
+    prints = page.locator(".board-print")
+    expect(prints).to_have_count(3)
+    assert prints.evaluate_all("els => els.map(el => el.querySelectorAll('circle').length)") == [5, 5, 9]
+    page.get_by_role("radio", name="9×9", exact=True).press("Home")
+    expect(page.get_by_role("radio", name="9×9", exact=True)).to_be_checked()
+    fits(page, ".sheet, .sheet .seg")
+    page.keyboard.press("Escape")
+    doors.nth(1).click()
+    sheet = page.locator(".sheet")
+    sheet.evaluate("el=>el.scrollTop=el.scrollHeight")
+    tabs = sheet.locator("header .seg button")
+    expect(tabs.last).to_be_in_viewport()
+    tabs.last.click()
+    expect(sheet.locator(".progress").first).to_be_visible()
+    assert sheet.evaluate("el=>el.scrollTop") == 0
+    tabs.last.press("Home")
+    expect(sheet.locator(".first-route")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(doors.nth(1)).to_be_focused()
+    finish(page, errors)
+
+
+def workshop(browser):
+    page, errors = launch(browser, lang="fr")
+    original = board(page)
+    settings = page.locator(".doors button").last
+    settings.click()
+    tabs = page.locator(".sheet header .seg button")
+    tabs.first.press("End")
+    expect(page.locator(".shortcut-list")).to_be_visible()
+    tabs.last.press("Home")
+    page.locator(".studio-entry").click()
+    page.wait_for_function("window.__badukState.frameOnly && !window.__badukState.interactive")
+    page.locator(".gallery [aria-checked=true]").first.press("ArrowRight")
+    expect(page.locator(".gallery [aria-checked=true]")).to_be_focused()
+    expect(page.locator(".studio-back")).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+    page.get_by_role("radio", name="Mes ateliers").click()
+    field = page.locator("#preset-name")
+    field.fill("Jardin")
+    field.press("Enter")
+    expect(page.locator(".recall-look")).to_contain_text("Jardin")
+    field.fill(" jardin ")
+    expect(page.locator(".preset-form button")).to_be_disabled()
+    page.locator(".look-actions button").first.click()
+    expect(field).to_be_focused()
+    field.fill("Pluie")
+    field.press("Enter")
+    expect(page.locator(".recall-look")).to_contain_text("Pluie")
+    page.locator(".look-actions button").nth(1).click()
+    page.locator(".confirm-look .accent").click()
+    page.locator(".look-actions button").last.click()
+    page.locator(".confirm-look .link").click()
+    expect(page.locator(".recall-look")).to_have_count(1)
+    fits(page, ".sheet, .atelier, .saved-looks, .preset-form, .saved-look")
+    page.keyboard.press("Escape")
+    expect(page.locator(".studio-entry")).to_be_focused()
+    page.locator(".sheet .close").press("Shift+Tab")
+    expect(page.locator(".sheet :focus")).to_have_count(1)
+    page.keyboard.press("Tab")
+    expect(page.locator(".sheet .close")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(settings).to_be_focused()
+    assert board(page) == original
+    page.reload()
+    page.locator(".open-atelier").click()
+    page.get_by_role("radio", name="Mes ateliers").click()
+    expect(page.locator(".recall-look")).to_contain_text("Pluie")
+    page.locator(".look-actions button").last.click()
+    page.locator(".confirm-look .accent").click()
+    expect(page.locator(".recall-look")).to_have_count(0)
+    finish(page, errors)
+
+
+
+def library(browser):
+    def entry(i, name, size):
+        return {"id": f"game{i}", "source": "file", "date": 1700000000000-i, "me": 0, "size": size,
+                "komi": 6.5, "handicap": 0, "black": {"name": name, "rank": ""}, "white": {"name": "W", "rank": ""}}
+    rows = [{**entry(1, "Aya", 19), "review": {"moments": 0}, "result": "W+R"},
+            {**entry(2, "Aya", 9), "favorite": True}, entry(3, "Noé", 13)]
+    page, errors = launch(browser, record=None, network=False, commands={
+        "library_list": {"ok": rows}, "library_write": [{"err": {"code": "io"}}, {"ok": None}]})
+    page.locator(".doors button").nth(2).click()
+    marks = page.locator(".lib-favorite")
+    expect(marks).to_have_count(3)
+    marks.first.click()
+    expect(page.locator(".lib-panel [role=alert]")).to_be_visible()
+    expect(marks.first).to_have_attribute("aria-pressed", "false")
+    marks.first.click()
+    expect(marks.first).to_have_attribute("aria-pressed", "true")
+    page.locator(".lib-options button").click()
+    expect(marks).to_have_count(2)
+    page.get_by_role("combobox", name="Board size").select_option("19")
+    page.get_by_role("combobox", name="Game status").select_option("reviewed")
+    page.get_by_role("searchbox").fill("AYA")
+    expect(marks).to_have_count(1)
+    expect(page.locator(".lib-row")).to_contain_text("Aya")
+    fits(page, ".sheet, .lib-options, .lib-row")
+    page.get_by_role("button", name="Reset filters").click()
+    expect(marks).to_have_count(3)
+    expect(page.get_by_role("searchbox")).to_be_focused()
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='library_read')")
+    assert page.evaluate("window.__badukMock.calls.filter(c=>c.cmd==='library_write').every(c=>c.args.sgf===null)")
+    finish(page, errors)
+
+
+def new_and_mobile(browser):
+    page, errors = launch(browser, record=None, network=False)
+    page.locator(".first-route").click()
+    expect(page.locator(".folio")).to_contain_text("1 / 6")
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+    page, errors = launch(browser, record=RECORD[:-1]+";B[da];W[fh];B[bd];W[cg];B[fa];W[ee])", lang="fr", mobile=True)
+    expect(page.locator(".camera-tools, .workspaces, .jump")).to_have_count(0)
+    for width in [390, 320]:
+        page.set_viewport_size({"width": width, "height": 760})
+        expect(page.locator(".mobile-replay")).to_be_visible()
+        expect(page.locator(".mobile-replay [data-act=review]")).to_have_count(0)
+        fits(page, ".mobile-replay, .card, .acts")
+    page.locator(".doors button").last.tap()
+    expect(page.locator(".studio-entry, .sheet header .seg")).to_have_count(0)
+    finish(page, errors)
+
+
+def camera(browser):
+    page, errors = launch(browser, mode="3d", lang="fr")
+
+    def ready():
+        page.wait_for_function("document.querySelector('canvas[data-r=\"3d\"]')?.style.opacity==='1'", timeout=90000)
+
+    def pose():
+        return page.evaluate("window.__badukView.cameraPose()")
+
+    def turn(button):
+        prev = pose()["yaw"]
+        page.mouse.move(430, 320)
+        page.mouse.down(button=button)
+        page.mouse.move(502, 327, steps=6)
+        page.mouse.up(button=button)
+        page.wait_for_function("yaw => window.__badukView.cameraPose().yaw !== yaw", arg=prev)
+
+    ready()
+    original, home = board(page), pose()
+    page.locator(".camera-line .seg button").last.click()
+    page.wait_for_function("window.__badukView.options.camera==='contemplation'")
+    turn("right")
+    angled = pose()
+    page.keyboard.press("v")
+    page.wait_for_function("window.__badukView.options.camera==='study'")
+    page.keyboard.press("v")
+    page.wait_for_function("window.__badukView.options.camera==='contemplation'")
+    assert pose() == angled
+    page.keyboard.press("q")
+    page.wait_for_function("window.__badukState.frameOnly && !window.__badukState.interactive")
+    turn("left")
+    page.keyboard.press("Escape")
+    page.locator(".open-atelier").click()
+    turn("left")
+    page.get_by_role("button", name="Plan large").click()
+    assert pose()["zoom"] > home["zoom"]
+    page.get_by_role("button", name="Tourner à droite").click()
+    page.get_by_role("button", name="Rapprocher").click()
+    saved = pose()
+    assert saved["yaw"] and saved["zoom"] > home["zoom"]
+    page.get_by_role("radio", name="Mes ateliers").click()
+    page.locator("#preset-name").fill("Véranda")
+    page.locator("#preset-name").press("Enter")
+    expect(page.locator(".recall-look")).to_have_count(1)
+    page.keyboard.press("Escape")
+    page.keyboard.press("r")
+    page.wait_for_function("p => JSON.stringify(window.__badukView.cameraPose()) === JSON.stringify(p)", arg=home)
+    page.locator(".camera-line .seg button").first.click()
+    page.locator('canvas[data-r="2d"]').wait_for()
+    page.locator(".open-atelier").click()
+    page.get_by_role("radio", name="Mes ateliers").click()
+    page.locator(".recall-look").click()
+    ready()
+    assert pose() == saved
+    assert board(page) == original
+    finish(page, errors)
+
+
+if __name__ == "__main__":
+    with sync_playwright() as p:
+        driver = p.webkit if "--webkit" in sys.argv else p.chromium
+        args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
+        with driver.launch(args=args) as browser:
+            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, workshop, library, new_and_mobile]
+            for journey in journeys:
+                journey(browser)
+                print(f"{driver.name} {journey.__name__} passed", flush=True)

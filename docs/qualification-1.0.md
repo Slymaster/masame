@@ -28,6 +28,12 @@ url=http://127.0.0.1:45281
 python tests/workspaces_ui.py "$url"
 python tests/workspaces_ui.py "$url" --webkit
 python tests/workspaces_ui.py "$url" --3d
+python tests/interface_ui.py "$url"
+python tests/interface_ui.py "$url" --webkit
+python tests/interface_ui.py "$url" --3d
+python tests/interface_ui.py "$url" --webkit --3d
+python tests/updates_ui.py "$url"
+python tests/updates_ui.py "$url" --webkit
 python tests/ogs_safety_ui.py "$url"
 python tests/ogs_safety_ui.py "$url" --webkit
 python tests/performance_ui.py "$url"
@@ -61,6 +67,14 @@ Les tests Web utilisent des profils temporaires, des réponses simulées et, en 
 | 15 · Rituel | Tester les trois durées et le rituel complet, avec et sans historique. Franchir le lundi local. | Objectif facultatif, une autre position éligible si disponible, aucune révision forcée en avance. |
 | 16 · Langues | Tester FR et EN, accents, caractères asiatiques et textes étirés dans une petite fenêtre. | Aucune action inaccessible, terminologie relue et registre des ressources vérifié. |
 
+### Vérifier les interactions sur ordinateur
+
+- Refaire les essais en fenêtre 900 × 640 avec une échelle de 150 %, puis sur un écran large et entre deux écrans de densités différentes. Parcourir le panneau avec Tab et Maj+Tab. Échap rend le focus au bouton de départ. Vérifier les onglets fixes de Réglages et Apprendre, les commandes de relecture et l’accès aux mises à jour.
+- Dans Jouer, contrôler les trois grilles et leurs points étoilés. Dans Mes parties, combiner le signet, la recherche et les filtres. Simuler une erreur d’écriture du favori. L’index revient à l’état précédent sans réécriture du SGF. Vérifier que le retour à la liste ne relit pas les parties à chaque recherche.
+- Depuis une partie avec des variantes imbriquées, explorer l’arbre au clavier, revenir à la ligne principale et saisir un numéro de coup en présence de nœuds de commentaire ou de placement. La barre d’historique parcourt tous les nœuds. Le numéro de coup compte les passes et ignore les nœuds sans coup.
+- Choisir Caméra libre, glisser avec le bouton droit pendant le jeu, puis avec le bouton gauche dans l’Atelier. Contrôler V, R, Q, le plan large et les touches de cadrage. Enregistrer, renommer, remplacer puis rappeler une vue après un passage en 2D et un redémarrage. Vérifier la restauration d’un profil avec et sans ateliers enregistrés, le refus des doublons et l’absence de changements dans la partie.
+- Sur téléphone et tablette, vérifier que les commandes propres à l’ordinateur restent absentes et que la lecture des parties, la confirmation tactile et les sauvegardes restent disponibles. Les essais de navigateur simulés ne remplacent pas ces vérifications physiques.
+
 ### Position témoin
 
 Dans une copie de test, ouvrir ce SGF puis comparer **D5** et **E6** pour Noir.
@@ -68,6 +82,8 @@ Dans une copie de test, ouvrir ce SGF puis comparer **D5** et **E6** pour Noir.
 ```sgf
 (;FF[4]GM[1]SZ[9]RU[Japanese]KM[6.5];B[cf];W[df];B[dg];W[gg];B[ef];W[fc])
 ```
+
+Sans modèle, ouvrir **Voir côte à côte**. Les trois différences sont D5, E6 et D4. En D4, la position A est vide et la pierre blanche de la position B possède une liberté, en D5. Le retour au départ doit donner zéro différence. Aucun score ni aucune réponse adverse ne doit apparaître. Avec un réseau, ouvrir la comparaison pendant le calcul, attendre les deux lectures, contrôler les réponses disponibles et changer un seul des deux coups.
 
 D5 capture immédiatement une pierre et E6 n’en capture aucune. Les deux pierres jouées ont quatre libertés. Le score, la préférence et la réponse proposée dépendent du réseau et de la recherche. Les deux lectures visent 100 puis 400 visites par branche, avec des plafonds de 3 et 10 secondes. La préférence exige les deux budgets atteints, un ordre inchangé, au moins un point d’écart final et une variation de l’écart inférieure ou égale à la moitié de celui-ci. Cette règle prudente ne donne aucune certitude statistique. La carte d’influence seule ne prouve ni la vie ni le seki.
 
