@@ -130,12 +130,12 @@ canvas { display: block; -webkit-tap-highlight-color: transparent }
 .chev { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; transition: color .25s, background .25s, opacity .25s }
 .chev svg { width: 16px; height: 16px }
 .chev:disabled { opacity: .4; cursor: default }
-.tl input { flex: 1; min-width: 0; height: 24px; margin: 0; -webkit-appearance: none; appearance: none; background: none; cursor: pointer; border-radius: 4px }
-.tl input::-webkit-slider-runnable-track {
+.tl input[type=range] { flex: 1; min-width: 0; height: 24px; margin: 0; -webkit-appearance: none; appearance: none; background: none; cursor: pointer; border-radius: 4px }
+.tl input[type=range]::-webkit-slider-runnable-track {
   height: 6px; border-radius: 3px;
   background: linear-gradient(90deg, var(--rule-2) 1px, transparent 1px) 6px 0 / calc((100% - 12px) * 10 / max(var(--n), 1)) 100% repeat-x, var(--well);
 }
-.tl input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--card) }
+.tl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--card) }
 .track { flex: 1; min-width: 0; display: flex; position: relative }
 /* fork dots under the track, on the ticks' scale */
 .track i { position: absolute; top: 20px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--muted); pointer-events: none }
@@ -292,7 +292,8 @@ canvas { display: block; -webkit-tap-highlight-color: transparent }
 .meter { display: inline-block; width: 44px; height: 3px; border-radius: 2px; background: var(--rule) }
 .meter i { display: block; height: 100%; border-radius: 2px; background: var(--accent); opacity: .75 }
 .bar { margin-top: 10px; height: 2px; background: var(--rule); border-radius: 1px; overflow: hidden }
-.bar i { display: block; height: 100%; background: var(--accent); transition: width .2s linear }
+.bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform .2s linear }
+.bar:not([aria-valuenow]) i { background: repeating-linear-gradient(to right, var(--accent) 0 8px, transparent 8px 13px) }
 .net-err { margin-top: 8px; font-size: 12.5px; line-height: 1.45 }
 .net-acts { margin-top: 10px; display: flex; align-items: center; gap: 16px; font-size: 12.5px }
 .net-acts .use { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; margin-right: auto }
@@ -664,7 +665,7 @@ section > .seg + .ogs-input { display: block; width: 100% }
   input, select, textarea, .ogs-input { font-size: 16px }
   .icon, .icon.sm, .chev, .sheet .close, .kifu-bar .close { width: 44px; height: 44px }
   .icon.sm svg, .chev svg { width: 22px; height: 22px }
-  .tl input { height: 44px }
+  .tl input[type=range] { height: 44px }
   .track i { top: 30px }
   .track.ticked { padding-top: 22px }
   .track.ticked i, .band { top: 52px }

@@ -31,6 +31,10 @@ export interface BoardState {
   marks?: Mark[] | null
   /** Grid rectangle [x0, y0, x1, y1] left clear; a light veil covers the rest of the board. */
   focus?: [number, number, number, number] | null
+  /** Points where the side-by-side boards differ, including stones taken off the board. */
+  differences?: Vertex[]
+  /** Empty neighbours of the inspected group on one comparison board. */
+  liberties?: Vertex[]
   /** A stone shown in half-tone on an empty point: the move the mentor stopped. */
   pending?: { v: Vertex; sign: Sign } | null
   /** Grid rectangle [x0, y0, x1, y1] outlined by a soft frame (a tsumego's area); the whole board stays clear. */
@@ -471,7 +475,7 @@ export class BoardView {
   private cleanup: () => void
 
   /** onPlay returns true when the move was legal (the view then animates and sounds the drop). */
-  constructor(private canvas: HTMLCanvasElement, private onPlay: (v: Vertex) => boolean) {
+  constructor(private canvas: HTMLCanvasElement, private onPlay?: (v: Vertex) => boolean) {
     this.ctx = canvas.getContext('2d')!
     const down = (e: PointerEvent) => { this.pointer = e.pointerType || 'mouse' }
     const move = (e: PointerEvent) => {
@@ -493,6 +497,7 @@ export class BoardView {
     const act = (e: MouseEvent) => {
       const touch = this.pointer !== 'mouse', v = this.pick(e, touch), s = this.state
       if (!v || !s?.interactive) return
+      if (!this.onPlay) return
       if (s.counting) { this.onPlay(v); return }
       const r = tap(this.hover, v, this.pointer)
       if (!r.play) { this.hover = s.signMap[v[1]][v[0]] ? null : [v[0], v[1]]; this.req(); return } // no ghost on a stone
@@ -500,19 +505,23 @@ export class BoardView {
       if (this.onPlay(v)) this.drop(v, c)
       else if (touch) { this.hover = null; this.req() }
     }
-    canvas.addEventListener('pointerdown', down)
-    canvas.addEventListener('pointerup', up)
-    canvas.addEventListener('pointermove', move)
-    canvas.addEventListener('pointerleave', leave)
-    canvas.addEventListener('click', click)
+    if (this.onPlay) {
+      canvas.addEventListener('pointerdown', down)
+      canvas.addEventListener('pointerup', up)
+      canvas.addEventListener('pointermove', move)
+      canvas.addEventListener('pointerleave', leave)
+      canvas.addEventListener('click', click)
+    }
     // Canvas text needs the bundled font actually loaded before the coordinates are drawn.
-    void document.fonts.load(`500 12px ${LABEL_FONT}`).then(() => { this.woodKey = ''; this.req() })
+    let live = true
+    void document.fonts.load(`500 12px ${LABEL_FONT}`).then(() => { if (live) { this.woodKey = ''; this.req() } })
     // devicePixelRatio changes (window moved to another display): the query only fires once, so re-arm it.
     let mq: MediaQueryList, onDpr: () => void
     const arm = () => { mq = matchMedia(`(resolution: ${devicePixelRatio}dppx)`); mq.addEventListener('change', onDpr) }
     onDpr = () => { mq.removeEventListener('change', onDpr); arm(); if (this.S) this.resize(this.S) }
     arm()
     this.cleanup = () => {
+      live = false
       mq.removeEventListener('change', onDpr)
       canvas.removeEventListener('pointerdown', down)
       canvas.removeEventListener('pointerup', up)
@@ -525,7 +534,8 @@ export class BoardView {
 
   destroy() { this.cleanup() }
 
-  overGrid(e: MouseEvent) { return this.pick(e, true) !== null }
+  pointAt(e: MouseEvent) { return this.pick(e, true) }
+  overGrid(e: MouseEvent) { return this.pointAt(e) !== null }
 
   /** The stone set drawn and heard (its three-free data: skin2d, snd); the stones are redrawn on the next frame. */
   setStones(set: StoneSet) { if (set !== this.set) { this.set = set in STONE_DATA ? set : 'japonaise'; this.req() } }
@@ -716,6 +726,27 @@ export class BoardView {
     c.setTransform(dpr, 0, 0, dpr, 0, 0)
     if (own) deadHint(c, g, own, s.signMap, this.at)
     if (s.counting) countMarks(c, g, s.signMap, s.counting, this.at)
+    if (s.differences?.length) {
+      c.save()
+      const w = Math.max(1.5, g.cell * .072)
+      for (const [i, j] of s.differences) {
+        const stone = s.signMap[j][i], [x, y] = stone ? this.at(i, j) : [g.P[i], g.P[j]]
+        c.setLineDash(stone ? [] : [g.cell * .16, g.cell * .09])
+        c.beginPath(); c.arc(x, y, g.cell * (stone ? .44 : .36), 0, TAU)
+        c.strokeStyle = '#f9f4eb'; c.lineWidth = w * 1.75; c.stroke()
+        c.strokeStyle = '#8a2f22'; c.lineWidth = w; c.stroke()
+      }
+      c.restore()
+    }
+    if (s.liberties?.length) {
+      c.save()
+      c.lineWidth = Math.max(1, g.cell * .045)
+      c.fillStyle = '#185347'; c.strokeStyle = '#fcf4e4'
+      for (const [x, y] of s.liberties) {
+        c.beginPath(); c.arc(g.P[x], g.P[y], g.cell * .15, 0, TAU); c.fill(); c.stroke()
+      }
+      c.restore()
+    }
     if (s.focus || s.frame || s.marks?.length) {
       c.globalAlpha = 0.55 // the suggested line's stones, half-toned like the pending one; their numbers stay solid
       for (const m of s.marks ?? []) if (m.tone === 'black' || m.tone === 'white') stone(c, g, m.v[0], m.v[1], m.tone === 'black' ? 1 : -1, 1, undefined, sk)
@@ -740,7 +771,7 @@ export class BoardView {
     if (h && s.interactive && !s.signMap[h[1]]?.[h[0]]) {
       c.globalAlpha = 0.35; stone(c, g, h[0], h[1], s.toPlay, 1, undefined, sk); c.globalAlpha = 1
     }
-    recordFrame('2D', now, !!(a || this.shook))
+    if (this.onPlay) recordFrame('2D', now, !!(a || this.shook))
     if (a || this.shook) this.req()
   }
 }

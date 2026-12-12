@@ -1,16 +1,19 @@
+import type { Surface } from './CompareBoards'
+import { MoveTrack } from '../Timeline'
+import { VariationMap } from './VariationMap'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import type { Game, Vertex } from '../game'
 import type { Board3DState } from '../board3d/Board3D'
 import type { Mark } from '../board/BoardView'
 import { failureText, lang, pick, t } from '../i18n'
 import { gtp } from '../katago'
-import { analysisRulesLabel } from '../rules'
+import { ComparePanel, type Choices, type Preview } from './ComparePanel'
 import { saveSgf } from '../sgf'
 import { saveSgfFile } from '../files'
 import { noDead } from '../scoring'
 import { sameOrigin, snapshot, Study } from './document'
 import { FirstSteps, instructions, progress, remember, STEPS } from './firstSteps'
-import { compare, type Ask, type Comparison, type Pair } from './comparison'
+import { compare, prepareComparison, type Ask, type Candidates, type Comparison } from './comparison'
 
 type Mode = 'study' | 'compare' | 'guide'
 const frEn = (a: string, b: string) => lang === 'fr' ? a : b
@@ -20,23 +23,25 @@ const noop = () => {}
 const unavailable = () => false
 const same = (a: Vertex, b: Vertex) => a[0] === b[0] && a[1] === b[1]
 
-export function useWorkspace({ source, mode, blocked, network, enter, ask, openNetworks, onStart }: {
-  source: Game; mode: Mode | null; blocked: boolean; network: string | null
+export function useWorkspace({ source, surface, mode, blocked, network, enter, ask, openNetworks, onStart }: {
+  source: Game; surface: Surface; mode: Mode | null; blocked: boolean; network: string | null
   enter: (mode: Mode | null) => void; ask: Ask; openNetworks: () => void; onStart: () => void
 }) {
   const [doc, setDoc] = useState<Study | null>(null)
   const [guide, setGuide] = useState<FirstSteps | null>(null)
   const [pending, setPending] = useState<Study | null>(null)
-  const [moves, setMoves] = useState<Vertex[]>([])
+  const [moves, setMoves] = useState<Choices>([null, null])
+  const [failed, fail] = useState('')
+  const [candidates, setCandidates] = useState<Candidates | null>(null)
   const [proof, setProof] = useState<Comparison | null>(null)
-  const [preview, setPreview] = useState<Game | null>(null)
+  const [preview, setPreview] = useState<Preview | null>(null)
   const [msg, say] = useState('')
   const [busy, setBusy] = useState(false)
   const [, draw] = useReducer(x => x + 1, 0)
   const editing = useRef<object | null>(null)
   const generation = useRef(0), bound = useRef<Game | null>(null)
   const cancel = () => {
-    generation.current++; setBusy(false); setProof(null); setPreview(null); setMoves([]); say('')
+    generation.current++; setBusy(false); setCandidates(null); setProof(null); setPreview(null); setMoves([null, null]); say(''); fail('')
   }
   useLayoutEffect(() => { cancel(); if (mode && blocked) enter(null); return () => { generation.current++ } }, [mode, blocked, network, source])
   // The study owns its position. A replacement game must never inherit the previous document.
@@ -68,21 +73,25 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
     if (!doc || pending) return
     cancel(); f(doc); persist(); draw()
   }
-  const browse = (d: number) => edit(s => s.game.goTo(s.game.cursor + d))
-  const variation = (d: number) => edit(s => s.game.switchVariation(d))
+  const browse = (d: number) => {
+    if (!doc) return
+    const at = Math.min(doc.game.moves.length, Math.max(0, doc.game.cursor + d))
+    if (at !== doc.game.cursor) edit(s => s.game.goTo(at))
+  }
+  const variation = (d: number) => { if (doc?.game.fork) edit(s => s.game.switchVariation(d)) }
   const step = (redo = false) => edit(s => s.step(redo))
   const save = async () => {
     if (!open || !g) return
     try { if (await saveSgfFile(saveSgf(g), isGuide ? 'Masame-9x9.sgf' : 'Masame-study.sgf')) say(t.saved) }
     catch (e) { say(t.saveFailed(failureText(e))) }
   }
-  const run = async (pair: Pair<Vertex>) => {
+  const run = async (pair: Candidates) => {
     if (!g || !network || blocked) return
     const id = ++generation.current
     const live = () => generation.current === id
-    setBusy(true)
-    try { const r = await compare(g, pair, ask, live); if (live()) setProof(r) }
-    catch (e) { if (live()) say(failureText(e)) }
+    fail(''); setPreview(null); setBusy(true)
+    try { const r = await compare(pair, ask, live); if (live()) setProof(r) }
+    catch (e) { if (live()) fail(failureText(e)) }
     finally { if (live()) setBusy(false) }
   }
   const guideProgress = () => { if (guide?.done) remember(Math.min(STEPS, guide.step + 1)); draw() }
@@ -96,12 +105,19 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
       return ok && guide.step !== 1 && guide.step !== 4
     }
     if (comparing) {
-      if (!v || !network || g.info.size > 19 || moves.length === 2 || g.ended) return false
-      if (!g.isLegal(v) || moves.some(x => same(v, x))) {
+      if (!v || blocked || g.info.size > 19 || moves.every(Boolean) || g.ended) return false
+      if (!g.isLegal(v) || moves.some(x => x && same(v, x))) {
         say(frEn('Choisissez une autre intersection libre et légale.', 'Pick another legal empty intersection.')); return false
       }
-      setMoves([...moves, v])
-      if (moves.length === 1) void run([moves[0], v])
+      const next: Choices = moves[0] ? [moves[0], v] : [v, moves[1]]
+      if (next[0] && next[1]) {
+        try {
+          const pair = prepareComparison(g, [next[0], next[1]])
+          setCandidates(pair)
+          if (network) void run(pair)
+        } catch (error) { say(failureText(error)); return false }
+      }
+      setMoves(next)
       return false
     }
     let ok = false
@@ -111,13 +127,13 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
   const none = { open: false, document: null, start, close, play: unavailable, step, save, browse, busy: false,
     board: null, keys: null, info: null, note: null, body: null, acts: null, links: [] as [string, string, () => void][] }
   if (!open || !g) return none
-  const displayed = preview ?? g
+  const displayed = preview?.game ?? g
   const board: Partial<Board3DState> = {
     signMap: displayed.board.signMap, last: displayed.lastMove?.vertex ?? null, coords: true, toPlay: displayed.toPlay, pending: null,
-    interactive: isGuide ? !guide!.done && guide!.step !== 5 : !pending && !g.ended && (!comparing || g.info.size <= 19 && !!network && moves.length < 2),
+    interactive: isGuide ? !guide!.done && guide!.step !== 5 : !pending && !g.ended && (!comparing || g.info.size <= 19 && !blocked && !moves.every(Boolean)),
     captures: { black: displayed.board.getCaptures(1), white: displayed.board.getCaptures(-1) },
     ownership: null, counting: isGuide && guide?.correction ? { dead: noDead(g.board.signMap), territory: guide.total.territory } : null,
-    marks: (isGuide ? guide!.hints : preview ? [] : moves).map((v, i): Mark => ({ v, label: label(i), tone: 'ok' })),
+    marks: (isGuide ? guide!.hints : preview ? [] : moves).flatMap((v, i): Mark[] => v ? [{ v, label: label(i), tone: 'ok' }] : []),
   }
   const keys: Record<string, (() => void) | undefined> = { escape: close, p: isGuide || comparing ? noop : () => play(null),
     arrowleft: isGuide ? noop : () => browse(-1), arrowright: isGuide ? noop : () => browse(1),
@@ -146,32 +162,27 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
   }
   if (!doc) return none
   const pos = g.nodes[g.cursor], comment = pos.data.C?.[0] ?? ''
-  const move = (v: Vertex | null | undefined) => v === undefined ? '—' : v ? gtp(v, g.info.size) : t.pass
-  const num = (n: number) => n.toLocaleString(lang, { maximumFractionDigits: 1, minimumFractionDigits: 1, signDisplay: 'exceptZero' })
-  const show = (i: number) => {
-    const v = proof?.deep[i].reply
-    setPreview(g.branch(g.cursor, v === undefined ? [moves[i]] : [moves[i], v]))
+  const show = (index: 0 | 1 | null) => {
+    if (index === null) { setPreview(null); return }
+    const reply = proof?.deep[index].reply
+    const v = moves[index]
+    if (v) setPreview({ index, game: g.branch(g.cursor, reply === undefined ? [v] : [v, reply]) })
   }
   const body = <section className="folio">
-    <div className="lab"><span>{t.color(g.toPlay)}</span><span>{g.moveNumber()} / {g.moveNumber(g.moves.length)}</span></div>
+    <div className="study-turn"><i aria-hidden="true" className={g.toPlay === 1 ? 'black' : 'white'} />
+      {frEn(`${t.color(g.toPlay)} au trait`, `${t.color(g.toPlay)} to play`)}
+      {g.lastMove && <span>{t.color(g.lastMove.sign)} · {g.lastMove.vertex ? gtp(g.lastMove.vertex, g.info.size) : t.pass}</span>}
+    </div>
     {pending ? <>
       <p>{frEn('Une autre étude occupe le brouillon local.', 'A different study occupies the local draft.')}</p>
       <button className="ink-action" onClick={() => { setDoc(pending); setPending(null); cancel() }}>{frEn('Reprendre le brouillon', 'Resume draft')}</button>
       <button className="link" onClick={() => { if (doc.persist()) setPending(null); else say(frEn('Stockage indisponible', 'Storage unavailable')) }}>{frEn('Remplacer le brouillon par cette partie', 'Replace draft with this game')}</button>
     </> : <>
-      <div className="folio-row">
-        <button disabled={!g.cursor} aria-label={frEn('Coup précédent', 'Previous move')} onClick={() => browse(-1)}>←</button>
-        <input aria-label={frEn('Position étudiée', 'Study position')} type="range" min="0" max={g.moves.length} value={g.cursor} onChange={e => browse(e.target.valueAsNumber - g.cursor)} />
-        <button disabled={g.cursor === g.moves.length} aria-label={frEn('Coup suivant', 'Next move')} onClick={() => browse(1)}>→</button>
-      </div>
+      <MoveTrack label={frEn('Position étudiée', 'Study position')} g={g} go={i => browse(i - g.cursor)} />
       {!comparing ? <>
         <h2>{g.onMain ? frEn('Ligne principale', 'Main line') : frEn('Variation', 'Variation')}</h2>
-        <p className="quiet">{frEn('Copie indépendante. Jouez pour explorer une autre suite.', 'Independent copy. Play to explore another continuation.')}</p>
-        {g.fork && <div className="folio-row"><button onClick={() => variation(1)}>{frEn('Branche', 'Branch')} {g.fork.k} / {g.fork.n} ↻</button>
-          {!g.onMain && <button onClick={() => edit(s => s.game.mainLine())}>{frEn('Bifurcation', 'Back to fork')}</button>}</div>}
-        {pos.children.length > 0 && <div className="folio-row">{pos.children.map((n, i) =>
-          <button key={i} onClick={() => edit(({ game }) => { game.goTo(game.cursor + 1); if (pos.children.length > 1) game.switchVariation(i - pos.children.indexOf(game.nodes[game.cursor])) })}>
-            {i + 1} · {n.move?.setup ? '…' : move(n.move?.vertex)}</button>)}</div>}
+        <p className="quiet">{frEn('Joue une autre suite sur cette copie.', 'Try a different line on this copy.')}</p>
+        <VariationMap game={g} navigate={op => edit(s => op(s.game))} />
         <label>{frEn('Note de position', 'Position note')}
           <textarea value={comment} rows={3} maxLength={16000}
             onChange={e => { const value = e.currentTarget.value; edit(s => s.annotate(value, editing.current === pos)); editing.current = pos }}
@@ -181,31 +192,10 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
         <div className="folio-row"><button disabled={!doc.canUndo} onClick={() => step()}>{t.undo}</button>
           <button disabled={!doc.canRedo} onClick={() => step(true)}>{frEn('Rétablir', 'Redo')}</button>
           <button disabled={g.ended} onClick={() => play(null)}>{t.pass}</button></div>
-      </> : <>
-        <h2>{frEn('Deux possibilités', 'Two choices')}</h2>
-        {g.info.size > 19 ? <p>{frEn('La comparaison prend en charge les gobans jusqu’à 19 × 19. Vous pouvez explorer cette partie dans Étudier.', 'Comparison supports sizes up to 19 × 19. Explore this game in Study.')}</p>
-          : !network ? <><p>{frEn('Installez un réseau KataGo pour comparer deux coups. Le calcul se fera ensuite hors ligne.', 'Install a KataGo network to compare two moves. Analysis then runs offline.')}</p>
-            <button className="ink-action" onClick={openNetworks}>{frEn('Choisir un réseau', 'Choose a network')}</button></> : g.ended ? <p>{frEn('Revenez avant les deux passes.', 'Go back before both passes.')}</p>
-          : busy ? <p role="status">{frEn('KataGo compare les deux suites…', 'KataGo is reading both lines…')}</p>
-          : !proof ? <p>{moves.length ? frEn('Choisissez maintenant B.', 'Now choose B.') : frEn('Essayez deux coups sur cette position. Choisissez A sur le goban.', 'Try two moves from here. Choose A on the board.')}</p>
-          : <>
-            <p role="status">{proof.stable
-              ? frEn(`KataGo préfère ${proof.delta > 0 ? 'B' : 'A'} d’environ ${num(Math.abs(proof.delta)).replace('+', '')} points.`, `KataGo favours ${proof.delta > 0 ? 'B' : 'A'} by about ${num(Math.abs(proof.delta)).replace('+', '')} points.`)
-              : frEn('Lecture trop proche, instable ou incomplète. Aucun coup départagé.', 'Too close, unstable or incomplete. No preference.')}</p>
-            {proof.deep.map((r, i) => <div className="choice" key={i}>
-              <button onClick={() => show(i)}>{label(i)} · {move(moves[i])} → {move(r.reply)}</button>
-              <p className="quiet">{r.captures} {frEn('prise(s)', 'captured')} · {r.liberties} {frEn('liberté(s)', 'liberties')}</p>
-              <button className="link" onClick={() => { edit(s => s.play(moves[i])); enter('study') }}>{frEn('Explorer', 'Explore')} {label(i)}</button>
-            </div>)}
-            <details><summary>{frEn('Vérifier la lecture', 'Inspect evidence')}</summary>
-              <p className="quiet">{network} · {analysisRulesLabel(g.info.rules, t)} · {g.info.komi}</p>
-              {[proof.probe, proof.deep].map((pair, j) => <p key={j}>{pair.map((r, i) => label(i) + ' ' + num(r.lead) + ' (' + r.visits + ')').join(' · ')}</p>)}
-              <p className="quiet">{frEn('Avance estimée du joueur au trait. Visites réelles entre parenthèses, cibles de 100 puis 400. Les prises et libertés sont comptées juste après le coup. La réponse reste une hypothèse.', 'Estimated lead for the player to move. Actual visits in parentheses, targets 100 then 400. Captures and liberties are counted immediately after the move. The reply is hypothetical.')}</p>
-            </details>
-          </>}
-        {moves.length > 0 && <div className="folio-row">{preview && <button onClick={() => setPreview(null)}>{frEn('Position initiale', 'Initial position')}</button>}
-          <button onClick={cancel}>{busy ? t.cancel : frEn('Autres coups', 'Other moves')}</button></div>}
-      </>}
+      </> : <ComparePanel game={g} surface={surface} network={network} openNetworks={openNetworks} busy={busy} failed={failed}
+          moves={moves} candidates={candidates} proof={proof} preview={preview} show={show} run={run} cancel={cancel}
+          chooseAgain={i => { cancel(); setMoves(i ? [moves[0], null] : [null, moves[1]]) }}
+          explore={v => { edit(s => s.play(v)); enter('study') }} />}
     </>}
   </section>
   return { ...common, body, acts: <>{back}<button className="act" disabled={!!pending} onClick={save}>{frEn('Exporter le SGF', 'Export SGF')}</button></> }

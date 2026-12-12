@@ -1,0 +1,59 @@
+/* Desktop library only. Ongoing and remote OGS games retain their own row controls. */
+.desktop ~ .sheet-back .sheet > header:has(> .lib-import) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  padding-right: calc(var(--sheet-pad) + 42px);
+}
+.desktop ~ .sheet-back .sheet header:has(> .lib-import) .title { padding-right: 0 }
+.lib-import, .lib-options button, .lib-panel :is(.lib-favorite, .lib-delete) {
+  display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 34px;
+  border: 0; border-radius: 7px; background: none; padding: 0; color: var(--muted);
+  font: 600 12.5px/1.35 var(--f-ui); text-decoration: none; cursor: pointer;
+}
+.lib-import { color: var(--accent); padding-inline: 8px; margin-right: -8px }
+:is(.lib-import, .lib-options, .lib-favorite, .lib-delete) svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.lib-panel button[aria-pressed=true] { color: var(--accent) }
+.lib-panel button[aria-pressed=true] svg { fill: currentColor }
+.lib-import:hover, .lib-panel :is(.lib-favorite, .lib-delete, .lib-options > *):hover:enabled {
+  color: var(--accent); background: var(--hover);
+}
+.lib-panel :is(button, select, input):focus-visible, .lib-import:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+.lib-panel .lib-summary { align-items: center; flex-wrap: wrap; gap: 6px; min-height: 25px; border: none; padding: 0; margin: -4px 0 10px }
+.lib-summary b { margin-left: 6px; color: var(--ink); font: 600 12px var(--f-ui); font-variant-numeric: tabular-nums; letter-spacing: 0 }
+.lib-panel .lib-summary button { color: var(--accent); font-weight: 600; min-height: 25px }
+.lib-panel .ogs-input { padding: 9px 13px; border-radius: 8px; background: var(--seg-on); appearance: none }
+.lib-panel .ogs-input::placeholder { opacity: 1 }
+.lib-panel .ogs-input:focus-visible { outline-offset: -2px }
+.lib-options { display: flex; flex-wrap: wrap; gap: 7px; margin-block: 9px 13px }
+.lib-options :is(button, select) {
+  flex: 1 1 auto; border: 1px solid var(--rule-2); padding-inline: 8px; min-height: 34px;
+  border-radius: 7px; cursor: pointer; font: 600 12.5px/1.35 var(--f-ui); background: transparent; color: var(--ink);
+}
+.lib-options select { text-align: center }
+.lib-options option { color: var(--ink); background: var(--sheet) }
+.lib-options :is([aria-pressed=true], select:has(option:checked:not([value=""]))) {
+  color: var(--accent); background: var(--seg-on);
+}
+.lib-panel .lib-item { border-top: 1px solid var(--rule); border-bottom: none }
+.lib-panel .lib-row { width: auto; margin: 0 4px 0 -8px; padding: 13px 8px; gap: 4px }
+.lib-panel .lib-top { flex-wrap: wrap; gap: 4px 10px }
+.lib-panel .lib-who { flex-wrap: wrap; overflow: visible; gap: 2px 12px }
+.lib-panel .lib-who .vs { display: none }
+.lib-panel .lib-who .who { min-width: 0; max-width: 100%; font-size: 20px; font-weight: 500 }
+.lib-panel .lib-who .nm { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+.lib-panel .lib-who .who::before {
+  content: ''; width: 9px; height: 9px; flex: none; border-radius: 50%; margin-right: 6px;
+  background: var(--pb); border: 1px solid color-mix(in srgb, var(--muted) 65%, transparent);
+}
+.lib-panel .lib-who [data-color="-1"]::before { background: var(--pw) }
+.lib-panel .lib-who .rk { color: var(--muted); font: 500 12px var(--f-ui); max-width: 36%; overflow: hidden; text-overflow: ellipsis }
+.lib-panel .lib-res { flex: initial; font-size: 13px; font-weight: 600; overflow-wrap: anywhere }
+.lib-panel .lib-sub { line-height: 1.55 }
+.lib-panel .lib-badges i { padding: 3px 7px; border-radius: 5px; font-size: 11.5px }
+.lib-panel :is(.lib-favorite, .lib-delete) { flex: none; width: 34px; margin: 0 }
+.lib-panel .lib-delete svg { width: 16px; height: 16px }
+.lib-panel :is(.lib-favorite[aria-disabled=true], .lib-delete:disabled) { cursor: wait; opacity: .6 }

@@ -1,4 +1,5 @@
-import { lang } from '../i18n'
+import { lang, t } from '../i18n'
+import { isMac, shortcut } from '../platform'
 
 const terms = [
   ['Liberté', 'Liberty', 'Intersection vide voisine, horizontalement ou verticalement.', 'An empty point directly above, below, left or right of a stone.'],
@@ -17,12 +18,50 @@ export function Help() {
   const fr = lang === 'fr'
   return <section className="workspace-help">
     <details><summary>{fr ? 'Utiliser Masame hors ligne' : 'Using Masame offline'}</summary>
-      <p className="quiet">{fr ? 'Ouvrez S’entraîner puis Premiers gestes pour découvrir les règles sans compte. Étudier conserve un brouillon local. Exportez son SGF avant de le remplacer.' : 'Open Practice, then First steps to learn without an account. Study stores one local draft. Export its SGF before replacing it.'}</p>
-      <p className="quiet">{fr ? 'Pour Analyser, installez un réseau dans Réglages. Pour affronter un joueur simulé, ajoutez le réseau humain. Les lectures suivantes se font sur votre ordinateur.' : 'For Analyze, install an analysis model in Settings. Add the human model to play a simulated opponent. Later readings run on your computer.'}</p>
-      <p className="quiet">{fr ? 'Si le moteur ne démarre pas, vérifiez les réseaux et réparez ceux qui échouent. La comparaison est suspendue pendant une partie OGS.' : 'If the engine fails to start, verify installed networks and repair failed ones. Comparison is unavailable during OGS games.'}</p>
+      <p className="quiet">{fr ? 'Ouvre S’entraîner puis Premiers gestes pour découvrir les règles sans compte. Étudier conserve un brouillon local. Exporte son SGF avant de le remplacer.' : 'Open Practice, then First steps to learn without an account. Study stores one local draft. Export its SGF before replacing it.'}</p>
+      <p className="quiet">{fr ? 'Dans Analyser, tu peux comparer deux coups sans moteur. Pour estimer le score et voir une réponse possible, ajoute un réseau dans Moteur et profil. Le jeu contre un adversaire simulé demande aussi le réseau humain.' : 'In Analyze, compare two moves without an engine. For score estimates and a possible reply, install a model in Engine and profile. Add the human model to play a simulated opponent.'}</p>
+      <p className="quiet">{fr ? 'Si le moteur ne démarre pas, vérifie les réseaux et répare ceux qui échouent. La comparaison est suspendue pendant une partie OGS.' : 'If the engine fails to start, verify installed networks and repair failed ones. Comparison is unavailable during OGS games.'}</p>
+    </details>
+    <details><summary>{fr ? 'Explorer la caméra et les variantes' : 'Explore the camera and variations'}</summary>
+      <p className="quiet">{fr ? 'En caméra libre, maintiens le bouton droit pour tourner et ajoute Maj pour déplacer le cadrage. Dans l’Atelier, le bouton gauche fonctionne aussi. Enregistre ta vue dans Mes ateliers.' :
+        'In Free camera, right-drag to turn and add Shift to pan. In the Workshop you can also left-drag. Save the view in My workshops.'}</p>
+      <p className="quiet">{fr ? 'Clique sur le numéro du coup pour t’y rendre. Dans l’arbre, les flèches parcourent les variantes et Entrée affiche la position.' :
+        'Click the move number to jump. In the tree, use the arrows to browse variations and Enter to show the position.'}</p>
+      <p className="quiet">{fr ? 'Côte à côte, les cercles marquent les différences. Survole une pierre pour repérer les libertés du groupe sur chaque goban.' :
+        'In the side-by-side view, rings mark differences. Hover over a stone to find the group’s liberties on each board.'}</p>
     </details>
     <details><summary>{fr ? 'Petit lexique du go' : 'Go glossary'}</summary>
       <dl>{terms.map(([a, b, c, d]) => <div key={a}><dt>{fr ? a : b} · <i>{fr ? b : a}</i></dt><dd>{fr ? c : d}</dd></div>)}</dl>
     </details>
+  </section>
+}
+
+export function Shortcuts() {
+  const fr = lang === 'fr', f = t.footer
+  const groups: [string, [string, string][]][] = [
+    [fr ? 'Goban' : 'Board', [
+      ['Tab', fr ? 'Placer le curseur sur le goban' : 'Focus the board'],
+      ['← ↑ ↓ →', fr ? 'Déplacer le curseur' : 'Move the cursor'],
+      [fr ? 'Entrée' : 'Enter', fr ? 'Jouer une pierre' : 'Place a stone'],
+      [fr ? 'Échap' : 'Esc', fr ? 'Quitter le goban' : 'Leave the board'],
+      ['C', f.coords], ['M', f.sound], ['V', f.view], ['R', f.recentre], ['L', f.light],
+      ['Q', fr ? 'Contempler sans interface' : 'Hide all controls'],
+    ]],
+    [fr ? 'Partie et relecture' : 'Game and replay', [
+      ['← →', f.browse], ['↑ ↓', f.variations], [t.space, f.autoplay], ['P', f.pass], ['T', f.territory], ['A', f.candidates],
+      [shortcut('Z'), f.undo], [shortcut('N'), f.newGame], [shortcut('O'), f.open], [shortcut('S'), f.save],
+    ]],
+    [fr ? 'Navigation' : 'Navigation', [
+      ['Alt + 1…4', fr ? 'Changer d’activité' : 'Switch activity'], ['H', f.panel], [shortcut('\\'), f.panel],
+      ['J', f.joseki], ['E', f.exercises], ['D', f.today], ['B', f.games],
+    ]],
+  ]
+  if (!isMac) groups[2][1].push(['F11', f.fullscreen])
+  return <section className="shortcut-list">
+    <div className="lab"><span>{t.keyboard}</span><span /></div>
+    {groups.map(([title, rows], i) => <details key={title} open={i === 0}>
+      <summary>{title}</summary>
+      <dl>{rows.map(([key, action]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{action}</dd></div>)}</dl>
+    </details>)}
   </section>
 }

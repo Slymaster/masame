@@ -69,7 +69,7 @@ export function ProfilePanel({ disabled = false }: { disabled?: boolean }) {
     <p className="quiet">{disabled ? d.blocked : d.detail}</p>
     {status && <p className="say" role="status">{status}</p>}
     <dialog ref={modal} onCancel={e => e.preventDefault()} onKeyDown={e => e.stopPropagation()}
-      style={{ padding: 24, border: 'none', borderRadius: 12, color: '#392b23', background: '#f9f3e7' }}>
+      style={{ padding: 24, border: 'none', borderRadius: 12, color: 'var(--ink)', background: 'var(--sheet)', margin: 'auto' }}>
       <span role="status">{d.work}</span>
     </dialog>
   </details>

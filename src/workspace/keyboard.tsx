@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useState, type KeyboardEvent } from 'react'
 import { lang, t } from '../i18n'
 import type { Vertex } from '../game'
 import type { Board3DState } from '../board3d/Board3D'
@@ -7,6 +7,11 @@ import { isMobile } from '../platform'
 
 export function useKeyboardBoard(state: Board3DState, place: (v: Vertex) => void) {
   const [cursor, setCursor] = useState<Vertex | null>(null)
+  useLayoutEffect(() => {
+    if (!state.frameOnly) return
+    if (document.activeElement instanceof HTMLCanvasElement) document.activeElement.blur()
+    setCursor(null)
+  }, [state.frameOnly])
   const n = state.signMap.length, mid = Math.floor((n - 1) / 2)
   const [x, y] = cursor && cursor.every(i => i < n) ? cursor : [mid, mid]
   const onKeyDown = (e: KeyboardEvent<HTMLCanvasElement>) => {
@@ -32,7 +37,7 @@ export function useKeyboardBoard(state: Board3DState, place: (v: Vertex) => void
     onMouseDown: (e: React.MouseEvent<HTMLCanvasElement>) => e.preventDefault(),
     onPointerDown: (e: React.PointerEvent<HTMLCanvasElement>) => { e.currentTarget.blur(); setCursor(null) },
   }
-  const visible = !!cursor && !isMobile
+  const visible = !!cursor && !isMobile && !state.frameOnly
   return { a11y, state: visible ? { ...state, frame: [x, y, x, y] as [number, number, number, number] } : state,
     announcement: !isMobile && <output className="board-cursor" aria-live="polite" aria-atomic="true" hidden={!visible}>
       {visible && [gtp([x, y], n), label, state.interactive && t.color(state.toPlay)].filter(Boolean).join(' · ')}

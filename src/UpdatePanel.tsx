@@ -1,3 +1,4 @@
+import { ProgressBar } from './ProgressBar'
 import { failureText, t } from './i18n'
 import { call } from './katago'
 import { Switch } from './Switch'
@@ -28,9 +29,7 @@ export function UpdatePanel({ version, status, check, install, automatic, toggle
           {info?.install && info.systemPackage && <p className="quiet">{t.updatePackage(info.systemPackage)}</p>}
         </div>
         {status.s === 'downloading' && (
-          <div className="bar" role="progressbar" aria-label={t.updateDownloading(null)} aria-valuenow={status.pct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
-            <i style={{ width: `${status.pct ?? 0}%` }} />
-          </div>
+          <ProgressBar label={t.updateDownloading(null)} value={status.pct} />
         )}
         {info?.install && <button className="btn accent" onClick={() => install(info)}>{t.install}</button>}
         {(status.s === 'idle' || status.s === 'latest' || status.s === 'error' || (info && !info.install)) &&

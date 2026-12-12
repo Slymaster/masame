@@ -18,6 +18,7 @@ export interface Entry {
   id: string // [A-Za-z0-9_-]{1,64}: the file name too (see newId)
   date: number // when the game began (ms since the epoch)
   source: Source
+  favorite?: boolean
   size: number; komi: number; handicap: number
   black: Side; white: Side
   me: 1 | -1 | 0 // the player's colour; 0: a two-player game, or a file without the player's name

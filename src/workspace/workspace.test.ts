@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Game, type Vertex } from '../game'
 import { loadSgf, saveSgf } from '../sgf'
 import { type Analysis, positionQuery } from '../katago'
 import { protectGame, setAssistanceBlocked } from '../ogsSafety'
 import { Study, snapshot, restore, sameOrigin } from './document'
-import { compare } from './comparison'
+import { compare, prepareComparison } from './comparison'
 import { FirstSteps } from './firstSteps'
 
 describe('independent study', () => {
@@ -47,7 +47,8 @@ describe('local comparison', () => {
   const read = (scores: number[], visits = 400) => async () => ({ rootVisits: visits, scoreLead: scores.shift(), pv: [[1, 1]] } as Analysis)
   it('replays the same history and rules for A and B and records the immediate capture', async () => {
     const g = source(), calls: number[] = []
-    const r = await compare(g, moves, async (b, q) => {
+    const candidates = prepareComparison(g, moves)
+    const r = await compare(candidates, async (b, q) => {
       expect(positionQuery(b).moves).toHaveLength(7)
       expect(positionQuery(b).rules).toBe('chinese')
       calls.push(q.maxVisits as number)
@@ -55,15 +56,33 @@ describe('local comparison', () => {
     }, () => true)
     expect(calls).toEqual([100, 100, 400, 400])
     expect(r).toMatchObject({ stable: true, delta: 3 })
-    expect(r.deep[0].captures).toBe(1)
+    expect(candidates.lines[0].captures).toBe(1)
     expect(g.cursor).toBe(6)
   })
-  it('abstains on reversals, small gaps, unstable estimates, missing visits and cancelled or online requests', async () => {
-    for (const scores of [[0, 2, 1, 0], [0, .5, 0, .4], [0, 4, 0, 2]]) expect((await compare(source(), moves, read(scores), () => true)).stable).toBe(false)
-    expect((await compare(source(), moves, read([1, 4, 1, 4], 98), () => true)).stable).toBe(false)
-    await expect(compare(source(), moves, read([]), () => false)).rejects.toThrow()
+  it('can inspect both groups before analysis and discards a read after a move or an OGS lock', async () => {
+    const g = source(), candidates = prepareComparison(g, moves)
+    expect(candidates.lines.map(({ captures, liberties }) => [captures, liberties])).toEqual([[1, 4], [0, 4]])
+    expect(candidates.lines[0].game.board.signMap[5][3]).toBe(0)
+    expect(candidates.lines[1].game.board.signMap[5][3]).toBe(-1)
+    expect(g.board.signMap[5][3]).toBe(-1)
+    expect(() => prepareComparison(g, [moves[0], moves[0]])).toThrow()
+    const ask = vi.fn(read([1, 2, 3, 4]))
+    g.goTo(4)
+    await expect(compare(candidates, ask, () => true)).rejects.toThrow()
+    g.goTo(6)
     try {
-      await expect(compare(source(), moves, async () => { setAssistanceBlocked(true); return read([3])() }, () => true)).rejects.toThrow()
+      setAssistanceBlocked(true)
+      expect(() => prepareComparison(g, moves)).toThrow()
+    } finally { setAssistanceBlocked(false) }
+    await expect(compare(candidates, ask, () => true)).rejects.toThrow()
+    expect(ask).not.toHaveBeenCalled()
+  })
+  it('abstains on reversals, small gaps, unstable estimates, missing visits and cancelled or online requests', async () => {
+    for (const scores of [[0, 2, 1, 0], [0, .5, 0, .4], [0, 4, 0, 2]]) expect((await compare(prepareComparison(source(), moves), read(scores), () => true)).stable).toBe(false)
+    expect((await compare(prepareComparison(source(), moves), read([1, 4, 1, 4], 98), () => true)).stable).toBe(false)
+    await expect(compare(prepareComparison(source(), moves), read([]), () => false)).rejects.toThrow()
+    try {
+      await expect(compare(prepareComparison(source(), moves), async () => { setAssistanceBlocked(true); return read([3])() }, () => true)).rejects.toThrow()
     } finally { setAssistanceBlocked(false) }
   })
 })

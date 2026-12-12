@@ -4,13 +4,13 @@
 :root[data-contrast][data-skin="laque"] { --muted: #e6d7c1; --rule: #e4d7be80; --rule-2: #e1cfb1; --card: #191410; --ink: #fffaf4 }
 :root[data-still] *, :root[data-still] *::before, :root[data-still] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
 @media screen {
-  .stage:has(.workspaces) .card, html:not([data-mobile]) .sheet { zoom: var(--ui-scale, 1) }
+  .stage:has(.workspaces) .card, .desktop ~ .sheet-back .sheet { zoom: var(--ui-scale, 1) }
   .stage:has(.workspaces) .card:not(.off) { width: clamp(336px, 24vw, 390px) }
 }
 .stage.silent { padding: 0; cursor: none }
 .stage.silent .board-wrap { margin: 0 }
 .stage.silent :is(.board-wrap > .note, .board-cursor, .card) { display: none }
-.stage.silent canvas { cursor: none !important; outline: none }
+.stage.desktop.silent canvas { cursor: none !important; outline: none }
 .board-cursor { position: absolute; top: 0; left: 0; border-radius: 6px; padding: 8px 12px; background: var(--sheet); color: var(--ink); font-size: 13px; line-height: 1.35; pointer-events: none }
 .workspaces { display: flex; gap: 4px; justify-content: space-between; border-block: 1px solid var(--rule); margin: 10px 0 5px; flex: none }
 .workspaces button, .folio-row button, .choice button:not(.link) { color: var(--ink); border: 0; background: none; cursor: pointer; padding: 8px 3px; font-size: 12px; font-weight: 600; line-height: 1.5 }

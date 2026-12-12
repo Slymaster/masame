@@ -1,0 +1,49 @@
+/* A local SGF fork. The trunk starts at the position shared by every row. */
+.variation-map {
+  --vm-wire: var(--rule-2);
+  --vm-height: 32px;
+  color: var(--ink);
+  font: 500 12px/1.3 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+}
+.variation-map button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--vm-height);
+  padding: 0 5px; border: 0; border-radius: 5px; cursor: pointer;
+  background: transparent; white-space: nowrap;
+}
+.variation-map button:hover:enabled { background: var(--hover); color: var(--accent) }
+.variation-map button[aria-current] { font-weight: 750; color: var(--accent) }
+.vm-heading, .vm-pages { display: flex; align-items: center; gap: 8px; color: var(--muted) }
+.vm-heading { flex-wrap: wrap; row-gap: 0 }
+.vm-heading .vm-anchor { color: var(--ink); font-weight: 650 }
+.vm-heading button { text-decoration: underline; text-decoration-color: var(--rule-2); text-underline-offset: 3px }
+.vm-heading .vm-main { margin-left: auto }
+.vm-stone {
+  flex: none; width: 14px; height: 14px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(43, 29, 14, .18), 0 1px 2px rgba(43, 29, 14, .2);
+}
+.vm-stone.white { background: var(--stone-w) }
+.vm-stone.black { background: var(--stone-b); border: 1px solid rgba(255, 255, 255, .28) }
+.vm-stone.position { border: 1px solid currentColor; border-radius: 3px; box-shadow: none }
+[aria-current] > .vm-stone { outline: 2px solid var(--accent); outline-offset: 2px }
+.vm-row {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative;
+  padding-left: 28px; min-height: var(--vm-height);
+}
+.vm-row::before, .vm-row:not(:last-child)::after {
+  content: ''; position: absolute; left: 12px; border-left: 1px solid var(--vm-wire); pointer-events: none;
+}
+.vm-row::before { top: 0; width: 16px; height: 50%; border-bottom: 1px solid var(--vm-wire); border-bottom-left-radius: 8px }
+.vm-row:first-child::before { top: -6px; height: calc(50% + 6px) }
+.vm-row:not(:last-child)::after { top: 0; bottom: 0 }
+.vm-row[data-chosen]::before { border-bottom-color: var(--accent) }
+.vm-cell { display: flex; align-items: center; position: relative; min-width: 0 }
+.vm-cell:not(:last-child)::after {
+  content: ''; flex: 1; border-top: 1px solid var(--vm-wire); pointer-events: none;
+}
+.vm-cell[data-gap]::after { border-top-style: dashed }
+.variation-map .vm-cell button { gap: 5px; padding-inline: 4px; min-width: 0 }
+.vm-pages { justify-content: center }
+.variation-map .vm-pages button { justify-content: center; width: 32px }
+.vm-pages svg, .vm-cell svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round }
+.vm-cell svg { color: var(--muted); width: 12px; min-width: 0; margin-left: -3px }

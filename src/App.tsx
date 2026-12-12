@@ -1,5 +1,10 @@
+import { ProgressBar } from './ProgressBar'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
-import { Help } from './workspace/Help'
+import { Help, Shortcuts } from './workspace/Help'
+import { Atelier, thumb } from './workspace/Atelier'
+import { Camera } from './workspace/Camera'
+import { BoardPrint } from './workspace/BoardPrint'
+import { appearance, LIGHTS, type Appearance } from './workspace/presets'
 import { StudioControls } from './StudioControls'
 import { ProfilePanel, SaveWarning } from './ProfilePanel'
 import { writePortable } from './profileSave'
@@ -9,11 +14,12 @@ import { applyComfort, preferences, reducedMotion } from './workspace/comfort'
 import { PracticePlan } from './today/PracticePlan'
 import { progress as firstStepsProgress } from './workspace/firstSteps'
 import './workspace/atelier.css'
+import './workspace/desktop.css'
 import { BoardView } from './board/BoardView'
 import { Ambience } from './board3d/ambience'
 import { centreShift } from './board/frame'
 import { bindStudyWheel } from './board/studyWheel'
-import type { Board3D, Board3DOptions, Board3DState, FallbackReason, TimeMode } from './board3d/Board3D'
+import type { Board3D, Board3DOptions, Board3DState, FallbackReason } from './board3d/Board3D'
 import { rng } from './board/noise'
 import { adjustRank, botProfile, clampEra, clampRank, decide, DEFAULT_RANK, lessonFlags, MASTER_RANK, RANKS, stepEra, stepRank } from './bot'
 import { askFirst, confirmDiscard, openSgfFile, readDroppedSgf, savePngFile, saveSgfFile } from './files'
@@ -29,7 +35,6 @@ import { Clock } from './Clock'
 import { handicapStones, proposeHandicap, stepHandicap } from './handicap'
 import { CLOCKS, flagAt, read, sgfTime, startClock, sync, timeUp, type ClockSetting, type LocalClock } from './localClock'
 import { Seg } from './Seg'
-import { Gallery } from './Gallery'
 import { Switch } from './Switch'
 import * as ogs from './ogs'
 import { blockAssistance } from './katago'
@@ -39,14 +44,14 @@ import { recoverFinished, startRecovery } from './ogsRecovery'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { Timeline } from './Timeline'
-import { cardSkin, LOOKS, readyDecors } from './board3d/logic'
+import { cardSkin, HOME, LOOKS, readyDecors, type Orbit } from './board3d/logic'
 import { noDead, score, suggestDead, toggleDead, type Dead } from './scoring'
 import { sgfGameCount, loadSgf, MAX_SGF, readResult, resignResult, saveSgf, scoreResult, timeResult } from './sgf'
 import { failureText, LocalizedError, pick, setLang, storedLang, t, type Lang, type Msg } from './i18n'
 import type { Decor } from './board3d/decors'
-import { readySets, STONE_DATA, type StoneSet } from './board3d/stoneSets'
-import { readyShapes, readyWoods, type GobanShape, type Wood } from './board3d/gobans'
-import { ambiances, autoDecor } from './board3d/auto'
+import { readySets, type StoneSet } from './board3d/stoneSets'
+import { readyShapes, readyWoods } from './board3d/gobans'
+import { autoDecor } from './board3d/auto'
 import { isMac, isMobile, shortcut } from './platform'
 import { useFullscreen, useWindowTheme } from './window'
 import { getVersion, onBackButtonPress } from '@tauri-apps/api/app'
@@ -77,7 +82,7 @@ import { isLocal, local, noteRank, noteReview, practiseAfterResignation, resigne
 import { useMentor } from './useMentor'
 import { useCounting } from './count/useCounting'
 import { useMemory } from './memory/useMemory'
-import { loadStones, lockedSets, patina, saveStones, statsOf, toAnnounce, unlockAll, unlocked, type Unlock } from './stonesEarned'
+import { loadStones, lockedSets, patina, saveStones, statsOf, toAnnounce, unlockAll, unlocked } from './stonesEarned'
 import { COUNTS, countStep, handStep, HAND } from './today/ritual'
 import { useEditor } from './editor/useEditor'
 import { Kifu } from './KifuPage'
@@ -94,15 +99,10 @@ const BOT_VISITS = 60, TERRITORY_VISITS = 150, FINAL_VISITS = 300
 const BOT_ATTEMPTS = 3 // a failed query (engine restarting on another net, crash) is retried after 1 s, then 2 s
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const random = rng(Date.now())
-/** A gallery tile's picture (public/assets/gallery, see scripts/gallery-thumbs.md); a missing one shows the tile's placeholder. */
-const thumb = (kind: 'decor' | 'stones' | 'goban' | 'wood', id: string) => `${import.meta.env.BASE_URL}assets/gallery/${kind}-${id}.webp`
-
-type Renderer = '3d' | '2d'
-const LIGHTS: TimeMode[] = ['auto', 'morning', 'afternoon', 'evening']
+type Renderer = Appearance['renderer']
 const AUTOPLAY = [0.5, 1, 2, 4] as const // seconds per move
-interface Settings {
+interface Settings extends Appearance {
   lang: Lang; opponent: 'human' | 'ai' | 'ogs'; ogsSpeed: ogs.Speed; color: 'b' | 'w' | 'r'; myRank: string; aiRank: string; autoAdjust: boolean; botResign: boolean; delay: boolean; territory: boolean
-  renderer: Renderer; camera: Board3DOptions['camera']; light: TimeMode; highContrast: boolean; decor: Decor | 'auto'; stones: StoneSet; ambientSound: boolean; depthOfField: boolean; opponentHand: boolean; goban: GobanShape; wood: Wood
   langChosen: boolean; panelHidden: boolean; coords: boolean; autoUpdate: boolean; updateChecked: number; autoplay: typeof AUTOPLAY[number]
   botResignMigrated: true
   handicap: number; clock: ClockSetting
@@ -149,11 +149,11 @@ function webgl2() {
 }
 
 /** What App drives, whichever renderer is mounted: the Canvas2D BoardView ("light") or the lazily loaded Board3D. */
-type View = { update(s: Board3DState): void; drop(v: Vertex, c: Sign): void; overGrid(e: MouseEvent): boolean; pass?(c: Sign): void; shake?(v: Vertex, c: Sign): void; resetCamera?(): void; snapshot?(): Promise<Blob | null>; destroy(): void }
+type View = { update(s: Board3DState): void; drop(v: Vertex, c: Sign): void; overGrid(e: MouseEvent): boolean; pass?(c: Sign): void; shake?(v: Vertex, c: Sign): void; resetCamera?(): void; frameCamera?(pose: Orbit): void; cameraPose?(): Orbit; snapshot?(): Promise<Blob | null>; destroy(): void }
 
-function Goban({ state: raw, onPlay, onBrowse, view, mode, options, thinking, onFallback, inert, children }: {
+function Goban({ state: raw, onPlay, onBrowse, view, framing, mode, options, thinking, onFallback, inert, children }: {
   state: Board3DState; onPlay: (v: Vertex) => boolean; onBrowse?: (direction: -1 | 1) => void; view: React.RefObject<View | null>
-  mode: Renderer; options: Board3DOptions; thinking: boolean; onFallback: (r: FallbackReason) => void; inert?: boolean; children?: React.ReactNode
+  framing: React.RefObject<Orbit | null>; mode: Renderer; options: Board3DOptions; thinking: boolean; onFallback: (r: FallbackReason) => void; inert?: boolean; children?: React.ReactNode
 }) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), three = useRef<Board3D | null>(null)
   const { a11y, state, announcement } = useKeyboardBoard(raw, v => {
@@ -168,6 +168,7 @@ function Goban({ state: raw, onPlay, onBrowse, view, mode, options, thinking, on
       v = view.current = nv
       if (import.meta.env.DEV) Object.assign(window, { __badukView: nv }) // UI tests: Board3D.debug.project
       nv.update(latest.current.state)
+      if (framing.current && nv.frameCamera) { nv.frameCamera(framing.current); framing.current = null }
       ro = new ResizeObserver(([e]) => fit(e.contentRect))
       ro.observe(wrap.current!)
     }
@@ -191,7 +192,7 @@ function Goban({ state: raw, onPlay, onBrowse, view, mode, options, thinking, on
       }, () => live && latest.current.onFallback('webgl2'))
     }
     return () => { live = false; ro?.disconnect(); v?.destroy(); view.current = three.current = null; shift(0) }
-  }, [mode, view])
+  }, [mode, view, framing])
   const wheelEnabled = !!onBrowse && (mode === '2d' || options.camera === 'study')
   useEffect(() => {
     if (!wheelEnabled) return
@@ -206,7 +207,7 @@ function Goban({ state: raw, onPlay, onBrowse, view, mode, options, thinking, on
     b?.setStones(isMobile ? 'japonaise' : options.stones); b?.setWood(isMobile ? 'kaya' : options.wood ?? 'kaya')
   }, [mode, view, options.stones, options.wood])
   // a fresh canvas per renderer: one canvas can't hold both a 2D and a WebGL context
-  return <div className="board-wrap" ref={wrap} inert={inert}><canvas key={mode} {...a11y} ref={canvas} data-r={mode} aria-label={t.boardLabel(state.signMap.length)} />{announcement}{children}</div>
+  return <div className="board-wrap" ref={wrap} inert={inert}><canvas key={mode} {...(raw.frameOnly ? {} : a11y)} ref={canvas} data-r={mode} aria-label={t.boardLabel(state.signMap.length)} />{announcement}{children}</div>
 }
 
 /** The signed-in OGS player's colour in an imported game, by name (OGS writes usernames in PB/PW). */
@@ -252,6 +253,7 @@ export function App() {
   const verRef = useRef(ver)
   verRef.current = ver
   const view = useRef<View>(null)
+  const framing = useRef<Orbit | null>(null)
   const [nextSize, setNextSize] = useState(19)
   const [sound, setSound] = useState(true)
   const [note, setNote] = useMsg()
@@ -308,12 +310,16 @@ export function App() {
   const [engine, setEngine] = useState<EngineStatus>({ state: 'stopped' })
   const [nets, setNets] = useState<NetState | null>(null)
   const [progress, setProgress] = useState<Record<string, Progress>>({})
-  // the four doors' sheets (play, learn, games, settings), Share, and 'atelier': Settings scrolled to its Atelier section
+  const [settingsPage, setSettingsPage] = useState<'general' | 'data' | 'help'>('general')
+  const [atelierBack, setAtelierBack] = useState(false)
   const [sheet, setSheet] = useState<'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
+  const previewing = sheet === 'atelier'
   // the control a sheet returns focus to (WebKit doesn't focus clicked buttons), kept when one sheet opens another
   const opener = useRef<HTMLElement | null>(null), netsFromSettings = useRef(false)
   const openSheet = (s: NonNullable<typeof sheet>) => (e: React.MouseEvent<HTMLElement>) => {
     if (!e.currentTarget.closest('.sheet')) { opener.current = e.currentTarget; netsFromSettings.current = false }
+    if (s === 'settings') { setSettingsPage(settingsLanding()); setAtelierBack(false) }
+    if (s === 'atelier') { netsFromSettings.current = false; setAtelierBack(sheet === 'settings') }
     setSheet(s)
   }
   const [own, setOwn] = useState<{ game: Game; data: number[] | null; score: number } | null>(null)
@@ -449,7 +455,16 @@ export function App() {
   const toEarn = lockedSets(reached, stonesKept.said, allStones)
   // the set on the board: a saved set still to earn shows as the Japanese one until the library says it is earned
   const stonesOn: StoneSet = toEarn.has(settings.stones) ? 'japonaise' : settings.stones
-  const moods = ambiances(toEarn) // the couples whose décor and stones exist, with stones you have
+  const look = appearance({ ...settings, renderer, stones: stonesOn })
+  const cameraPose = () => view.current?.cameraPose?.() ?? framing.current ?? { ...HOME }
+  const resetCamera = () => { framing.current = null; view.current?.resetCamera?.() }
+  const applyLook = (patch: Partial<Appearance>, pose?: Orbit) => {
+    // Carry the seat across the 2D canvas and the lazy WebGL mount, without writing on every pointer event.
+    if (pose && (patch.renderer ?? renderer) === '3d' && view.current?.frameCamera) view.current.frameCamera(pose)
+    else if (pose || patch.renderer === '2d') framing.current = pose ?? cameraPose()
+    if (patch.renderer) setSession2d(false)
+    if (Object.keys(patch).length) setSettings(s => ({ ...s, ...patch }))
+  }
   const heirloom = patina(stoneStats.finished, stonesKept.renewedAt)
   const keepStones = (k: typeof stonesKept) => { saveStones(k); setStonesKept(k) }
   useEffect(() => { // a set just earned: said once (the owner's unlock flag says nothing and keeps nothing)
@@ -558,10 +573,11 @@ export function App() {
   })
   const workMode = panel === 'study' || panel === 'compare' || panel === 'guide' ? panel : null
   const workLocked = assistanceBlocked || !!search || !!challengeWait || (!!clock || !!bot) && !result
-  const canRest = !isMobile && !workLocked && !review && !panel && !thinking && !auto && !sheet
+  const restAllowed = !isMobile && !workLocked && !review && !panel && !thinking && !auto
+  const canRest = restAllowed && !sheet
   useEffect(() => { if (!canRest && silent) setSilent(false) }, [canRest, silent])
   const ws = useWorkspace({
-    source: game, mode: workMode, blocked: workLocked, network: nets?.active ?? null,
+    source: game, surface: look, mode: workMode, blocked: workLocked, network: nets?.active ?? null,
     enter: mode => { setAuto(null); setHeld(false); setPanel(mode); if (mode) set('panelHidden', false) },
     ask: (g, q) => { const run = scanRun.current.catch(() => {}).then(() => analyze(g, q)); scanRun.current = run; return run },
     openNetworks: () => door('nets'),
@@ -570,7 +586,7 @@ export function App() {
   const activity = (i: number) => {
     if (isMobile || sheet || silent) return
     if (i === 0) { if (review) leaveReview(); else if (panel) setPanel(null); else door('game'); return }
-    if (workLocked || !!review) return
+    if (workLocked || !!review || i === 1 && panel === 'study' || i === 2 && panel === 'compare') return
     if (i === 3) { openLearn(); return }
     ws.start(i === 1 ? 'study' : 'compare')
   }
@@ -1221,7 +1237,7 @@ export function App() {
     if (id === null) return
     refocus.current = null
     if (document.activeElement !== document.body) return
-    ;(document.querySelector<HTMLElement>(`.note .link[data-act="${id}"]`) ?? document.querySelector<HTMLElement>('.board-wrap > .note'))?.focus()
+    ;(document.querySelector<HTMLElement>(`.link[data-act="${id}"]`) ?? document.querySelector<HTMLElement>('.board-wrap > .note'))?.focus()
   })
 
   // ⌘/Ctrl commands, shared by the keyboard and the macOS menu bar (whose items emit "menu" with these ids)
@@ -1229,7 +1245,13 @@ export function App() {
   // ⌘N with OGS as the opponent: the Game sheet, where an OGS game starts
   const newCommand = () => { if (settings.opponent !== 'ogs') return void newGame(); opener.current = document.activeElement as HTMLElement | null; setSheet('game') }
   /** Opens a door's sheet from the keyboard or the menu bar (focus comes back to what had it). */
-  const door = (s: NonNullable<typeof sheet>) => { opener.current = document.activeElement as HTMLElement | null; netsFromSettings.current = false; setSheet(s) }
+  const door = (s: NonNullable<typeof sheet>) => {
+    opener.current = document.activeElement as HTMLElement | null
+    netsFromSettings.current = false
+    setAtelierBack(false)
+    if (s === 'settings') setSettingsPage(settingsLanding())
+    setSheet(s)
+  }
   const openLearn = () => { storeTab('today'); door('learn') }
   // The commands registry: the macOS menu bar's items run these by id (src/menu.ts lists every id, menu.rs the items);
   // an id is enabled in the bar only when it is here and src/menu.ts's rule allows it now.
@@ -1241,7 +1263,7 @@ export function App() {
     camera: () => set('camera', settings.camera === 'study' ? 'contemplation' : 'study'),
   }
   // a focused range keeps the shortcuts: its arrows/Home/End go through goTo (preventDefault: no second native step)
-  const blocked = (target: EventTarget | null) => target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target instanceof HTMLInputElement && target.type !== 'range' || sheet !== null
+  const blocked = (target: EventTarget | null) => !!document.querySelector('dialog[open]') || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target instanceof HTMLInputElement && target.type !== 'range' || sheet !== null
   const onMenu = useRef((_: string) => {})
   onMenu.current = id => { if (silent) { setSilent(false); return }; if (!blocked(document.activeElement) && Object.hasOwn(commands, id)) commands[id]() }
   useEffect(() => {
@@ -1312,8 +1334,24 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       // a window shortcut, so even over a sheet or a field; macOS keeps its menu's full screen only
       if (e.key === 'F11' && !isMac) { e.preventDefault(); return setFullscreen(!fullscreen) }
-      if (silent) { e.preventDefault(); if (e.key === 'Escape' || !e.repeat && e.key.toLowerCase() === 'q') setSilent(false); return }
-      if (blocked(e.target) || e.defaultPrevented || e.isComposing) return
+      if (silent) {
+        if (e.metaKey || e.ctrlKey || e.altKey) return
+        e.preventDefault()
+        if (e.key === 'Escape' || !e.repeat && e.key.toLowerCase() === 'q') setSilent(false)
+        else if (!e.repeat && e.key.toLowerCase() === 'r') resetCamera()
+        return
+      }
+      if (e.defaultPrevented || e.isComposing) return
+      if (previewing && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target instanceof HTMLInputElement)) {
+        const key = e.key.toLowerCase()
+        if (key === 'q' && restAllowed) { e.preventDefault(); enterSilence(); return }
+        if (renderer === '3d' && key === 'r') { e.preventDefault(); resetCamera(); return }
+        if (renderer === '3d' && key === 'v') { e.preventDefault(); commands.camera(); return }
+        if (renderer === '3d' && key === 'l' && LOOKS[decor].tod === null) {
+          e.preventDefault(); set('light', LIGHTS[(LIGHTS.indexOf(settings.light) + 1) % LIGHTS.length]); return
+        }
+      }
+      if (blocked(e.target)) return
       if (e.altKey && /^Digit[1-4]$/.test(e.code)) { e.preventDefault(); activity(Number(e.code.slice(-1)) - 1); return }
       if (e.key.toLowerCase() === 'q' && !e.altKey && !e.ctrlKey && !e.metaKey && canRest && !e.repeat) {
         e.preventDefault(); setHeld(false); setSilent(true); return
@@ -1339,7 +1377,7 @@ export function App() {
             ...tr.keys, // an open takeover's keys win over the game's (the editor mutes P, C and T)
             ...(renderer === '3d' && {
               v: () => set('camera', settings.camera === 'study' ? 'contemplation' : 'study'),
-              r: () => view.current?.resetCamera?.(),
+              r: resetCamera,
             }),
             ...(renderer === '3d' && LOOKS[decor].tod === null && { // a décor with its own light ignores the hour
               l: () => set('light', LIGHTS[(LIGHTS.indexOf(settings.light) + 1) % LIGHTS.length]),
@@ -1473,6 +1511,9 @@ export function App() {
     ?? (cands ? t.anFor(toPlay) : t.anReading)
   const message = anLine ?? (tr.open ? (thinking && engineWait) || [tr.note, ritualSaid && t.ritualDone(ritualSaid)].filter(Boolean).join(' ') : review ? (review.error ? (review.branch ? t.answerFailed : t.reviewFailed)(failureText(review.error)) : note?.(t)) ?? engineWait ?? lessonLine
     : gameLine)
+  const inPanel = !isMobile && !panelHidden && !anLine && links === libraryLinks
+  const mobileReplay = isMobile && !anLine && links === libraryLinks && (message === t.clOfferLine || message === t.libraryShown)
+  const caption = inPanel && message === t.clOfferLine ? null : message
   // tuning progress: outside the key (no re-fade per update) and aria-hidden (announced once)
   const tuned = message === t.tuningCaption && engine.state === 'tuning' ? t.tuningProgress(engine.step, engine.done, engine.total)
     : review && message === t.reading ? t.percent(review.pct) : ''
@@ -1522,6 +1563,7 @@ export function App() {
     games: activeRows?.some(r => r.myTurn && (r.corr || r.id !== online?.id)) ? t.ogsDotTurn : null, // a live game not on the board, too
   }
   const alert = upd.s === 'available' ? t.updateAvailable(upd.version) : engine.state === 'error' ? failureText(engine.error) : null
+  const settingsLanding = () => engine.state === 'error' && upd.s !== 'available' ? 'data' : 'general'
   const closeSheet = () => setSheet(null)
   // Android's back gesture: what Esc does (closes the topmost sheet, leaves a trainer or a review); otherwise the default
   const backTakes = isMobile && inTauri() && (sheet !== null || !!cl.sheet || !!panel || !!review)
@@ -1538,10 +1580,11 @@ export function App() {
   const resize = (n: number) => { if (n !== nextSize) { setNextSize(n); propose({ size: n }) } }
   // Networks opened from Settings closes back to Settings, on its link
   const closeNets = () => setSheet(netsFromSettings.current ? 'settings' : null)
-  useEffect(() => { if (sheet === 'atelier') document.getElementById('atelier')?.scrollIntoView({ block: 'start' }) }, [sheet])
+  const closeAtelier = () => setSheet(atelierBack ? 'settings' : null)
+  const enterSilence = () => { closeSheet(); setHeld(false); setSilent(true) }
   // Apprendre: one row per deck, then Progrès's sections; a new activity appends its own (see Panel above)
   const decks: DeckRow[] = [
-    ...isMobile ? [] : [{ key: 'guide', name: fr ? 'Premiers gestes' : 'First steps',
+    ...isMobile ? [] : [{ key: 'guide', introductory: firstStepsProgress() < 6, disabled: workLocked, name: fr ? 'Premiers gestes' : 'First steps',
       phrase: fr ? 'Six gestes et une partie guidée sur 9 × 9, hors ligne.' : 'Six steps and a guided game on 9 × 9, offline.',
       counts: null, off: workLocked ? (fr ? 'Après la partie' : 'After the game') : firstStepsProgress() + ' / 6',
       open: () => { if (!workLocked) { closeSheet(); ws.start('guide') } } }],
@@ -1561,8 +1604,13 @@ export function App() {
     { key: 'count', title: t.countSection, body: <p className="say">{ct.median === null ? t.countNoneYet : t.countMedian(ct.median, ct.n)}</p> },
     { key: 'letter', title: t.letterSection, body: <MonthLetters played={ex.games} ranks={ranks.p.games} /> },
   ]
+  const beginner = !isMobile && sheet !== 'game' && !workLocked && !review && !panel && !dirty && !game.moves.length
   const cta = settings.opponent === 'ai' && !canPlayAI && (
     <div className="cta">
+      {beginner && <button className="first-route" onClick={() => ws.start('guide')}>
+        <Icon name="book" /><span><b>{fr ? 'Premiers gestes' : 'First steps'}</b>
+          <small>{fr ? 'Apprendre sur un 9 × 9 hors ligne' : 'Learn offline on a 9 × 9 board'}</small></span><Icon name="chevron-right" />
+      </button>}
       <p>{!inTauri() ? t.aiOnlyInApp : t.aiNeeds(humanNet?.complete ? null : t.mb(HUMAN_BYTES), !canAnalyze, isMobile ? t.mb(PHONE_NET_BYTES) : undefined)}</p>
       {inTauri() && <button className="btn" onClick={openSheet('nets')}>{t.openNetworks}</button>}
     </div>
@@ -1573,10 +1621,11 @@ export function App() {
       {isMac && <div className="titlebar" data-tauri-drag-region />}
       {/* phones: the tab bar (in the card) stays live over the sheets, so only the board and the card's body go inert */}
       <SaveWarning />
-      <main className={`stage${silent ? ' silent' : ''}`} inert={sheet !== null && !isMobile}
+      <main className={`stage${isMobile ? '' : ' desktop'}${silent ? ' silent' : ''}${previewing ? ' preview' : ''}`}
+        inert={sheet !== null && !isMobile && !previewing} aria-hidden={previewing || undefined}
         onDoubleClick={() => { if (silent) setSilent(false) }}>
         <Goban
-          view={view}
+          view={view} framing={framing}
           mode={renderer}
           options={{ camera: silent ? 'contemplation' : settings.camera, time: settings.light, highContrast: settings.highContrast || comfort.contrast, decor, stones: stonesOn, dof: settings.depthOfField, patina: heirloom, goban: settings.goban, wood: settings.wood }}
           thinking={thinking || ws.busy}
@@ -1597,14 +1646,18 @@ export function App() {
             ...(pvMarks && { signMap: game.boards[judgedAt].signMap, last: null, marks: pvMarks }),
             ...tr.board,
             ...(cands && { marks: cands.flatMap(c => c.v ? [{ v: c.v, label: c.label, tone: tone(c.loss) }] : []) }),
-            ...(silent && { interactive: false, coords: false, last: null, marks: null, ownership: null, counting: null, pending: null, lastCat: null }),
+            ...((silent || previewing) && { interactive: false, frameOnly: true }),
+            ...(silent && { coords: false, last: null, marks: null, ownership: null, counting: null, pending: null, lastCat: null }),
           }}
-          onPlay={v => !silent && play(v)}
-          onBrowse={silent ? undefined : ws.open && panel !== 'guide' ? ws.browse : canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
-          inert={silent || isMobile && sheet !== null}
+          onPlay={v => !silent && !previewing && play(v)}
+          onBrowse={silent || previewing ? undefined : ws.open && panel !== 'guide' ? ws.browse : canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
+          inert={isMobile && sheet !== null}
         >
           <p className="note" aria-live="polite" tabIndex={-1}>
-            {message && <span key={message} title={tuned ? `${message} · ${tuned}` : message} className={message === cardLine ? 'res' : undefined}>
+            {mobileReplay ? <span className="mobile-replay">
+              {links.filter(([id]) => id !== 'review').map(([id, label, act]) =>
+                <button key={id} data-act={id} className="link" onClick={() => { refocus.current = id; act() }}>{label}</button>)}
+            </span> : caption && message && <span key={message} title={tuned ? `${message} · ${tuned}` : message} className={message === cardLine ? 'res' : undefined}>
               {message === cardLine ? <>
                 {/* the result as a score sheet: winner's stone, who and how, the AI's next level; read in that order. With a note, how it
                     ended gives way (the stone and the player cards still say it): two lines of words at most */}
@@ -1614,12 +1667,12 @@ export function App() {
                 {aiMoved && <span className="chip">{t.aiLevel}{' '}<b>{bot && <i>{bot.rank} →</i>} {aiMoved}</b></span>}
               </> : message === catLine && jm ? <span className="txt cat-line"><CatIcon cat={jm.cat} size={20} /> <b style={{ color: catColor(jm.cat, skin) }}>{jmHead}</b><span className="why">{' · '}{jmWhy}</span></span>
               : <span className="txt">{message}{tuned && <span aria-hidden="true"> · {tuned}</span>}</span>}
-              {!anLine && links.map(([id, label, act]) => <button key={id} data-act={id} className="link" onClick={() => { refocus.current = id; act() }}>
+              {!anLine && !inPanel && links.map(([id, label, act]) => <button key={id} data-act={id} className="link" onClick={() => { refocus.current = id; act() }}>
                 {id === 'review' && message === cardLine && <Icon name="review" />}{label}</button>)}
             </span>}
           </p>
         </Goban>
-        <aside className={`card${panelHidden ? ' off' : ''}`}>
+        <aside className={`card${panelHidden ? ' off' : ''}`} inert={previewing}>
           <header className={isMobile ? "brand" : "brand desk-brand"}>
             {!panelHidden && <>
               <span className="seal" aria-hidden="true">柾</span>
@@ -1654,13 +1707,9 @@ export function App() {
                 <Icon name={sound ? 'volume' : 'volume-off'} />
               </button>
               {/* phones: no 3D nor its Atelier yet (v1.1); a toggle for the candidate moves stands in for holding A */}
-              {isMobile ? <button className="icon sm cands" aria-pressed={held} onClick={() => setHeld(v => !v)} aria-label={t.candidates} title={t.candidates}><Icon name="target" /></button> : <>
-                <button className="icon sm" aria-pressed={renderer === '3d'} onClick={() => { setSession2d(false); set('renderer', renderer === '3d' ? '2d' : '3d') }}
-                  aria-label={t.renderToggle} title={renderer === '3d' ? t.render3d : t.render2d}><Icon name={renderer === '3d' ? 'cube' : 'square'} /></button>
-                <button className="icon sm" onClick={openSheet('atelier')} aria-label={t.atelier} title={t.atelier}><Icon name="view" /></button>
-              </>}
+              {isMobile && <button className="icon sm cands" aria-pressed={held} onClick={() => setHeld(v => !v)} aria-label={t.candidates} title={t.candidates}><Icon name="target" /></button>}
             </div>
-            <div className="body">
+            <div className={`body${!isMobile && !review && !bot && !clock && !online && !result && !countingNow && !recorded && !tr.open ? ' paired' : ''}`}>
               {tr.body ?? <>{cands ? ( // while A is held, the candidates in place of the players (or the review)
                 <ul className="jrows" aria-label={t.anFor(toPlay)}>
                   {cands.map((c, i) => <li key={i}><div className={`jrow an ${tone(c.loss)}`}><b>{c.v ? `${c.label} · ${gtp(c.v, size)}` : t.anPass}</b><span>{c.loss ? t.jLoss(c.loss) : t.jBest}</span><span /></div></li>)}
@@ -1676,9 +1725,7 @@ export function App() {
                   )}
                   {reading ? <>
                     <p className="estimate">{review.error ? t.reviewFailed(failureText(review.error)) : t.readingHelp}</p>
-                    <div className="bar" role="progressbar" aria-label={t.reading} aria-valuenow={review.pct} aria-valuemin={0} aria-valuemax={100}>
-                      <i style={{ width: `${review.pct}%` }} />
-                    </div>
+                    <ProgressBar label={t.reading} value={review.pct} />
                   </> : browsing && scores ? <>
                     {jmWhy && <p className="say rv-why">{jmWhy}</p>}
                     <div className="rv-report">
@@ -1736,6 +1783,8 @@ export function App() {
               })}
               {!review && cta}
               <Timeline g={shown} floor={floor} go={goTo} auto={!!auto} toggleAuto={toggleAuto} live={live} relocate={relocate} ticks={ticks} />
+              {inPanel && <div className="replay-actions">{links.filter(([id]) => id !== 'review').map(([id, label, act]) =>
+                <button key={id} data-act={id} className="link" onClick={() => { refocus.current = id; act() }}>{label}</button>)}</div>}
               {settings.territory && !review && !assistanceBlocked && (
                 <p className="estimate" aria-live="polite">
                   {!inTauri() || !canAnalyze ? t.territoryNeedsNet : shownOwn ? t.estimate(shownOwn.score) : t.estimating}
@@ -1764,6 +1813,7 @@ export function App() {
                   : (bot || online && online.me !== 0) && <button className="act" onClick={resign} disabled={!!result || onlineInputLocked}><Icon name="flag" />{cancellable ? t.ogsCancelGame : t.resign}</button>}
               </>)}
             </div>
+            {!isMobile && <Camera look={look} apply={applyLook} reset={resetCamera} open={openSheet('atelier')} />}
           </div>
         </aside>
       </main>
@@ -1773,7 +1823,8 @@ export function App() {
           <section>
             <div className="lab"><span>{t.newGame}</span><span /></div>
             <div className="opts">
-              <Seg label={t.size} value={nextSize} options={SIZES.map(n => [n, `${n}×${n}`])} set={resize} />
+              <Seg label={t.size} value={nextSize} options={SIZES.map(n => [n, `${n}×${n}`])}
+                set={resize} icon={isMobile ? undefined : size => <BoardPrint size={size} />} />
               <Seg label={t.opponent} value={settings.opponent} options={[['human', t.twoPlayers], ['ai', t.ai], ...isMobile ? [] : [['ogs', 'OGS'] as ['ogs', string]]]} set={v => set('opponent', v)} />
               {settings.opponent === 'ogs' ? (
                 <OgsSection speed={settings.ogsSpeed} setSpeed={v => set('ogsSpeed', v)}
@@ -1826,118 +1877,86 @@ export function App() {
         </Sheet>
       )}
 
-      {(sheet === 'settings' || sheet === 'atelier') && (
-        <Sheet title={t.settings} onClose={closeSheet} opener={opener.current} focus={netsFromSettings.current ? '[data-nets]' : undefined}>
-          {inTauri() && !isMobile && <UpdatePanel version={version} status={upd} check={() => checkUpdate(false)} install={installUpdate}
-            automatic={settings.autoUpdate} toggle={() => set('autoUpdate', !settings.autoUpdate)} />}
-          <section>
-            <div className="lab"><span>{t.boardSection}</span><span /></div>
-            <Switch label={t.coords} k="C" on={coords} toggle={toggleCoords} />
-            <Switch label={t.sound} k="M" on={sound} toggle={() => setSound(v => !v)} />
-            <div className="row" style={{ cursor: 'default', gap: 16 }}>
-              <span>{t.autoplay} <kbd>{t.space}</kbd></span>
-              <Seg label={t.autoplay} value={settings.autoplay} options={AUTOPLAY.map(s => [s, t.perMove(s)])} set={v => set('autoplay', v)} />
-            </div>
-            <Switch label={t.territory} k="T" on={settings.territory} toggle={() => set('territory', !settings.territory)}
-              disabled={assistanceBlocked} title={assistanceBlocked ? t.ogsUnavailable : undefined} />
-          </section>
+      {previewing && (
+        <Sheet preview title={t.atelier} onClose={closeAtelier} opener={opener.current}
+          heading={<button className="enter-silence" onClick={enterSilence} disabled={!restAllowed}
+            title={restAllowed ? (fr ? 'Échap ou double-clic pour revenir' : 'Escape or double-click to return') :
+              (fr ? 'Disponible en dehors d’une partie active ou d’une étude' : 'Available outside an active game or study')}>
+            {fr ? 'Sans interface' : 'Hide controls'} <kbd>Q</kbd>
+          </button>}>
+          <Atelier look={look} apply={applyLook} reset={resetCamera} pose={cameraPose} locked={toEarn}
+            autoDecor={inClassic ? autoClassic : autoGame}
+            renew={heirloom > 0 ? () => keepStones({ ...stonesKept, renewedAt: stoneStats.finished }) : undefined}
+            presets={comfort.presets ?? []} save={presets => setComfort(c => ({ ...c, presets }))} />
+        </Sheet>
+      )}
 
-          {!isMobile && <section>
-            <div className="lab"><span>{fr ? 'Confort de lecture' : 'Reading comfort'}</span><span /></div>
-            <div className="row"><span>{fr ? 'Échelle' : 'Scale'}</span>
-              <Seg label={fr ? 'Échelle' : 'Scale'} value={comfort.zoom} options={[100, 110, 125, 150].map(v => [v, v + '%'])}
-                set={zoom => setComfort({ ...comfort, zoom })} />
-            </div>
-            <Switch label={fr ? 'Renforcer le contraste' : 'Increase contrast'} on={comfort.contrast} toggle={() => setComfort({ ...comfort, contrast: !comfort.contrast })} />
-            <Switch label={fr ? 'Réduire les animations' : 'Reduce motion'} on={comfort.still} toggle={() => setComfort({ ...comfort, still: !comfort.still })} />
-            <p className="quiet">{fr ? 'Tab place le curseur sur le goban. Déplacez-le avec les flèches et jouez avec Entrée. Alt + 1 à 4 change d’activité.' : 'Tab focuses the board. Move with the arrows and play with Enter. Alt + 1 to 4 switches activities.'}</p>
-          </section>}
-          {!isMobile && <Help />}
-          {!isMobile && <section><StudioControls thinking={thinking || ws.busy} /></section>}
-          <ProfilePanel disabled={assistanceBlocked || !!review || thinking || dirty || !!panel || !!search || !!clock && !result} />
-          {!isMobile && <section id="atelier">
-            <div className="lab"><span>{t.atelier}</span><span /></div>
-            <button className="link" disabled={workLocked || !!review || !!panel || thinking || !!auto}
-              onClick={() => { closeSheet(); setHeld(false); setSilent(true) }}>{fr ? 'Contempler sans interface' : 'Hide all controls'} · Q</button>
-            <p className="quiet">{fr ? 'Échap ou double-clic pour revenir.' : 'Escape or double-click to return.'}</p>
-            <div className="opts">
-              <Seg label={t.rendering} value={renderer} options={[['3d', t.render3d], ['2d', t.render2d]]} set={v => { setSession2d(false); set('renderer', v) }} />
-              {renderer === '3d' && <>
-                <div className="row" style={{ cursor: 'default', gap: 16 }}>
-                  <span>{t.view} <kbd>V</kbd></span>
-                  <Seg label={t.view} value={settings.camera} options={[['study', t.study], ['contemplation', t.contemplation, t.contemplationHint]]} set={v => set('camera', v)} />
-                </div>
-                <div className="field">
-                  <span>{t.decor}</span>
-                  <Gallery label={t.decor} value={settings.decor} set={v => set('decor', v)}
-                    options={[['auto', t.decorAuto, t.decorAutoHint, thumb('decor', autoGame)], ...readyDecors().map(d => [d, t.decors[d], t.decorHints[d], thumb('decor', d)] as const)]} />
-                </div>
-              </>}
-              <div className="field">
-                <span>{t.stonesLabel}</span>
-                <Gallery label={t.stonesLabel} value={stonesOn} set={v => { if (!toEarn.has(v)) set('stones', v) }}
-                  options={readySets().map(s => [s, t.stoneSets[s], t.stoneHints[s], thumb('stones', s),
-                    toEarn.has(s) ? t.stoneLocked(t.unlocks[STONE_DATA[s].rare as Unlock]) : undefined])} />
-                {stonesOn === 'famille' && heirloom > 0 && <button className="link renew" // nothing to renew while they are new
-                  onClick={() => keepStones({ ...stonesKept, renewedAt: stoneStats.finished })}>{t.renewStones}</button>}
+      {sheet === 'settings' && (
+        <Sheet title={t.settings} onClose={closeSheet} opener={opener.current}
+          focus={netsFromSettings.current ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
+          page={settingsPage}
+          heading={!isMobile && <Seg label={t.settings} value={settingsPage} set={setSettingsPage}
+            options={[['general', fr ? 'Général' : 'General'], ['data', fr ? 'Moteur et profil' : 'Engine and profile'], ['help', fr ? 'Aide' : 'Help']]} />}>
+          {(isMobile || settingsPage === 'general') && <>
+            {!isMobile && <button className="studio-entry" onClick={openSheet('atelier')} data-studio>
+              <img alt="" src={renderer === '3d' ? thumb('decor', decor) : thumb('stones', stonesOn)} />
+              <span><b>{t.atelier}</b><small>{[renderer === '3d' ? t.decors[decor] : '2D', t.woods[settings.wood], t.stoneSets[stonesOn]].join(' · ')}</small></span>
+              <Icon name="chevron-right" />
+            </button>}
+            {inTauri() && !isMobile && <UpdatePanel version={version} status={upd} check={() => checkUpdate(false)} install={installUpdate}
+              automatic={settings.autoUpdate} toggle={() => set('autoUpdate', !settings.autoUpdate)} />}
+            <section>
+              <div className="lab"><span>{t.boardSection}</span><span /></div>
+              <Switch label={t.coords} k="C" on={coords} toggle={toggleCoords} />
+              <Switch label={t.sound} k="M" on={sound} toggle={() => setSound(v => !v)} />
+              <div className="row" style={{ cursor: 'default', gap: 16 }}>
+                <span>{t.autoplay} <kbd>{t.space}</kbd></span>
+                <Seg label={t.autoplay} value={settings.autoplay} options={AUTOPLAY.map(s => [s, t.perMove(s)])} set={v => set('autoplay', v)} />
               </div>
-              {renderer === '3d' && readyShapes().length > 1 && <div className="field">
-                <span>{t.gobanLabel}</span>
-                <Gallery label={t.gobanLabel} value={settings.goban} set={v => set('goban', v)}
-                  options={readyShapes().map(g => [g, t.gobans[g], t.gobanHints[g], thumb('goban', g)])} />
-              </div>}
-              {readyWoods().length > 1 && <div className="field">
-                <span>{t.woodLabel}</span>
-                <Gallery label={t.woodLabel} value={settings.wood} set={v => set('wood', v)}
-                  options={readyWoods().map(w => [w, t.woods[w], t.woodHints[w], thumb('wood', w)])} />
-              </div>}
-              {renderer === '3d' && <>
-                {moods.length > 0 && <div className="field">
-                  <span>{t.ambiancesLabel}</span>
-                  <Gallery label={t.ambiancesLabel} value={moods.find(a => a.decor === settings.decor && a.stones === stonesOn)?.id ?? null}
-                    set={id => { const a = moods.find(m => m.id === id)!; set('decor', a.decor); set('stones', a.stones); if (a.goban) set('goban', a.goban) }}
-                    options={moods.map(a => [a.id, t.ambiances[a.id], `${t.decors[a.decor]} · ${t.stoneSets[a.stones]}`, thumb('decor', a.decor)])} />
-                </div>}
-                <div className="field">
-                  <span>{t.light} <kbd>L</kbd></span>
-                  <Seg label={t.light} value={settings.light} options={LIGHTS.map(l => [l, t.lights[l], l === 'auto' ? t.lightAutoHint : undefined])} set={v => set('light', v)}
-                    disabled={LOOKS[decor].tod !== null} title={LOOKS[decor].tod !== null ? t.ownLight : undefined} />
-                </div>
-                <Switch label={t.highContrast} on={settings.highContrast} toggle={() => set('highContrast', !settings.highContrast)} />
-                <Switch label={t.depthOfField} title={t.depthOfFieldHint} on={settings.depthOfField} toggle={() => set('depthOfField', !settings.depthOfField)} />
-                <Switch label={t.ambientSound} title={t.ambientSoundHint} on={settings.ambientSound} toggle={() => set('ambientSound', !settings.ambientSound)} />
-                <Switch label={t.opponentHand} title={t.opponentHandHint} on={settings.opponentHand} toggle={() => set('opponentHand', !settings.opponentHand)} />
-              </>}
-            </div>
-          </section>}
+              <Switch label={t.territory} k="T" on={settings.territory} toggle={() => set('territory', !settings.territory)}
+                disabled={assistanceBlocked} title={assistanceBlocked ? t.ogsUnavailable : undefined} />
+            </section>
 
-          <section>
-            <div className="lab"><span>{t.appSection}</span><span /></div>
-            {!isMac && !isMobile && inTauri() && <Switch label={t.fullscreen} k="F11" on={fullscreen} toggle={() => setFullscreen(!fullscreen)} />}
-            <div className="row" style={{ cursor: 'default', gap: 16 }}>
-              <span>{t.language}</span>
-              <Seg label={t.language} value={settings.lang} options={[['fr', 'Français'], ['en', 'English']]} set={v => { setLang(v); setSettings(s => ({ ...s, lang: v, langChosen: true })) }} />
-            </div>
-            <div className="row" style={{ cursor: 'default' }}>
-              <span>{t.engine}</span>
-              <button className="link" data-nets onClick={() => { netsFromSettings.current = true; setSheet('nets') }}>{t.networksBtn}</button>
-            </div>
-            <p className={`engine${engine.state === 'error' ? ' err' : ''}`}>{engineLine}
-              {engine.state === 'error' && engine.error.code === 'engine_crashed_at_start'
-                && <> · <button className="link" onClick={() => call('engine_start').catch(() => {})}>{t.retry}</button></>}</p>
-            {inTauri() && <p className="engine" aria-live="polite">
-              <button className="link" onClick={copyDiagnostics}>{t.copyDiagnostics}</button>
-              {diag && <> · {diag(t)}</>}
-            </p>}
-            {ogs.me && !ogs.isGuest() && <p className="engine">
-              {t.settingsOgs(ogs.me.username)} · <button className="link" onClick={async () => { if (await signOut()) ogs.logout().catch(e => setNote(d => failureText(e, d))) }}>{t.ogsSignOut}</button>
-            </p>}
-          </section>
+            {!isMobile && <section>
+              <div className="lab"><span>{fr ? 'Confort de lecture' : 'Reading comfort'}</span><span /></div>
+              <div className="row"><span>{fr ? 'Échelle' : 'Scale'}</span>
+                <Seg label={fr ? 'Échelle' : 'Scale'} value={comfort.zoom} options={[100, 110, 125, 150].map(v => [v, v + '%'])}
+                  set={zoom => setComfort({ ...comfort, zoom })} />
+              </div>
+              <Switch label={fr ? 'Renforcer le contraste' : 'Increase contrast'} on={comfort.contrast} toggle={() => setComfort({ ...comfort, contrast: !comfort.contrast })} />
+              <Switch label={fr ? 'Réduire les animations' : 'Reduce motion'} on={comfort.still} toggle={() => setComfort({ ...comfort, still: !comfort.still })} />
+            </section>}
+            {!isMobile && <section><StudioControls thinking={thinking || ws.busy} /></section>}
+            <section>
+              <div className="lab"><span>{t.appSection}</span><span /></div>
+              {!isMac && !isMobile && inTauri() && <Switch label={t.fullscreen} k="F11" on={fullscreen} toggle={() => setFullscreen(!fullscreen)} />}
+              <div className="row" style={{ cursor: 'default', gap: 16 }}>
+                <span>{t.language}</span>
+                <Seg label={t.language} value={settings.lang} options={[['fr', 'Français'], ['en', 'English']]} set={v => { setLang(v); setSettings(s => ({ ...s, lang: v, langChosen: true })) }} />
+              </div>
+            </section>
+          </>}
+          {(isMobile || settingsPage === 'data') && <>
+            <section>
+              <div className="row" style={{ cursor: 'default' }}>
+                <span>{t.engine}</span>
+                <button className="link" data-nets onClick={() => { netsFromSettings.current = true; setSheet('nets') }}>{t.networksBtn}</button>
+              </div>
+              <p className={`engine${engine.state === 'error' ? ' err' : ''}`}>{engineLine}
+                {engine.state === 'error' && engine.error.code === 'engine_crashed_at_start'
+                  && <> · <button className="link" onClick={() => call('engine_start').catch(() => {})}>{t.retry}</button></>}</p>
+              {inTauri() && <p className="engine" aria-live="polite">
+                <button className="link" onClick={copyDiagnostics}>{t.copyDiagnostics}</button>
+                {diag && <> · {diag(t)}</>}
+              </p>}
+              {ogs.me && !ogs.isGuest() && <p className="engine">
+                {t.settingsOgs(ogs.me.username)} · <button className="link" onClick={async () => { if (await signOut()) ogs.logout().catch(e => setNote(d => failureText(e, d))) }}>{t.ogsSignOut}</button>
+              </p>}
+            </section>
 
-          {!isMobile && <section>
-            <div className="lab"><span>{t.keyboard}</span><span /></div>
-            <p className="keys"><kbd>←</kbd><kbd>→</kbd> {t.footer.browse} · <kbd>↑</kbd><kbd>↓</kbd> {t.footer.variations} · <kbd>{t.space}</kbd> {t.footer.autoplay} · <kbd>P</kbd> {t.footer.pass} · <kbd>T</kbd> {t.footer.territory} · <kbd>{shortcut('Z')}</kbd> {t.footer.undo} · <kbd>{shortcut('N')}</kbd> {t.footer.newGame} · <kbd>{shortcut('O')}</kbd> {t.footer.open} · <kbd>{shortcut('S')}</kbd> {t.footer.save} · <kbd>H</kbd> <kbd>{shortcut('\\')}</kbd> {t.footer.panel} · <kbd>J</kbd> {t.footer.joseki} · <kbd>E</kbd> {t.footer.exercises} · <kbd>D</kbd> {t.footer.today} · <kbd>B</kbd> {t.footer.games} · <kbd>A</kbd> {t.footer.candidates} · <kbd>C</kbd> {t.footer.coords} · <kbd>M</kbd> {t.footer.sound}{renderer === '3d' && <> · <kbd>V</kbd> {t.footer.view} · <kbd>L</kbd> {t.footer.light} · <kbd>R</kbd> {t.footer.recentre}</>}{!isMac && <> · <kbd>F11</kbd> {t.footer.fullscreen}</>}</p>
-          </section>}
+            <ProfilePanel disabled={assistanceBlocked || !!review || thinking || dirty || !!panel || !!search || !!clock && !result} />
+          </>}
+          {!isMobile && settingsPage === 'help' && <><Help /><Shortcuts /></>}
         </Sheet>
       )}
 

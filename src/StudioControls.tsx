@@ -47,7 +47,7 @@ export function StudioControls({ thinking }: { thinking: boolean }) {
     {(['stones', 'ambient'] as const).map(k =>
       <label key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(8em,1fr) minmax(64px,1fr) 3.5em', gap: 10, alignItems: 'center', padding: '6px 0' }}>
         {d[k]}<input aria-label={d[k]} type="range" min={0} max={100} step={1} value={mixer[k]}
-          style={{ minWidth: 0, width: '100%', accentColor: '#95613c' }} onChange={e => setVolume(k, Number(e.currentTarget.value))} />
+          style={{ minWidth: 0, width: '100%', accentColor: 'var(--accent)' }} onChange={e => setVolume(k, Number(e.currentTarget.value))} />
         <span style={{ textAlign: 'right' }}>{mixer[k]} %</span>
       </label>)}
     <p className="quiet">{d.hint}</p>

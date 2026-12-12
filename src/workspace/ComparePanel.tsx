@@ -1,0 +1,102 @@
+import { useRef, useState } from 'react'
+import { CompareBoards, type Surface } from './CompareBoards'
+import { lang, t } from '../i18n'
+import type { Game, Vertex } from '../game'
+import { gtp } from '../katago'
+import { analysisRulesLabel } from '../rules'
+import type { Candidates, Comparison, Pair } from './comparison'
+
+const indices = [0, 1] as const
+type Index = typeof indices[number]
+export type Choices = Pair<Vertex | null>
+export type Preview = { game: Game; index: Index }
+const label = (i: Index) => i === 0 ? 'A' : 'B'
+const num = (n: number) => Number.isFinite(n)
+  ? n.toLocaleString(lang, { maximumFractionDigits: 1, minimumFractionDigits: 1, signDisplay: 'exceptZero' }) : '—'
+
+/** A and B keep their identity when replacing one choice. Only compare two forced moves at the same turn. */
+export function ComparePanel({ game, surface, network, openNetworks, moves, chooseAgain, busy, failed, run, cancel, candidates, proof, preview, show, explore }: {
+  game: Game; surface: Surface; network: string | null; openNetworks: () => void
+  moves: Choices; chooseAgain: (i: Index) => void; busy: boolean; failed: string
+  run: (pair: Candidates) => void; cancel: () => void; candidates: Candidates | null; proof: Comparison | null
+  preview: Preview | null; show: (i: Index | null) => void; explore: (v: Vertex) => void
+}) {
+  const [together, pair] = useState<Candidates | null>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const leavePair = () => { pair(null); requestAnimationFrame(() => opener.current?.focus({ preventScroll: true })) }
+  const fr = lang === 'fr'
+  const move = (v: Vertex | null | undefined) => v === undefined ? '—' : v ? gtp(v, game.info.size) : t.pass
+  const change = (i: Index) => (fr ? 'Changer ' : 'Change ') + label(i)
+  const next = moves[0] ? 'B' : 'A'
+  const favoured = proof?.stable ? (proof.delta > 0 ? 1 : 0) : null
+  const delta = proof && num(Math.abs(proof.delta)).replace('+', '')
+  const reason = game.info.size > 19
+    ? fr ? 'La comparaison accepte les gobans jusqu’à 19 × 19. Cette partie reste accessible dans Étudier.' : 'Comparison supports boards up to 19 × 19. Open Study to explore this game.'
+    : game.ended ? fr ? 'Reviens avant les deux passes pour proposer un coup.' : 'Return to a position before both passes.' : null
+
+  return <>
+    <h2>{fr ? 'Comparer deux coups' : 'Compare two moves'}</h2>
+    {reason ? <p>{reason}</p> : <>
+      <div className="candidate-pair">
+        {indices.map(i => {
+          const v = moves[i]
+          return <div key={i} className="candidate" data-ready={!!v || undefined} data-next={!v && label(i) === next || undefined}>
+            <b>{label(i)}</b>
+            <span>{v ? move(v) : '—'}</span>
+            {v && !busy && <button className="link" title={change(i)} aria-label={change(i)} onClick={() => chooseAgain(i)}>{fr ? 'Changer' : 'Change'}</button>}
+          </div>
+        })}
+      </div>
+      {!candidates ? <p role="status">{fr ? `Choisis ${next} sur le goban.${!moves[0] && !moves[1] ? ' Les deux coups partent de cette position.' : ''}`
+        : `Choose ${next} on the board.${!moves[0] && !moves[1] ? ' Both moves start from this position.' : ''}`}</p> : <>
+        {busy && <p role="status">{fr ? 'KataGo compare les deux suites…' : 'KataGo is reading both lines…'}</p>}
+        {failed && <div className="read-error">
+          <p role="alert">{failed}</p>
+          <button className="link" onClick={() => run(candidates)}>{t.retry}</button>
+        </div>}
+        {proof && <p role="status" className="verdict">{favoured !== null
+          ? fr ? `KataGo préfère ${label(favoured)} d’environ ${delta} ${Math.abs(proof.delta) < 2 ? 'point' : 'points'}.`
+            : `KataGo favours ${label(favoured)} by about ${delta} ${Math.abs(proof.delta) === 1 ? 'point' : 'points'}.`
+          : fr ? 'Résultats trop proches, instables ou incomplets pour départager les coups.' : 'Too close, unstable or incomplete to favour either move.'}</p>}
+        <table className="compare-values">
+          <thead><tr><th scope="col">{fr ? 'Après le coup' : 'After the move'}</th>
+            {indices.map(i => <th scope="col" key={i}>{label(i)} · {move(moves[i])}</th>)}</tr></thead>
+          <tbody>
+            <tr><th scope="row">{fr ? 'Prises' : 'Captured'}</th>{candidates.lines.map((r, i) => <td key={i}>{r.captures}</td>)}</tr>
+            <tr><th scope="row">{fr ? 'Libertés du groupe' : 'Group liberties'}</th>{candidates.lines.map((r, i) => <td key={i}>{r.liberties}</td>)}</tr>
+            {proof && <tr><th scope="row">{fr ? 'Réponse possible' : 'Possible reply'}</th>{proof.deep.map((r, i) => <td key={i}>{move(r.reply)}</td>)}</tr>}
+          </tbody>
+        </table>
+        {!busy && <div className="compare-previews">
+          <span>{fr ? 'Aperçu' : 'Preview'}</span>
+          <button aria-pressed={!preview} onClick={() => show(null)}>{fr ? 'Position initiale' : 'Initial position'}</button>
+          {indices.map(i => <button key={i} aria-pressed={preview?.index === i} onClick={() => show(i)}
+            aria-label={fr ? `Voir la suite ${label(i)}` : `Preview line ${label(i)}`}>{label(i)}</button>)}
+        </div>}
+        <button ref={opener} className="ink-action compare-together" onClick={() => pair(candidates)}>{fr ? 'Voir côte à côte' : 'View side by side'}</button>
+        {together === candidates && <CompareBoards candidates={candidates} surface={surface} proof={proof} close={leavePair} />}
+        <div className="folio-row explore-actions">
+          {indices.map(i => <button key={i} onClick={() => { if (moves[i]) explore(moves[i]) }}>{fr ? 'Explorer' : 'Explore'} {label(i)}</button>)}
+        </div>
+        {proof && <details>
+          <summary>{fr ? 'Vérifier la lecture' : 'Inspect evidence'}</summary>
+          <p className="quiet">{network} · {analysisRulesLabel(game.info.rules, t)} · {game.info.komi.toLocaleString(lang)}</p>
+          <table className="compare-values">
+            <thead><tr><th scope="col">{fr ? 'Avance estimée' : 'Estimated lead'}</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
+            <tbody>{[proof.probe, proof.deep].map((pair, j) => <tr key={j}>
+              <th scope="row">{j ? fr ? 'Approfondie' : 'Deep' : fr ? 'Rapide' : 'Quick'}</th>
+              {pair.map((r, i) => <td key={i}>{num(r.lead)} ({r.visits})</td>)}</tr>)}</tbody>
+          </table>
+          <p className="quiet">{fr ? `Avance en points pour ${t.color(game.toPlay)}. Les visites réelles figurent entre parenthèses pour des objectifs de 100 puis 400. La réponse est une hypothèse du moteur.`
+            : `Lead in points for ${t.color(game.toPlay)}. Actual visits in parentheses, targets 100 then 400. The reply is a hypothesis.`}</p>
+        </details>}
+      </>}
+      {!network && <div className="local-comparison">
+        <p className="quiet">{fr ? 'Les prises et les libertés sont calculées sur le goban. Pour une estimation du score et une réponse possible, ajoute un réseau KataGo.' :
+          'Captures and liberties come from the board. Add a KataGo model for a score estimate and a possible reply.'}</p>
+        <button className="link" onClick={openNetworks}>{fr ? 'Choisir un réseau' : 'Choose a network'}</button>
+      </div>}
+      {moves.some(Boolean) && <button className="link cancel-compare" onClick={cancel}>{busy ? t.cancel : fr ? 'Autres coups' : 'Other moves'}</button>}
+    </>}
+  </>
+}

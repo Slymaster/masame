@@ -95,6 +95,12 @@ export class Game {
   }
   /** Real moves (pseudo-moves aside) up to position i: the move number shown there. */
   moveNumber(i = this.cursor): number { let n = 0; for (let j = 0; j < i; j++) if (!this.moves[j].setup) n++; return n }
+  /** First node at this real move number, never before a lesson's starting position. */
+  positionOfMove(target: number, floor = 0): number {
+    let n = this.moveNumber(floor), i = floor
+    while (i < this.moves.length && n < target) if (!this.moves[i++].setup) n++
+    return i
+  }
   get leaf(): GameNode { return this.nodes[this.nodes.length - 1] }
   /** The current line is the main line (first children all the way). */
   get onMain(): boolean { return this.nodes.every((n, i) => !i || this.nodes[i - 1].children[0] === n) }

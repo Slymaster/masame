@@ -1,3 +1,4 @@
+import { ProgressBar } from './ProgressBar'
 import { useEffect, useState } from 'react'
 import { call, inTauri, type NetEntry, type NetState, type Progress } from './katago'
 import { failureText, lang, pick, t } from './i18n'
@@ -107,7 +108,7 @@ function Row({ e, top, nets, p, onChanged }: { e: NetEntry; top: number; nets: N
         )}
         <span className="dim">{t.mb(e.bytes)} · {t.month(e.createdAt)}</span>
       </div>
-      {busy && p && <div className="bar" role="progressbar" aria-valuenow={pct(p.received, p.total)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct(p.received, p.total)}%` }} /></div>}
+      {busy && p && <ProgressBar label={pick(t.labels, e.key) ?? e.name} value={p.total ? pct(p.received, p.total) : null} />}
       {message && <p className="net-err">{message}</p>}
       <div className="net-acts">
         {busy ? <button className="link" onClick={() => act('network_cancel')} disabled={p?.state === 'verifying'}>{t.cancel}</button>

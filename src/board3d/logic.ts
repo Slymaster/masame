@@ -431,6 +431,8 @@ export interface Orbit { yaw: number; tilt: number; zoom: number; tx: number; tz
 export const HOME: Readonly<Orbit> = { yaw: 0, tilt: TILT_HOME, zoom: 1, tx: 0, tz: 14 }
 /** Closest zoom: this many mm in view. */
 export const ZOOM_MM = 140
+/** Allow a wider view of the bowls without changing the normal seat or the study projection. */
+export const WIDE_ZOOM = 1.28
 const YAW_MAX = Math.PI / 3, TILT_MIN = (5 * Math.PI) / 180, TILT_MAX = (58 * Math.PI) / 180
 const clampV = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
@@ -438,7 +440,7 @@ const clampV = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
  *  zoom 1, and up to the corners as the view zooms in: the view's centre always shows the board, and zooming out of a
  *  corner draws the board back into view. */
 export function clampOrbit(o: Orbit, hc: number, BW: number, BD: number, tiltMax = TILT_MAX): Orbit {
-  const zMin = Math.min(1, ZOOM_MM / hc), zoom = clampV(o.zoom, zMin, 1), s = zMin < 1 ? (1 - zoom) / (1 - zMin) : 0
+  const zMin = Math.min(1, ZOOM_MM / hc), zoom = clampV(o.zoom, zMin, WIDE_ZOOM), s = zMin < 1 ? Math.max(0, (1 - zoom) / (1 - zMin)) : 0
   const cx = HOME.tx * (1 - s), cz = HOME.tz * (1 - s), hx = (BW / 4) * (1 + s), hz = (BD / 4) * (1 + s)
   return { yaw: clampV(o.yaw, -YAW_MAX, YAW_MAX), tilt: clampV(o.tilt, TILT_MIN, tiltMax), zoom, tx: clampV(o.tx, cx - hx, cx + hx), tz: clampV(o.tz, cz - hz, cz + hz) }
 }

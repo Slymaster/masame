@@ -6,13 +6,15 @@ import { failureText, t } from './i18n'
 import * as ogs from './ogs'
 import { curve, localRank, phaseRanks, rankName, WINDOW, type Read } from './rank'
 import { RankChart, type RankPoint } from './RankChart'
+import { Icon } from './Icon'
+import { isMobile } from './platform'
 import { Seg } from './Seg'
 import { Sheet } from './Sheet'
 import { phaseLine } from './exercises/useExercises'
 import { whereLost, type Played } from './exercises/deck'
 
 /** A deck in Aujourd'hui: its counter "to review · new" (null: not known yet, or `off` says why it can't open). */
-export interface DeckRow { key: string; name: string; phrase: string; counts: { due: number; fresh: number } | null; off?: string; open: () => void }
+export interface DeckRow { key: string; introductory?: boolean; disabled?: boolean; name: string; phrase: string; counts: { due: number; fresh: number } | null; off?: string; open: () => void }
 /** A section of Progrès: a ruled title (and its right-hand side), then its body. */
 export interface ProgressSection { key: string; title: string; side?: string; body: ReactNode }
 
@@ -28,18 +30,25 @@ export function LearnSheet({ onClose, opener, ritual, decks, blocked, progress }
   progress: ProgressSection[]
 }) {
   const [tab, setTab] = useState<Tab>(storedTab)
+  const intro = decks.find(d => d.introductory)
   const pick = (v: Tab) => { setTab(v); storeTab(v) }
+  const tabs = <Seg label={t.learnTabsLabel} value={tab} options={(['today', 'progress'] as const).map(v => [v, t.learnTabs[v]])} set={pick} />
   return (
-    <Sheet title={t.doors.learn} onClose={onClose} opener={opener}>
-      <div><Seg label={t.learnTabsLabel} value={tab} options={(['today', 'progress'] as const).map(v => [v, t.learnTabs[v]])} set={pick} /></div>
+    <Sheet title={t.doors.learn} onClose={onClose} opener={opener} page={tab} heading={!isMobile && tabs}>
+      {isMobile && <div>{tabs}</div>}
       {tab === 'today' ? <>
+        {intro && <button className="first-route" onClick={intro.open} disabled={blocked || intro.disabled}>
+          <Icon name="book" />
+          <span><b>{intro.name}</b><small>{intro.phrase}</small></span>
+          <small>{intro.off}</small><Icon name="chevron-right" />
+        </button>}
         {ritual}
         <section className="decks">
           <div className="lab"><span>{t.decksLab}</span><span /></div>
           {blocked && <p className="say">{t.learnBlocked}</p>}
           <ul>
-            {decks.map(d => <li key={d.key}>
-              <button className="deck-row" onClick={d.open} disabled={blocked}>
+            {decks.filter(d => d !== intro).map(d => <li key={d.key}>
+              <button className="deck-row" onClick={d.open} disabled={blocked || d.disabled}>
                 <span className="deck-top"><b>{d.name}</b><span className="deck-n">{d.off ?? (d.counts ? t.deckCount(d.counts.due, d.counts.fresh) : '')}</span></span>
                 <span className="deck-phrase">{d.phrase}</span>
               </button>

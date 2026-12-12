@@ -1,0 +1,266 @@
+/* Only the desktop uses these controls. Keep the board and the native window outside CSS zoom. */
+@media screen {
+  .desktop {
+    --desk-scale: var(--ui-scale, 1);
+    --sidebar: clamp(340px, 25vw, 392px);
+    gap: clamp(24px, 3vw, 60px);
+  }
+  .desktop.stage:has(.workspaces) .card:not(.off) { width: var(--sidebar); zoom: var(--desk-scale) }
+  .desktop .brand { gap: 4px; margin-bottom: 3px }
+  .desktop .brand h1 { font-size: 27px; letter-spacing: -.02em }
+  .desktop .desk-brand .door { width: 32px; height: 34px }
+  .desktop .desk-brand .door:hover { background: var(--hover); color: var(--accent) }
+  .desktop .workspaces { margin-block: 9px 1px; gap: 0 }
+  .desktop .workspaces button { font-size: 12.5px; padding: 10px 2px; transition: border-color .16s, color .16s }
+  .desktop .meta { margin-block: 4px 8px; gap: 4px; font-size: 12px; font-weight: 500 }
+  .desktop .meta .icon { width: 28px; height: 28px }
+  .desktop .body { scrollbar-gutter: auto; overscroll-behavior: contain }
+  .desktop .body.paired { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 7px; grid-auto-rows: max-content }
+  .desktop .paired > :not(.pc) { grid-column: 1 / -1 }
+  .desktop .paired .pc { padding: 14px 10px 14px 14px; min-height: 90px }
+  .desktop .paired .lbl { margin-right: 30px; min-height: 18px; align-items: center }
+  .desktop .paired .cap { top: 10px; right: 10px; width: 23px; height: 23px }
+  .desktop .paired .wm { bottom: 8px; right: 6px; font-size: 41px; opacity: .065 }
+  .desktop .paired .state { font-size: 23px; margin-top: 11px; line-height: 1.07; text-wrap: balance }
+  .desktop .paired .pc::before { top: 15px; bottom: 15px }
+  .desktop .act { min-height: 62px; justify-content: center; font-size: 11.5px; font-weight: 500; text-wrap: balance }
+  .desktop .act svg { width: 19px; height: 19px }
+  .desktop .tl { gap: 3px }
+  .desktop .tl .mv { font-family: var(--f-ui); font-weight: 500; font-size: 12px; font-style: normal }
+  .desktop .tl .chev { width: 28px; height: 30px }
+  .desktop .tl .chev:enabled { color: var(--ink) }
+  .desktop .replay-actions { display: flex; justify-content: space-evenly; align-items: center; flex-wrap: wrap; gap: 2px 12px }
+  .desktop .replay-actions .link { padding: 5px 0; font-size: 12px; font-weight: 600; color: var(--accent) }
+  .desktop :is(.replay-actions, .vars) .link, .camera-hint button { text-decoration: none }
+  .desktop :is(.replay-actions, .vars) .link:hover, .camera-hint button:hover { text-decoration: underline; text-underline-offset: 4px }
+  .desktop .vars { margin: -6px 0 0 }
+  .desktop .vars .link { font: 500 12px/1.4 var(--f-ui) }
+  .desktop .board-wrap > .note > span:not(.res):has(.link) { overflow: auto; max-height: 63px; scrollbar-width: thin }
+  .desktop .board-wrap > .note .link { scroll-margin: 4px }
+  .desktop .folio { gap: 11px }
+  .desktop .folio .lab { font-size: 11px }
+  .desktop .folio .quiet { font-size: 13px }
+  .desktop .folio textarea { background: color-mix(in srgb, var(--seg-on) 72%, transparent); margin-top: 6px; border-color: var(--rule-2); border-radius: 7px }
+  .desktop .folio textarea:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px }
+  .desktop .folio-row button { min-height: 34px }
+  .desktop .folio .ink-action { min-height: 40px; font-size: 14px }
+  .desktop .folio .ink-action:hover { background: var(--accent-hover) }
+  .desktop .folio :is(.ink-action, .folio-row button):focus-visible { outline-offset: 2px }
+  .desktop :is(.camera-tools button, .act, .chev, .door, .icon):focus-visible,
+  .desktop ~ .sheet-back :is(button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+  .desktop .camera-tools { flex: none; border-top: 1px solid var(--rule); padding: 10px 13px 11px; margin-inline: -14px }
+  .camera-line { display: flex; gap: 8px; align-items: center }
+  .camera-line .seg { flex: 1; min-width: 0 }
+  .camera-line .seg button { flex: 1 0 auto; font-weight: 600; font-size: 12px; padding: 6px 4px }
+  .camera-tools .open-atelier { cursor: pointer; font-size: 12.5px; padding: 8px 4px; font-weight: 600; display: flex; align-items: center; gap: 6px; border: none; background: none; border-radius: 6px }
+  .camera-tools .open-atelier:hover { color: var(--accent); background: var(--hover) }
+  :is(.open-atelier, .recall-look, .studio-entry) svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+  .camera-hint { display: flex; align-items: center; gap: 12px; padding: 9px 3px 1px; color: var(--muted); font-size: 12px; line-height: 1.5 }
+  .camera-hint span { flex: 1 }
+  .camera-hint .link { color: var(--accent); font-size: 12px; font-weight: 600; padding: 6px 0 }
+  .desktop ~ .sheet-back { --sheet-pad: 30px; --header-pad: 32px }
+  .desktop ~ .sheet-back .sheet {
+    padding: 0 var(--sheet-pad) 30px; gap: 20px; width: min(456px, 100%); overscroll-behavior: contain;
+    scroll-padding-block: 100px 16px; scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent;
+    border-left: 1px solid var(--rule); box-shadow: -12px 0 42px var(--shadow);
+  }
+  .desktop ~ .sheet-back .sheet::before { display: none }
+  .desktop ~ .sheet-back .sheet > header {
+    position: sticky; z-index: 3; top: 0; padding: var(--header-pad) var(--sheet-pad) 15px;
+    margin-inline: calc(-1 * var(--sheet-pad)); background: var(--sheet); border-bottom: 1px solid var(--rule);
+  }
+  .desktop ~ .sheet-back .sheet > * { flex-shrink: 0; min-width: 0 }
+  .desktop ~ .sheet-back .sheet .title { font-size: 38px; padding-right: 42px; letter-spacing: -.02em }
+  .desktop ~ .sheet-back .sheet .close { top: var(--header-pad); right: calc(var(--sheet-pad) - 4px); width: 36px; height: 36px; color: var(--ink); font-size: 24px }
+  .desktop ~ .sheet-back .sheet .close:hover { color: var(--accent) }
+  .desktop ~ .sheet-back .sheet:has(> header > .seg) { scroll-padding-top: 154px }
+  .desktop ~ .sheet-back .sheet > header > .seg { margin-top: 16px }
+  .desktop ~ .sheet-back .sheet > header:has(.seg) { border-bottom: none; padding-bottom: 0 }
+  .desktop ~ .sheet-back .sheet .lab { letter-spacing: .14em; font-size: 11px; font-weight: 600 }
+  .desktop ~ .sheet-back .sheet .row { min-height: 41px; gap: 10px }
+  .desktop ~ .sheet-back .sheet .row:not(:has(.switch)) { cursor: default }
+  .desktop ~ .sheet-back .sheet .row > span { line-height: 1.45 }
+  .desktop ~ .sheet-back .sheet .row > .seg { flex: 0 1 67% }
+  .desktop ~ .sheet-back .sheet .seg button { flex: 1 0 auto; font-weight: 600; min-height: 32px; padding: 7px 5px }
+  .desktop ~ .sheet-back .seg:has(.board-print) { border-radius: 11px; padding: 4px; gap: 4px; margin-bottom: 6px }
+  .desktop ~ .sheet-back .seg button:has(.board-print) {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    flex: 1 1 0; padding-block: 10px 7px; border-radius: 8px; font-size: 14px; letter-spacing: .015em;
+  }
+  .board-print { display: block; height: clamp(54px, 9vh, 82px); opacity: .83 }
+  .seg button[aria-checked=true]:has(.board-print) { color: var(--accent) }
+  .seg button[aria-checked=true] .board-print { opacity: 1 }
+  .desktop ~ .sheet-back .sheet :is(.engine, .quiet) { font: 400 13px/1.55 var(--f-ui); overflow-wrap: anywhere }
+  .desktop ~ .sheet-back .sheet .row + .quiet { margin-top: 6px }
+  .desktop ~ .sheet-back .sheet summary { padding-block: 10px; font-size: 14px; font-weight: 600; cursor: pointer }
+  .desktop ~ .sheet-back .sheet details .quiet { margin: 8px 0 }
+  .desktop ~ .sheet-back .sheet details > label { font-size: 13px }
+  .desktop ~ .sheet-back .sheet input[type=range] { accent-color: var(--accent) }
+  .desktop ~ .sheet-back .sheet .btn.accent { background: var(--accent); color: var(--sheet); font-weight: 600 }
+  .desktop ~ .sheet-back .sheet .btn.accent:enabled:hover { background: var(--accent-hover) }
+  .desktop ~ .sheet-back .sheet .btn.accent:focus-visible { outline-color: var(--sheet); outline-offset: -4px }
+  .shortcut-list dl > div { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-height: 31px; font-size: 13px }
+  .shortcut-list dt { order: 2 }
+  .shortcut-list dd::first-letter { text-transform: uppercase }
+  .shortcut-list kbd { font-size: 12px; padding: 3px 6px }
+  .shortcut-list details + details, .workspace-help details + details { border-top: 1px solid var(--rule) }
+  .studio-entry, .recall-look { display: flex; align-items: center; width: 100%; text-align: left; gap: 14px; border: none; background: none; border-radius: 7px; cursor: pointer }
+  :is(.studio-entry, .recall-look) img { object-fit: cover; width: 24%; max-width: 96px; aspect-ratio: 1.52; border-radius: 7px }
+  :is(.studio-entry, .recall-look) span { flex: 1; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere }
+  :is(.studio-entry, .recall-look) b { font: italic 500 25px/1.1 var(--f-title) }
+  :is(.studio-entry, .recall-look):hover { color: var(--accent) }
+  :is(.studio-entry, .recall-look) small { color: var(--muted); line-height: 1.45; font-size: 12.5px }
+  .desktop ~ .sheet-back .sheet :is(header, .atelier) > .seg { flex: none; padding: 0; background: none; box-shadow: none; border-radius: 0; gap: 6px; border-bottom: 1px solid var(--rule) }
+  .desktop ~ .sheet-back .sheet :is(header, .atelier) > .seg > button {
+    border-radius: 0; border-bottom: 2px solid transparent; font-size: 13px;
+    background: none; box-shadow: none; min-height: 40px; margin-bottom: -1px;
+  }
+  .desktop ~ .sheet-back .sheet :is(header, .atelier) > .seg > button[aria-checked=true] { border-color: var(--accent); color: var(--accent) }
+  /* The board uses the real available width, including at 150% interface scale. */
+  #root { --studio-size: min(calc(430px * var(--ui-scale, 1)), 48vw) }
+  .desktop.preview { padding-right: calc(var(--studio-size) + var(--pad)) }
+  .desktop.preview .board-wrap { margin-bottom: 12px }
+  .desktop.preview .card, .desktop.preview .board-wrap > :is(.note, .board-cursor) { display: none }
+  .desktop.preview canvas[data-r="3d"] { cursor: grab !important }
+  .desktop.preview canvas[data-r="3d"]:active { cursor: grabbing !important }
+  .desktop ~ .studio-back { pointer-events: none; background: none; animation: none }
+  .desktop ~ .studio-back .sheet { width: calc(var(--studio-size) / var(--ui-scale, 1)); pointer-events: auto }
+  .atelier { display: grid; gap: 15px; container-type: inline-size }
+  .atelier .camera-hint { font-size: 12px }
+  .atelier .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 19px 14px; padding: 6px 0; margin: 0; overflow: visible; scroll-padding: 0 }
+  .atelier .gallery button { width: 100%; align-items: stretch; gap: 3px; text-wrap: pretty; scroll-margin: 10px }
+  .atelier .gallery button .thumb { width: 100%; position: relative; border-radius: 7px; margin-bottom: 5px; overflow: hidden }
+  .atelier .gallery button[aria-checked=true] .name { font-weight: 600 }
+  .atelier .gallery button[aria-checked=true] .thumb::after {
+    content: '✓'; position: absolute; bottom: 5px; right: 5px; color: var(--sheet); background: var(--accent);
+    border-radius: 50%; width: 19px; height: 19px; display: grid; place-items: center; font: 600 13px/1 var(--f-ui);
+  }
+  .atelier .gallery button .name { font-size: 19px; overflow-wrap: anywhere }
+  .atelier .gallery .hint, .atelier .gallery .locked { font-size: 12px; line-height: 1.4 }
+  .atelier .gallery .locked { font-weight: 600; color: var(--muted) }
+  .atelier .gallery [aria-disabled] img { opacity: .64 }
+  .atelier .gallery:has(button:nth-child(4)) .hint { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .desktop ~ .sheet-back .atelier .gallery button:focus-visible { outline: none }
+  .atelier .gallery button:focus-visible .thumb { outline-width: 2px; outline-offset: 4px }
+  .atelier .material-caption { color: var(--muted); font-size: 12.5px; line-height: 1.5; margin-block: 2px 0; text-wrap: pretty }
+  .atelier .material-caption b { color: var(--ink); font-weight: 600 }
+  .atelier .collections { display: grid; gap: 16px }
+  .atelier .field { gap: 9px }
+  .studio-back .sheet header { display: flex; align-items: center; gap: 12px }
+  .desktop ~ .studio-back .sheet .title { padding-right: 0 }
+  .studio-back .enter-silence {
+    margin: 0 42px 0 auto; background: none; border: none; cursor: pointer; padding: 6px 0;
+    font-size: 12.5px; font-weight: 600; color: var(--accent);
+  }
+  .studio-back .enter-silence:disabled { color: var(--muted); opacity: .68; cursor: default }
+  .studio-back .enter-silence:enabled:hover { text-decoration: underline; text-underline-offset: 4px }
+  .camera-frame { display: flex; align-items: stretch; gap: 3px; margin-top: -5px }
+  .camera-frame button { flex: 1; min-width: 32px; min-height: 33px; background: var(--well); border: 0; color: var(--ink); cursor: pointer; border-radius: 6px; font-size: 18px }
+  .camera-frame button:first-child { flex: 1 0 auto; padding-inline: 9px; font-size: 12.5px; font-weight: 600 }
+  .camera-frame button:hover { color: var(--accent); background: var(--hover) }
+  .saved-looks { display: grid; gap: 14px }
+  .saved-looks .lab { margin: 8px 0 0 }
+  .preset-form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center }
+  .preset-form label, .preset-form p { grid-column: 1 / -1; font-size: 13px; font-weight: 600 }
+  .preset-form input { width: 100%; font: 14px/1.4 var(--f-ui); background: var(--seg-on); color: var(--ink); border: 1px solid var(--rule-2); min-height: 42px; padding: 7px 11px; border-radius: 8px; user-select: text }
+  .preset-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+  .preset-form .link { justify-self: start }
+  .saved-look { padding-bottom: 10px; border-bottom: 1px solid var(--rule) }
+  .look-actions, .confirm-look { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; padding-block: 8px 0 }
+  .confirm-look, .look-actions button { font-size: 12px }
+  .confirm-look p { margin-right: auto }
+  .look-actions button { padding-block: 5px; background: none; border: none; cursor: pointer; color: var(--muted) }
+  .look-actions button:hover { color: var(--accent) }
+  .recall-look:disabled { opacity: .6; cursor: default }
+  @container (max-width: 335px) {
+    .atelier .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .desktop ~ .sheet-back .atelier > .seg > button { padding-inline: 1px }
+  }
+}
+@media screen and (max-width: 1150px) {
+  .desktop { --pad: 26px; --desk-scale: min(1.25, var(--ui-scale, 1)) }
+  .desktop ~ .studio-back { --sheet-pad: 22px }
+  #root { --studio-size: min(calc(415px * var(--ui-scale, 1)), 48vw) }
+  .desktop ~ .studio-back .sheet { zoom: min(1.25, var(--ui-scale, 1)); width: calc(var(--studio-size) / min(1.25, var(--ui-scale, 1))) }
+}
+@media screen and (max-width: 900px), screen and (max-height: 700px) {
+  .desktop { padding-block: 36px 17px; --pad: 19px; gap: 20px }
+  .desktop .meta { margin-block: 1px 5px }
+  .desktop .brand { margin-bottom: 0 }
+  .desktop .workspaces { margin-top: 6px }
+  .desktop .workspaces button { padding-block: 8px }
+  .desktop .act { min-height: 52px; padding-block: 7px; font-size: 11px }
+  .desktop .paired .pc { padding-top: 10px; padding-bottom: 10px; min-height: 76px }
+  .desktop .paired .state { margin-top: 7px }
+  .desktop .camera-tools { padding-block: 6px }
+  .desktop:has(.folio) .camera-hint { display: none }
+  .desktop ~ .sheet-back { --header-pad: 20px }
+}
+@media screen and (max-width: 820px) {
+  .desktop { --desk-scale: min(1.1, var(--ui-scale, 1)) }
+  .desktop ~ .studio-back .sheet { zoom: 1; width: var(--studio-size) }
+}
+@media screen and (max-height: 610px) {
+  .desktop .camera-hint { display: none }
+  .desktop .workspaces { margin-block: 3px 0 }
+}
+
+/* The move selector is shared by play and study. */
+.desktop .tl[data-empty] { display: none }
+.desktop .tl input[type=range]::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--rule-2) 1px, transparent 1px) 6px 0 / calc((100% - 12px) * 10 / max(var(--n), 1)) 100% repeat-x,
+    linear-gradient(to right, color-mix(in srgb, var(--accent) 38%, transparent) var(--played), transparent var(--played)), var(--well);
+}
+.desktop .tl .jump { padding: 6px 3px; border: 0; background: none; border-radius: 5px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-2) }
+.desktop .tl .jump:hover { color: var(--accent); background: var(--hover) }
+.desktop .tl .jump-field { min-width: 0; width: 76px; height: 30px; box-sizing: border-box; font: 600 13px/1.4 var(--f-ui); color: var(--ink); background: var(--seg-on); padding: 0 5px; text-align: right; border-radius: 5px; border: 1px solid var(--accent) }
+.desktop .tl :is(.jump-field, input[type=range], .jump):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.desktop .study-turn { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px }
+.study-turn i { display: block; width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 1px 2px var(--shadow), inset 0 0 0 1px var(--rule-2) }
+.study-turn i.black { background: var(--stone-b) }
+.study-turn i.white { background: var(--stone-w) }
+.study-turn span { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums }
+.desktop .folio .tl { margin: -5px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--rule) }
+.desktop .folio .tl[data-empty] { display: flex }
+.desktop .folio .tl[data-empty] .track input { opacity: .6; cursor: default }
+.desktop .folio .tl .chev:disabled { opacity: .4 }
+.candidate-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+.candidate { display: flex; gap: 8px; align-items: center; border: 1px solid var(--rule); border-radius: 7px; padding: 9px 8px }
+.candidate[data-next] { border-color: var(--accent); background: var(--hover) }
+.candidate b { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--well); color: var(--muted); font-size: 12px; display: grid; place-items: center }
+.candidate[data-next] b, .candidate[data-ready] b { color: var(--sheet); background: var(--accent) }
+.candidate span { font-weight: 600; font-variant-numeric: tabular-nums }
+.candidate .link { margin-left: auto; font: 500 11px/1.4 var(--f-ui); padding: 3px 0; text-decoration: underline; text-underline-offset: 3px }
+.desktop .folio .verdict { font: italic 500 22px/1.23 var(--f-title); text-wrap: pretty }
+.compare-values { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums }
+.compare-values :is(td, th) { padding: 6px 2px; border-bottom: 1px solid var(--rule); font-weight: 500 }
+.compare-values th:first-child { width: 45%; text-align: left; color: var(--muted) }
+.compare-values thead th { font-weight: 600 }
+.compare-values td { white-space: nowrap }
+.desktop .folio details .compare-values { margin: 6px 0 10px; font-size: 12px }
+.desktop .folio details .compare-values th:first-child { width: 38% }
+.compare-previews { display: flex; align-items: center; gap: 5px; font-size: 12px }
+.compare-previews span { margin-right: auto; color: var(--muted) }
+.compare-previews button { border: 0; border-radius: 5px; background: transparent; min-width: 32px; padding: 7px 9px; font-weight: 600; cursor: pointer }
+.compare-previews button[aria-pressed=true] { color: var(--accent); background: var(--hover); box-shadow: inset 0 0 0 1px var(--rule) }
+.compare-previews button:hover { background: var(--hover) }
+.explore-actions button { flex: 1 }
+.desktop .folio :is(.local-comparison, .read-error) .link { display: inline-block; font-size: 13px; padding-block: 6px; font-weight: 600 }
+.desktop .folio .local-comparison { padding-top: 10px; border-top: 1px solid var(--rule) }
+.cancel-compare { justify-self: start; font: 500 13px/1.35 var(--f-ui); padding-block: 4px }
+.desktop .cta { background: none; box-shadow: none; padding: 0 0 6px }
+.desktop .cta p { font: 400 13px/1.55 var(--f-ui); margin: 12px 0 8px }
+.desktop .cta .btn { font-weight: 600; padding: 8px 14px; border-radius: 7px; font-size: 12.5px }
+.first-route { padding: 12px 4px; border: none; border-block: 1px solid var(--rule); background: none; display: flex; gap: 12px; align-items: center; font-family: var(--f-ui); width: 100%; text-align: left; cursor: pointer }
+.first-route span { flex: 1; display: grid; gap: 3px }
+.first-route b { font: italic 500 24px/1.1 var(--f-title) }
+.first-route small { font-size: 12px; line-height: 1.5; color: var(--muted); font-variant-numeric: tabular-nums }
+.first-route svg { flex: none; width: 20px; height: 20px; stroke: var(--accent); stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round }
+.first-route svg:first-child { width: 25px; height: 25px }
+.first-route:hover:enabled b { color: var(--accent) }
+.first-route:disabled { opacity: .6; cursor: default }
+
+@media (max-width: 700px) {
+  .board-wrap > .note > .mobile-replay { display: inline-flex; gap: 2px 15px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 4px 13px; border: 0; max-height: 54px; overflow-y: auto }
+  .board-wrap > .note > .mobile-replay .link { font: 600 13px/1.4 var(--f-ui); padding: 10px 0; margin: 0; min-height: 40px }
+}

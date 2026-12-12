@@ -26,13 +26,15 @@ import type { StoneSet } from './stoneSets'
 import { groundY, legInset, shapeOf, TABLE, KAYA, woodOf, type GobanShape, type ShapeData, type Wood, type WoodData } from './gobans'
 import { centreShift } from '../board/frame'
 import { drawBlurred } from '../board/canvasBlur'
-import { ambientOn, contactAt, dofShare, AMBIENT_FPS, bowlHeap, clampOrbit, dims, DROP_MS, dropPose, dropStones, FOV, Governor, gx, gz, HOME, hoshiStep, jitter, LOOKS, orbitEye, panBy, pickPoint, qualityLadder, seatHeight, settle, SLIDE_MM, stepOrbit, SX, SZ, TGT_Y, TOD, seasonTod, wheelIntent, zoomAt, type Ground, type Look, type Orbit, type Placed, type Quality, type Rest, type TimeName, type Tod, type WheelIntent, ZOOM_MM, skipPinchWheel } from './logic'
+import { ambientOn, contactAt, dofShare, AMBIENT_FPS, bowlHeap, clampOrbit, dims, DROP_MS, dropPose, dropStones, FOV, Governor, gx, gz, HOME, hoshiStep, jitter, LOOKS, orbitEye, panBy, pickPoint, qualityLadder, seatHeight, settle, SLIDE_MM, stepOrbit, SX, SZ, TGT_Y, TOD, seasonTod, wheelIntent, zoomAt, type Ground, type Look, type Orbit, type Placed, type Quality, type Rest, type TimeName, type Tod, type WheelIntent, WIDE_ZOOM, ZOOM_MM, skipPinchWheel } from './logic'
 import { StoneSound } from './sound3d'
 import { SCENES, type Scene, type SceneCtx, type SceneGround } from './scenes'
 import { disposeKit, ghostOf, markerGeo, pendingOf, seeded, stoneKit, stoneLayer, type StoneKit } from './stones'
 import { cropRect, postcardCanvas, signatureFonts, toPng } from '../postcard'
 
 export interface Board3DState extends BoardState {
+  /** In the workshop and the UI-free view, left-drag may move the camera without playing. */
+  frameOnly?: boolean
   /** Prisoners shown on each lid in Contemplation (black = white stones taken by Black). Optional: without it the view counts the captures it animates. */
   captures?: { black: number; white: number }
 }
@@ -492,6 +494,16 @@ export class Board3D {
   }
   get options(): Readonly<Board3DOptions> { return this.opts }
 
+  cameraPose(): Orbit {
+    return clampOrbit(this.orbitGoal, this.seatH, this.D.BW, this.D.BD, LOOKS[this.decorOn ?? this.opts.decor].tiltMax)
+  }
+  frameCamera(pose: Orbit) {
+    if (this.dead) return
+    this.orbitGoal = { ...pose }; this.orbit = { ...pose }
+    this.placeCameras()
+    this.invalidate()
+  }
+
   /** Contemplation: back to the seat (crossfade). */
   resetCamera() {
     const g = this.orbitGoal
@@ -807,7 +819,7 @@ export class Board3D {
     }
     const zoom = (e: MouseEvent, k: number) => { // about the cursor's point as the goal camera sees it
       const g = this.orbitGoal, zMin = Math.min(1, ZOOM_MM / this.seatH)
-      k = Math.min(1, Math.max(zMin, g.zoom * k)) / g.zoom
+      k = Math.min(WIDE_ZOOM, Math.max(zMin, g.zoom * k)) / g.zoom
       const P = planeAt(e.clientX, e.clientY, g)
       if (P) { this.orbitGoal = zoomAt(g, k, P.x, P.z); this.invalidate() }
     }
@@ -818,7 +830,7 @@ export class Board3D {
     const move = (e: PointerEvent) => {
       if (drag) {
         if (drag.pan) pan(drag.x, drag.y, e.clientX, e.clientY)
-        else if (e.buttons & 2) turn(-(e.clientX - drag.x) * 0.005, -(e.clientY - drag.y) * 0.005)
+        else if (e.buttons & 2 || this.state?.frameOnly && e.buttons & 1) turn(-(e.clientX - drag.x) * 0.005, -(e.clientY - drag.y) * 0.005)
         drag.x = e.clientX; drag.y = e.clientY
         return
       }
@@ -836,7 +848,7 @@ export class Board3D {
     const leave = () => { this.hover = null; this.invalidate() }
     const down = (e: PointerEvent) => {
       this.sound.prime()
-      if ((e.button !== 2 && e.button !== 1) || !this.camE) return
+      if (!this.camE || (e.button !== 2 && e.button !== 1 && !(e.button === 0 && this.state?.frameOnly))) return
       e.preventDefault() // no middle-click autoscroll
       c.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, pan: e.button === 1 || e.shiftKey }
       if (this.hover) { this.hover = null; this.invalidate() }
@@ -857,7 +869,7 @@ export class Board3D {
     // WebKit (the macOS app): a pinch is a gesture event, e.scale since its start
     const gStart = (e: Event) => { e.preventDefault(); gesture = 1 }
     const gChange = (e: Event) => { e.preventDefault(); const sc = (e as Event & { scale: number }).scale; if (this.camE && sc > 0) zoom(e as MouseEvent, gesture / sc); gesture = sc }
-    const dbl = (e: MouseEvent) => { if (this.camE && !this.pick(e)) this.resetCamera() }
+    const dbl = (e: MouseEvent) => { if (this.camE && !this.state?.frameOnly && !this.pick(e)) this.resetCamera() }
     const click = (e: MouseEvent) => {
       const v = this.pick(e), s = this.state
       if (!v || !s?.interactive) return
@@ -977,7 +989,7 @@ export class Board3D {
 
   private applyOptions() {
     const cam = this.opts.camera === 'contemplation' ? 1 : 0
-    if (cam !== this.camE) { this.camE = cam; this.hover = null; this.homeCamera(); this.placeFrame() }
+    if (cam !== this.camE) { this.camE = cam; this.hover = null; this.placeFrame() }
     this.extrasOn()
     this.clock = now()
     clearInterval(this.autoTimer)
@@ -1611,7 +1623,10 @@ export class Board3D {
       const px = ((v.set(x, y, z).project(cam).x + 1) / 2) * this.W
       l = Math.min(l, px); r = Math.max(r, px)
     }
-    const s = centreShift(l, r, b.x + b.w, this.W / 2)
+    // The near bowl extends beyond the edge of the wood. Spend spare space on keeping it visible
+    // before nudging the goban towards the centre of a wide screen. Keep the same playing scale.
+    const bowl = this.camE ? (v.set(BW / 2 + 169, groundY(this.shape) + 37, BD * .3).project(cam).x + 1) * this.W / 2 : r
+    const s = centreShift(l, r, b.x + b.w - Math.max(0, bowl - r), this.W / 2)
     this.fr.x = b.x + s; offset(); this.placePersp(this.orbit)
     if (s !== this.shift) { this.shift = s; this.onShift(s) }
   }

@@ -1,6 +1,7 @@
 // Les Classiques: guess the masters' moves, one at a time. The list of the shipped Edo games is a sheet; a game (or any
 // game shown from the library) then borrows the board and the card: you choose your side and the start, the other side
 // plays by itself, and after each of your moves the master's appears and KataGo grades yours against it in points.
+import { ProgressBar } from '../ProgressBar'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Board3DState } from '../board3d/Board3D'
 import type { Mark } from '../board/BoardView'
@@ -239,9 +240,7 @@ export function useClassics({ view, open, setOpen, blocked, canAnalyze, ask, set
       </> : <>
         <p className="say" aria-live="polite">{run.score.total > 0 && t.clScore(run.score.found, run.score.total)}</p>
         {avg !== null && <p className="say">{t.clAverage(avg)}</p>}
-        <div className="bar" role="progressbar" aria-label={t.clProgress} aria-valuenow={shownAt} aria-valuemin={0} aria-valuemax={g.moves.length}>
-          <i style={{ width: `${shownAt / g.moves.length * 100}%` }} />
-        </div>
+        <ProgressBar label={t.clProgress} value={shownAt} max={g.moves.length} />
         {human && <p className="say" aria-live="polite">{human}</p>}
       </>}
     </section>

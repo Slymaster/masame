@@ -1,0 +1,55 @@
+/* A full-window, read-only folding screen. The two panels always share a scale. */
+.parallel {
+  position: fixed; inset: 0; box-sizing: border-box; border: none; margin: 0; padding: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  color: var(--ink); background: var(--sheet); font: 500 calc(14px * var(--ui-scale, 1))/1.4 var(--f-ui);
+}
+.parallel::backdrop { background: var(--sheet) }
+.parallel-layout {
+  min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; align-items: center;
+  padding: clamp(38px, 5vh, 68px) clamp(24px, 4vw, 96px) 22px; gap: clamp(12px, 2.4vh, 34px);
+}
+.parallel-layout header {
+  display: flex; align-items: center; gap: 14px; width: 100%; max-width: 2000px; justify-self: center;
+  padding-bottom: 18px; border-bottom: 1px solid var(--rule);
+}
+.parallel-layout h2 { color: var(--ink); font: italic 500 clamp(29px, 2.6vw, 46px)/1.06 var(--f-title); letter-spacing: -.02em }
+.parallel-layout header p { color: var(--muted); font-size: .91em; margin-top: 3px }
+.parallel-layout header .seg { flex: 0 1 26em; margin-left: auto }
+.parallel-layout .seg button { flex: 1 0 auto; font-size: .9em; font-weight: 600; padding-inline: .6em; min-height: 2.5em }
+.parallel-layout header > button { flex: none; border: none; background: none; color: var(--ink); font-size: 24px; border-radius: 50%; width: 1.65em; height: 1.65em; cursor: pointer }
+.parallel-layout header > button:hover { background: var(--hover); color: var(--accent) }
+.parallel-boards {
+  width: 100%; height: 100%; display: grid; grid-template-columns: 1fr 1fr; min-height: 264px;
+  align-items: center; justify-content: center; justify-self: center; column-gap: clamp(24px, 4vw, 90px); max-width: 2000px;
+}
+.parallel-boards figure { height: 100%; display: grid; grid-template-rows: auto 1fr; gap: 10px; min-width: 0 }
+.parallel-boards figcaption { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 2em; font-variant-numeric: tabular-nums }
+.parallel-boards figcaption strong { font-size: 1.15em; font-weight: 600 }
+.parallel-boards figcaption b { display: grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: 50%; color: var(--sheet); background: var(--accent) }
+.parallel-boards figcaption span { font-size: .92em; color: var(--muted); margin-left: 6px }
+.parallel-canvas { display: grid; place-items: center; min-width: 0; min-height: 0; contain: size }
+.parallel-canvas canvas { cursor: crosshair !important }
+.parallel-layout output { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; min-height: 2em; font-size: .94em; color: var(--muted) }
+.parallel-layout output strong { color: var(--ink); font-weight: 600 }
+.parallel :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+@media (max-width: 1100px) {
+  .parallel-layout header { gap: 8px }
+  .parallel-layout .seg button { padding-inline: .4em }
+  .parallel-layout h2 { font-size: 26px }
+  .parallel-layout header .seg { flex-basis: 22em }
+  .parallel-boards figcaption { gap: 6px }
+}
+@media (max-height: 725px) {
+  .parallel-layout { padding-block: 32px 10px; gap: 10px }
+  .parallel-layout header { padding-bottom: 10px }
+  .parallel-boards figure { gap: 4px }
+}
+
+.parallel-layout footer { display: flex; align-items: center; gap: 8px 24px; justify-self: center; flex-wrap: wrap; justify-content: center }
+.parallel-layout footer label { font-size: .9em; display: flex; align-items: center; gap: 8px; cursor: pointer }
+.parallel-layout footer input { width: 1.15em; height: 1.15em; accent-color: var(--accent); cursor: pointer }
+.parallel-layout footer output { justify-content: start; min-width: min(28em, 56vw) }
+@media (max-width: 1100px) {
+  .parallel-layout footer output { font-size: .84em; max-width: 56vw; line-height: 1.25; min-height: 2.5em }
+}
