@@ -17,9 +17,14 @@ def run(browser):
     page = browser.new_page(viewport={"width": 1200, "height": 800}, reduced_motion="no-preference")
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    game = {"id": "two-demo", "source": "two", "me": 0, "date": 123, "size": 19, "komi": 6.5,
+            "handicap": 0, "black": {"name": "", "rank": ""}, "white": {"name": "", "rank": ""}}
+    current = {"id": "two-demo", "cursor": 1, "clock": None, "bot": None, "handicap": 0}
     commands = {
-        "library_list": {"ok": []}, "library_current_read": {"ok": None},
-        "library_checkpoint": {"ok": None, "delay": 180}, "library_flush_ack": {"ok": None},
+        "library_list": {"ok": [game]}, "library_current_read": {"ok": current},
+        "library_read": {"ok": "(;GM[1]SZ[19]KM[6.5];B[dd])"},
+        "library_checkpoint": {"ok": None, "delay": 180}, "library_flush_ack": {"ok": True},
+        "library_flush_pending": {"ok": 820},
         "profile_pending": {"ok": None}, "profile_daily": {"ok": None},
         "profile_status": {"ok": {"previous": False, "daily": False}},
         "engine_analyze": {"ok": {}, "delay": 1400},
@@ -29,12 +34,22 @@ def run(browser):
     page.add_init_script("localStorage.setItem('baduk.settings'," + json.dumps(json.dumps(settings)) + ");"
                          "sessionStorage.setItem('baduk.devMock'," + json.dumps(json.dumps({"commands": commands})) + ");")
     page.goto(url)
+    # Native WM_CLOSE can arrive before the WebView subscribes after an update.
+    page.wait_for_function("""window.__badukMock?.calls.some(c => c.cmd === 'library_flush_ack' &&
+      c.args.ticket === 820 && c.args.ok === true) && document.body.inert""")
+    page.evaluate("""() => {
+      window.__badukMock.emit('library-flush', 820)
+      window.__badukMock.emit('library-resume')
+    }""")
+    page.wait_for_function("!document.body.inert")
     board = page.locator("canvas")
     expect(board).to_have_attribute("data-r", mode, timeout=60000)
     if mode == "3d":
         page.wait_for_function("""document.querySelector('canvas[data-r="3d"]')?.style.opacity === '1'""", timeout=90000)
-    page.wait_for_function("window.__badukState?.signMap.length === 19")
+    page.wait_for_function("window.__badukState?.signMap?.[3]?.[3] === 1")
     page.evaluate("""async () => {
+      await document.fonts.ready
+      for (let i=0; i<6; i++) await new Promise(r => requestAnimationFrame(r))
       // Reuse Vite's exact module URL, including any hot-reload version.
       const loaded = path => performance.getEntriesByType('resource')
         .find(e => e.name.split('?')[0] === location.origin + path)?.name ?? path
@@ -54,6 +69,12 @@ def run(browser):
         }""", [x, y])
         board.click(position=point)
         page.wait_for_function("([x,y]) => window.__badukState.signMap[y][x] !== 0", arg=[x, y])
+        # The 650 ms rejection animation keeps the motion sample measurable
+        # even if the short first placement was spent compiling shaders.
+        page.evaluate("""() => new Promise(resolve => requestAnimationFrame(() => {
+          window.__badukView.shake([10,10], 1)
+          resolve()
+        }))""")
 
     place(9, 9)
     page.wait_for_function("measure().alone.n > 0 && measure().phase !== 'motion'")
@@ -82,6 +103,7 @@ def run(browser):
     expect(page.get_by_text("Reset measurements", exact=True)).to_be_visible()
     page.get_by_text("Reset measurements", exact=True).click()
     assert page.evaluate("measure().latency.n === 0")
+    assert page.evaluate("window.__badukMock.calls.filter(c => c.cmd === 'library_flush_ack').map(c=>c.args.ticket)") == [820, 821]
     assert not errors, errors
     print(json.dumps({"browser": engine, "simulatedEngine": True, **result}, ensure_ascii=False))
     page.close()

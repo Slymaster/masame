@@ -21,6 +21,8 @@ Your games library, your settings, your learning progress (exercises, decks, str
 
 ### Backups
 
+Masame makes one rolling local profile backup on launch, at most once per 24 hours, and keeps a copy of the previous profile when you restore another. These local files and any `.masame` archives you export are **unencrypted**. They can contain game records, player names, comments, reviews, learning history and preferences. They exclude OGS sign-in data and model files. Keep exports private. Copies saved outside the app remain there when you uninstall. The performance counters stay in memory and are never uploaded.
+
 - **iPhone:** your device's iCloud backup includes your games and settings, as for any app, but never the networks (they are excluded and downloaded again when needed).
 - **Android:** Android's Auto Backup includes your games and settings, never the networks, and never an OGS sign-in token.
 
@@ -59,6 +61,8 @@ Questions or concerns: open an issue at [github.com/Slymaster/masame/issues](htt
 Ta bibliothèque de parties, tes réglages, ta progression (exercices, decks, série de jours, rang) et les réseaux téléchargés sont rangés dans le dossier de l'app sur ton appareil. Rien n'en sort. Les fichiers SGF que tu exportes vont où tu le décides. Supprimer l'app les supprime.
 
 ### Sauvegardes
+
+Masame actualise une copie locale du profil au démarrage, au plus une fois par période de 24 heures. Lors d’une restauration, il conserve aussi une copie du profil précédent. Ces fichiers et les exports `.masame` sont **lisibles en clair**. Ils peuvent contenir des parties, des noms de joueurs, des commentaires, des analyses, l’historique d’apprentissage et des réglages. Les données de connexion OGS et les fichiers des réseaux en sont exclus. Garde tes exports en lieu sûr. Les copies enregistrées hors de l’application restent à leur emplacement après la désinstallation. Les compteurs de performances restent en mémoire et ne sont jamais transmis.
 
 - **iPhone :** la sauvegarde iCloud de ton appareil inclut tes parties et tes réglages, comme pour toute app, mais jamais les réseaux (ils en sont exclus et se retéléchargent au besoin).
 - **Android :** la sauvegarde automatique d'Android inclut tes parties et tes réglages, jamais les réseaux, et jamais un jeton de connexion OGS.

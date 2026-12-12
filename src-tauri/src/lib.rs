@@ -626,12 +626,30 @@ struct FlushState {
     closing: AtomicBool,
 }
 
-#[tauri::command]
-fn library_flush_ack(state: State<'_, FlushState>, ticket: u64, ok: bool) {
-    let mut slot = state.pending.lock().unwrap_or_else(|e| e.into_inner());
-    if slot.as_ref().is_some_and(|(id,_)| *id == ticket) {
-        if let Some((_,tx)) = slot.take() { let _ = tx.send(ok); }
+impl FlushState {
+    fn pending_ticket(&self) -> Option<u64> {
+        self.pending.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(id,_)| *id)
     }
+    fn acknowledge(&self, ticket: u64, ok: bool) -> bool {
+        let mut slot = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        if !slot.as_ref().is_some_and(|(id,_)| *id == ticket) { return false }
+        slot.take().is_some_and(|(_,tx)| tx.send(ok).is_ok())
+    }
+}
+
+// A relaunch can receive WM_CLOSE as soon as the event loop is ready, before
+// the WebView has subscribed. Let it recover that same request after subscribing.
+#[tauri::command]
+fn library_flush_pending(state: State<'_, FlushState>) -> Option<u64> {
+    let ticket = state.pending_ticket();
+    #[cfg(windows)]
+    if ticket.is_some() { startup::record("webview recovered pending close request"); }
+    ticket
+}
+
+#[tauri::command]
+fn library_flush_ack(state: State<'_, FlushState>, ticket: u64, ok: bool) -> bool {
+    state.acknowledge(ticket, ok)
 }
 
 async fn flush_library(app: &AppHandle) -> Res<()> {
@@ -742,7 +760,7 @@ pub fn run() {
             library::library_list, library::library_read, library::library_write, library::library_delete,
             #[cfg(desktop)] hand::hand_bytes,
             library::library_sidecar_read, library::library_sidecar_write, library::library_current_read, library::library_current_write,
-            library::library_admit, library::library_checkpoint, library_flush_ack,
+            library::library_admit, library::library_checkpoint, library_flush_pending, library_flush_ack,
             library::profile_status, library::profile_pending, library::profile_finish, library::profile_daily,
             library::profile_export, library::profile_preview, library::profile_cancel, library::profile_apply
         ])
@@ -779,6 +797,20 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn early_close_is_recoverable_and_accepts_only_one_matching_ack() {
+        let state = FlushState::default();
+        assert_eq!(state.pending_ticket(), None);
+        let (tx, mut rx) = tokio::sync::oneshot::channel();
+        *state.pending.lock().unwrap() = Some((2, tx));
+        assert!(!state.acknowledge(1, true));
+        assert_eq!(state.pending_ticket(), Some(2));
+        assert!(state.acknowledge(2, false));
+        assert_eq!(rx.try_recv(), Ok(false));
+        assert_eq!(state.pending_ticket(), None);
+        assert!(!state.acknowledge(2, true));
+    }
 
     #[test]
     fn settings_are_always_an_object() {

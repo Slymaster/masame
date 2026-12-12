@@ -17,6 +17,35 @@ const original = { 'baduk.settings': '{"lang":"fr"}', 'masame.journal': '[]' }
 const next = { 'baduk.settings': '{"lang":"en"}', 'masame.firstSteps': '2' }
 
 describe('portable profile', () => {
+  // Synthetic shapes from the release sources. Never copy user data into the suite.
+  it.each([5, 6, 7, 8, 9])('round-trips the portable fields used in the 0.%i line', minor => {
+    const date = '2026-10-18', when = 1792281600000
+    const event = { k: 'count', ok: true, t: when, id: 'sample' }
+    const book = JSON.stringify({ v: 1, cards: {}, day: date, fresh: 0 })
+    const sample = {
+      'baduk.settings': JSON.stringify({ lang: 'fr', myRank: '12k', clock: 'off', style: 'era', mentor: true,
+        ...minor >= 6 && { goban: 'table', wood: 'kaya', decor: 'atelier' },
+        ...minor >= 7 && { opponentHand: false },
+        ...minor >= 8 && { coords: false },
+        ...minor >= 9 && { botResign: true, botResignMigrated: true } }),
+      'masame.exercises': JSON.stringify({ v: 1, items: {}, cards: {}, day: date, fresh: 0, games: [] }),
+      'masame.classics': JSON.stringify({ v: 1, best: {} }),
+      'masame.counting': JSON.stringify({ v: 1, errs: [{ t: when, err: 2 }] }),
+      'masame.rank': JSON.stringify({ v: 1, games: [] }),
+      'masame.today': JSON.stringify({ v: 1, last: date, game: date, streak: 1 }),
+      'masame.tsumego': JSON.stringify({ v: 1, done: [], day: date, made: 0, wait: [] }),
+      'masame.journal': JSON.stringify(minor === 5 ? [event] : { v: 1, events: [event] }),
+      'masame.joseki': book, 'masame.fuseki': book, 'masame.learn.tab': 'progress',
+      'masame.reviewQueue': JSON.stringify([{ k: 'sample', sgf: '(;GM[1]SZ[9];B[cf];W[df])', side: 1, t: when }]),
+      ...minor >= 6 && { 'masame.stones': JSON.stringify({ v: 1, renewedAt: 4, said: ['lune'] }) },
+      ...minor >= 9 && { 'masame.firstLesson.joseki': '1', 'masame.firstLesson.fuseki': '1' },
+    }
+    const dest = db(next)
+    replaceStores(dest, portableStores(db(sample)))
+    expect(portableStores(dest)).toEqual(sample)
+    expect(activity(dest)).toEqual([event])
+    expect(dest.getItem('masame.firstSteps')).toBeNull()
+  })
   it('reads only portable stores and whitelisted settings, preserving every other key on replacement', () => {
     const st = db({ ...original, 'baduk.settings':'{"lang":"fr","password":"never"}', 'masame.ogs.device':'device', 'masame.unlockAll':'1' })
     expect(portableStores(st)).toEqual(original)

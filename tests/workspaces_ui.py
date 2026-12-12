@@ -49,14 +49,19 @@ def exercise(browser):
     expect(board).to_be_focused()
     page.keyboard.press("ArrowLeft")
     expect(page.locator(".board-cursor")).to_contain_text("D5")
-    page.keyboard.press("Escape")
     page.keyboard.press("q")
     expect(page.locator(".card")).to_be_hidden()
+    expect(board).not_to_be_focused()
     page.keyboard.press("Escape")
     expect(page.locator(".card")).to_be_visible()
+    page.keyboard.press("q")
+    page.mouse.dblclick(420, 400)
+    expect(page.locator(".card")).to_be_visible()
+    assert page.evaluate("window.__badukState.signMap") == original
     bar.nth(2).click()
     point(page, 3, 4)
     point(page, 4, 3)
+    expect(board).not_to_be_focused()
     expect(page.locator(".folio")).to_contain_text("KataGo favours B")
     page.get_by_text("Inspect evidence").click()
     expect(page.locator(".folio")).to_contain_text("400")
@@ -97,6 +102,33 @@ def exercise(browser):
     print("Keyboard, silence, A/B, independent study, SGF notes, resume, six lessons and guided game passed", MODE)
 
 
+def export_study(browser):
+    page = browser.new_page(viewport={"width": 1200, "height": 800}, reduced_motion="reduce", locale="en-US")
+    page.add_init_script("localStorage.setItem('baduk.settings',JSON.stringify({renderer:'2d',opponent:'human',lang:'en',langChosen:true}))")
+    page.goto(URL)
+    page.get_by_role("button", name="Workspace Analyze").click()
+    expect(page.get_by_role("button", name="Choose a network")).to_be_visible()
+    page.get_by_role("button", name="Workspace Study").click()
+    page.locator("textarea").fill("My study, with variations 星")
+    page.get_by_role("button", name="Share", exact=True).click()
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Save the game (SGF)").click()
+    assert download.value.suggested_filename == "Masame-study.sgf"
+    assert "C[My study, with variations 星]" in download.value.path().read_text(encoding="utf-8")
+    page.evaluate("""() => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File(['(;SZ[13];B[dd])'], 'fresh.sgf'))
+      window.dispatchEvent(new DragEvent('drop', {dataTransfer}))
+    }""")
+    page.wait_for_function("window.__badukState.signMap.length === 13")
+    expect(page.locator(".folio")).to_have_count(0)
+    page.get_by_role("button", name="Workspace Study").click()
+    page.get_by_role("button", name="Resume draft").click()
+    expect(page.locator("textarea")).to_have_value("My study, with variations 星")
+    page.close()
+    print("Missing network, SGF share, replacement game and draft recovery passed")
+
+
 def phones(browser):
     for ua in ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", "Mozilla/5.0 (Linux; Android 15)"]:
         page = browser.new_page(viewport={"width": 390, "height": 820}, is_mobile=True, has_touch=True, user_agent=ua)
@@ -119,5 +151,6 @@ if __name__ == "__main__":
             args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
         exercise(browser)
         if MODE == "2d":
+            export_study(browser)
             phones(browser)
         browser.close()

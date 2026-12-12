@@ -1,0 +1,93 @@
+# Masame 1.0 · Qualification avant diffusion
+
+[Prise en main bilingue](release-notes/v1.0.0.md) · [Confidentialité](../PRIVACY.md) · [Bibliothèque](library-deletion.md) · [Distribution mobile](mobile-release.md)
+
+La version du paquet est 1.0.0. La branche de travail ne déclenche aucune publication. Les contrôles automatiques distinguent compilation, simulation de parcours et exécution native. Consigner le commit, le matériel, la version du système, la langue, le moteur graphique, le modèle KataGo et le résultat de chaque essai.
+
+## Reproduire les contrôles
+
+Après [préparation des outils et du moteur](../README.fr.md), depuis la racine du projet, exécuter les commandes suivantes.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec tsc --noEmit
+pnpm exec vitest run
+pnpm exec vite build
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+cargo test --locked --manifest-path tests/library-native/Cargo.toml
+cargo test --locked --manifest-path scripts/engine-tests/Cargo.toml --lib
+node scripts/third-party-licenses.mjs
+```
+
+Les suites Rust recouvrent certains modules communs. Les essais qui nécessitent un véritable binaire KataGo, des réseaux ou une connexion sont marqués séparément. Le test `download_humanv0` contacte le serveur officiel et télécharge environ 99 Mo. Employer un répertoire temporaire vide dans `BADUK_MODELS_DIR`. Pour `engine_end_to_end`, renseigner `BADUK_KATAGO`, `BADUK_KATAGO_CONFIG` et `BADUK_KATAGO_MODEL` avec des chemins absolus.
+
+Dans un environnement Python isolé, installer Playwright et ses navigateurs comme dans [le contrôle des parcours](../.github/workflows/workspaces.yml). Lancer `pnpm exec vite --host 127.0.0.1 --port 45281 --strictPort`, puis dans un autre terminal, utiliser les commandes ci-dessous.
+
+```sh
+url=http://127.0.0.1:45281
+python tests/workspaces_ui.py "$url"
+python tests/workspaces_ui.py "$url" --webkit
+python tests/workspaces_ui.py "$url" --3d
+python tests/ogs_safety_ui.py "$url"
+python tests/ogs_safety_ui.py "$url" --webkit
+python tests/performance_ui.py "$url"
+python tests/performance_ui.py "$url" --webkit
+python tests/performance_ui.py "$url" --3d
+python tests/joseki_ritual_ui.py "$url"
+python tests/first_lesson_ui.py "$url"
+python tests/study_ui.py "$url"
+```
+
+Les tests Web utilisent des profils temporaires, des réponses simulées et, en 3D, un rendu logiciel. Ils vérifient les interactions et les compteurs. Leur cadence ne mesure pas la fluidité d’une application native. En développement, ajouter `?pseudo=1` à l’adresse pour étirer les chaînes du dictionnaire et vérifier les glyphes.
+
+## Seize contrôles fonctionnels
+
+| Lot | Essai et condition de réussite | Preuve à conserver |
+| --- | --- | --- |
+| 1 · Profil | Exporter, vérifier, remplacer, revenir au profil précédent. Refuser les fichiers altérés, trop récents ou trop volumineux avant le remplacement. Tester arrêt forcé et quota insuffisant sur profil jetable. | Nombre de parties, analyses et exercices, SGF, séquence et variante après chaque reprise. |
+| 2 · Écriture | Jouer et quitter immédiatement, refaire avec une mise à jour. Réparer un index absent. Refuser deux écritures concurrentes depuis deux processus. | Dernier coup, pendule, branche, aucun doublon, alerte si l’écriture échoue. |
+| 3 · Équité | Sur une partie OGS active, essayer l’analyse par menu, clavier, copie SGF marquée, cache, file d’attente et redémarrage. | Aucune nouvelle lecture autorisée, aucun résultat tardif présenté. |
+| 4 · Reconnexion | Couper avant et après l’envoi, avec passe et handicap libre, puis reprendre en direct et en correspondance. Parcourir plusieurs pages d’historique. | Un seul coup, pendules serveur et import unique sans rétablir une suppression. |
+| 5 · Correction | Charger un ko, une ancienne carte sans historique, un groupe ambigu et un yose. | En cas de doute, aucune note, aucune entrée de journal, aucun changement de répétition espacée. |
+| 6 · Installation | Interrompre et reprendre un téléchargement, altérer une copie locale du réseau, vérifier puis réparer. Relancer hors connexion. | Taille et empreinte attendues avant activation, moteur fonctionnel après remise en état. |
+| 7 · Compatibilité | Tester installation neuve et mise à jour sur Mac ARM et Intel, Windows x64, Linux AppImage, deb et rpm. Reprendre sur iPhone et Android. | Ouverture par le système, sauvegarde, double toucher mobile, mode avion, mise en veille et reprise. |
+| 8 · Mesures | Relever à froid et à chaud, au repos, en mouvement, puis avec KataGo. Faire tourner quatre heures et alterner les scènes. | Temps de démarrage, p95, fréquence, CPU, GPU, mémoire résidente et énergie sur machine modeste et puissante. |
+| 9 · Activités | Passer de Jouer à Étudier, Analyser, S’entraîner puis revenir. Ouvrir ensuite une autre partie. | Source intacte, position attendue, aucun ancien panneau affiché sur la nouvelle partie. |
+| 10 · Confort | Tester Tab, flèches, Entrée, Échap, zoom, contraste, mouvements réduits, écrans Retina et changement d’écran. | Même intersection en 2D et 3D. Lecture du point et de sa couleur avec VoiceOver, NVDA et Orca. |
+| 11 · Comparaison | Utiliser le SGF ci-dessous puis inverser les choix et essayer un cas incertain. | Même historique et règles, captures et libertés vérifiables, perspective du joueur au trait, abstention si nécessaire. |
+| 12 · Initiation | Sans moteur ni connexion, parcourir les six gestes, une mauvaise réponse au comptage, sa correction et la séquence guidée. | Capture finale réelle. Relecture par un pédagogue et essai avec des débutants en français et en anglais. |
+| 13 · Étude | Ouvrir une collection SGF, changer de branche, annoter, annuler, rétablir, exporter via Partager et recharger. | Note sur le bon nœud, propriétés inconnues et autres parties conservées. |
+| 14 · Atelier | Activer Q au clavier, double-cliquer pour revenir, régler séparément les volumes et alterner les qualités. | Aucun coup accidentel, aucune surimpression, contacts lisibles et retour en une action. |
+| 15 · Rituel | Tester les trois durées et le rituel complet, avec et sans historique. Franchir le lundi local. | Objectif facultatif, une autre position éligible si disponible, aucune révision forcée en avance. |
+| 16 · Langues | Tester FR et EN, accents, caractères asiatiques et textes étirés dans une petite fenêtre. | Aucune action inaccessible, terminologie relue et registre des ressources vérifié. |
+
+### Position témoin
+
+Dans une copie de test, ouvrir ce SGF puis comparer **D5** et **E6** pour Noir.
+
+```sgf
+(;FF[4]GM[1]SZ[9]RU[Japanese]KM[6.5];B[cf];W[df];B[dg];W[gg];B[ef];W[fc])
+```
+
+D5 capture immédiatement une pierre et E6 n’en capture aucune. Les deux pierres jouées ont quatre libertés. Le score, la préférence et la réponse proposée dépendent du réseau et de la recherche. Les deux lectures visent 100 puis 400 visites par branche, avec des plafonds de 3 et 10 secondes. La préférence exige les deux budgets atteints, un ordre inchangé, au moins un point d’écart final et une variation de l’écart inférieure ou égale à la moitié de celui-ci. Cette règle prudente ne donne aucune certitude statistique. La carte d’influence seule ne prouve ni la vie ni le seki.
+
+### Limites et décision de diffusion
+
+- Les archives version 1 sont en clair et contrôlées par SHA-256. Cette empreinte permet de détecter une altération accidentelle. Accepter uniquement des archives de confiance. Limites de 128 Mio par archive et 16 Mio pour les valeurs du stockage Web. La capacité réelle dépend aussi de la WebView. Conserver à part le profil antérieur avant tout essai de retour à une ancienne version.
+- Une restauration remplace le profil après confirmation. Il existe une copie précédente et une copie locale actualisée au lancement au plus une fois par 24 heures. Aucun service de synchronisation. Tester l’échange entre appareils et la compatibilité avec des copies anonymisées issues des versions 0.5 à 0.9 en plus des données synthétiques.
+- Un seul brouillon d’étude local. L’annulation en mémoire conserve au maximum trente états, avec réduction pour les gros fichiers. Le SGF exporté conserve l’arbre de l’étude. Un aperçu de réponse n’est ajouté à l’arbre que si le joueur le joue.
+- L’identification d’une partie en cours dépend des métadonnées et du contexte connu. Un SGF externe dépouillé de toute provenance ne peut être rapproché de façon fiable d’une partie active. La reconnexion doit être qualifiée sur un environnement OGS autorisé.
+- Sur un écran à 60 Hz et une machine adaptée, viser un intervalle de 16,7 ms par image en mouvement. Sur matériel plus lent, vérifier l’adaptation et le repli 2D. Mesurer le repos dans une scène fixe distincte d’une ambiance animée. Rechercher une dérive mémoire après échauffement. Conserver les chiffres et les traces par appareil.
+- Avant diffusion, contrôler les artefacts signés de mise à jour, le retour à la version précédente sur profil isolé, la notarisation macOS et la décision de signature sous Windows. Une compilation verte ou une signature locale de test ne valide pas ces étapes. Une publication et une fusion demandent chacune l’accord du responsable.
+
+## Registre de provenance
+
+| Ensemble | Source et vérification |
+| --- | --- |
+| Application et dépendances | [Licence MIT du projet](../LICENSE), [inventaire des composants, moteurs et polices](../THIRD_PARTY_NOTICES.md), [textes distribués](../src-tauri/resources/licenses/README.txt). Régénérer avec [le script de licences](../scripts/third-party-licenses.mjs) et vérifier les fichiers présents dans chaque paquet. |
+| Typographie | Cormorant Garamond et Manrope via Fontsource, SIL OFL 1.1. Les polices CJK de secours sont celles du système. |
+| Bois, éclairages, sons et matériaux | [Crédits de l’Atelier](../public/assets/board3d/CREDITS.md) avec les sources CC0 et transformations. [Catalogue](stones-and-scenes.md) et [production des vignettes](../scripts/gallery-thumbs.md). |
+| Paysages et sons associés | Fiches de [bambous](../public/assets/board3d/bambous/CREDITS.md), [galets](../public/assets/board3d/galets/CREDITS.md), [hanami](../public/assets/board3d/hanami/CREDITS.md), [hanok](../public/assets/board3d/hanok/CREDITS.md), [honinbo](../public/assets/board3d/honinbo/CREDITS.md), [neige](../public/assets/board3d/neige/CREDITS.md), [nuages](../public/assets/board3d/nuages/CREDITS.md), [pavillon](../public/assets/board3d/pavillon/CREDITS.md), [pluie](../public/assets/board3d/pluie/CREDITS.md) et [verre](../public/assets/board3d/verre/CREDITS.md). |
+| Main de l’adversaire | [Modèle MakeHuman, composants CC0 et procédé de fabrication](../src-tauri/assets/hand/CREDITS.md). |
+| Parties anciennes | [Provenance des 21 parties d’Edo](../public/assets/classics/SOURCES.md). Coups et informations factuelles, sans reprendre les commentaires des sources. Réexaminer la provenance avant tout ajout. |
+| Enseignement | [Initiation originale](../src/workspace/firstSteps.ts) et position témoin ci-dessus. [Générateur local](../scripts/joseki/generate.ts) des arbres de joseki et de fuseki. Les exercices personnels proviennent des parties du joueur. |

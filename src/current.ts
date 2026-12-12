@@ -204,19 +204,33 @@ export function useCurrentGame(s: Shown, ver: number, onRestore: (r: Awaited<Ret
     const flush = () => { if (!library.replacingProfile()) k.current?.close() }
     const unregister = library.registerFlush(flush), stop = onLeave(flush)
     const release = () => { document.body.inert = false }
+    // Windows can close an automatically restarted app before the WebView is ready.
+    // Subscribe first, then recover an outstanding ticket. A concurrent event and
+    // the reply can describe the same close, so each ticket is handled only once.
+    let mounted = true, last = 0
+    const acknowledge = async (ticket: number | null) => {
+      if (!mounted || ticket === null || ticket <= last) return
+      last = ticket
+      document.body.inert = true
+      let ok = false
+      try { await library.flushWrites(); ok = true }
+      catch { warnSave('save'); if (last === ticket) release() }
+      try {
+        const accepted = await call<boolean>('library_flush_ack', { ticket, ok })
+        if (accepted === false && last === ticket) release()
+      } catch { warnSave('save'); if (last === ticket) release() }
+    }
     const listeners = [
-      on<number>('library-flush', async ticket => {
-        document.body.inert = true
-        let ok = false
-        try { await library.flushWrites(); ok = true }
-        catch { warnSave('save'); release() }
-        try { await call('library_flush_ack', { ticket, ok }) }
-        catch { warnSave('save'); release() }
-      }),
+      on<number>('library-flush', acknowledge),
       on('library-save-error', () => warnSave('save')),
       on('library-resume', release),
     ]
-    return () => { stop(); unregister(); listeners.forEach(off => off.then(f => f())) }
+    void Promise.all(listeners).then(async () => {
+      if (mounted) await acknowledge(await call<number | null>('library_flush_pending'))
+    }).catch(e => {
+      if (mounted && !(import.meta.env.DEV && (e as { code?: string })?.code === 'unmocked')) warnSave('save')
+    })
+    return () => { mounted = false; stop(); unregister(); listeners.forEach(off => off.then(f => f(), () => {})) }
   }, [])
   useEffect(() => {
     if (!inTauri()) return

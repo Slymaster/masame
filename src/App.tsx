@@ -549,7 +549,7 @@ export function App() {
   const canRest = !isMobile && !workLocked && !review && !panel && !thinking && !auto && !sheet
   useEffect(() => { if (!canRest && silent) setSilent(false) }, [canRest, silent])
   const ws = useWorkspace({
-    source: game, mode: workMode, blocked: workLocked, network: game.info.size <= 19 ? nets?.active ?? null : null,
+    source: game, mode: workMode, blocked: workLocked, network: nets?.active ?? null,
     enter: mode => { setAuto(null); setHeld(false); setPanel(mode); if (mode) set('panelHidden', false) },
     ask: (g, q) => { const run = scanRun.current.catch(() => {}).then(() => analyze(g, q)); scanRun.current = run; return run },
     openNetworks: () => door('nets'),
@@ -670,6 +670,8 @@ export function App() {
   const stopOnline = () => { leaveOnline.current?.(); leaveOnline.current = null; setOnline(null); setJoiningId(null) }
   const start = (g: Game, b: typeof bot) => { abandon(); stopOnline(); show(g, b) }
   const show = (g: Game, b: typeof bot) => {
+    setPanel(p => p === 'study' || p === 'compare' || p === 'guide' ? null : p)
+    setSilent(false)
     setGame(g); setBot(b); setNote(null); setStarted(null); setBotError(null); setDirty(false); setOwn(null); setCounting(null); setReview(null); setClock(null); setClockPaused(false); setNextAi(null)
   }
   // the local game is written as it goes; at launch an unfinished one comes back without asking, its clock paused
@@ -768,7 +770,9 @@ export function App() {
     ed.close(); resize(g.info.size); start(done ? g : local(g), null) // by two: a local game, kept from its first move
     if (done) positions.current.add(g)
   }
+  const exportGame = ws.document ?? game
   const save = async () => {
+    if (ws.open) return ws.save()
     try {
       if (bot) game.info[bot.sign === 1 ? 'playerBlack' : 'playerWhite'] = botName(bot) // the SGF keeps the language it was saved in
       if (await saveSgfFile(saveSgf(game), t.fileName(game.info.size))) {
@@ -1218,7 +1222,7 @@ export function App() {
   // The commands registry: the macOS menu bar's items run these by id (src/menu.ts lists every id, menu.rs the items);
   // an id is enabled in the bar only when it is here and src/menu.ts's rule allows it now.
   const commands: Record<string, () => void> = {
-    undo: ws.open ? () => ws.step() : undo, new: newCommand, open, save: ws.open ? ws.save : save, postcard, panel: togglePanel,
+    undo: ws.open ? () => ws.step() : undo, new: newCommand, open, save, postcard, panel: togglePanel,
     pass: () => play(null), resign, territory: () => { if (!assistanceBlocked) set('territory', !settings.territory) }, review: () => { if (canReview && !review) startReview(mine) },
     today: openLearn, exercises: ex.toggle, tsumego: ex.tsumego, joseki: jt.toggle, fuseki: ft.toggle, games: () => door('games'), count: ct.toggle, memory: () => { if (canMemory) replay() },
     position: ed.start, kifu: () => door('kifu'), classics: cl.openList,
@@ -1296,7 +1300,7 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       // a window shortcut, so even over a sheet or a field; macOS keeps its menu's full screen only
       if (e.key === 'F11' && !isMac) { e.preventDefault(); return setFullscreen(!fullscreen) }
-      if (silent) { e.preventDefault(); if (e.key === 'Escape' || e.key.toLowerCase() === 'q') setSilent(false); return }
+      if (silent) { e.preventDefault(); if (e.key === 'Escape' || !e.repeat && e.key.toLowerCase() === 'q') setSilent(false); return }
       if (blocked(e.target) || e.defaultPrevented || e.isComposing) return
       if (e.altKey && /^Digit[1-4]$/.test(e.code)) { e.preventDefault(); activity(Number(e.code.slice(-1)) - 1); return }
       if (e.key.toLowerCase() === 'q' && !e.altKey && !e.ctrlKey && !e.metaKey && canRest && !e.repeat) {
@@ -1596,7 +1600,7 @@ export function App() {
           }}
           onPlay={v => !silent && play(v)}
           onBrowse={silent ? undefined : ws.open && panel !== 'guide' ? ws.browse : canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
-          inert={isMobile && sheet !== null}
+          inert={silent || isMobile && sheet !== null}
         >
           <p className="note" aria-live="polite" tabIndex={-1}>
             {message && <span key={message} title={tuned ? `${message} · ${tuned}` : message} className={message === cardLine ? 'res' : undefined}>
@@ -1964,12 +1968,12 @@ export function App() {
       )}
       {sheet === 'share' && (
         <ShareSheet onClose={closeSheet} opener={opener.current} onSave={() => { closeSheet(); save() }} onPostcard={() => { closeSheet(); postcard() }}
-          onKifu={() => setSheet('kifu')} ogsId={online?.id} />
+          onKifu={() => setSheet('kifu')} ogsId={ws.open ? undefined : online?.id} />
       )}
 
-      {sheet === 'kifu' && <Kifu game={game} onClose={closeSheet}
-        ranks={([1, -1] as const).map(c => game.root.data[c === 1 ? 'BR' : 'WR']?.[0] || (bot?.sign === c ? bot.rank : '')) as [string, string]}
-        source={game.root.data.EV?.[0] || (online ? `online-go.com/game/${online.id}` : bot ? t.kifuVsAi : 'Masame')} />}
+      {sheet === 'kifu' && <Kifu game={exportGame} onClose={closeSheet}
+        ranks={([1, -1] as const).map(c => exportGame.root.data[c === 1 ? 'BR' : 'WR']?.[0] || (!ws.open && bot?.sign === c ? bot.rank : '')) as [string, string]}
+        source={exportGame.root.data.EV?.[0] || (ws.open ? 'Masame' : online ? `online-go.com/game/${online.id}` : bot ? t.kifuVsAi : 'Masame')} />}
       {cl.sheet}
       {sheet === 'nets' && <Networks nets={nets} progress={progress} onClose={closeNets} onChanged={refreshNets} opener={opener.current} />}
     </>

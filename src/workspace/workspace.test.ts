@@ -3,7 +3,7 @@ import { Game, type Vertex } from '../game'
 import { loadSgf, saveSgf } from '../sgf'
 import { type Analysis, positionQuery } from '../katago'
 import { protectGame, setAssistanceBlocked } from '../ogsSafety'
-import { Study, snapshot, restore } from './document'
+import { Study, snapshot, restore, sameOrigin } from './document'
 import { compare } from './comparison'
 import { FirstSteps } from './firstSteps'
 
@@ -24,6 +24,14 @@ describe('independent study', () => {
     s.step(true); expect(s.game.nodes[2].data.C).toEqual(['étude ] 星'])
     expect(saveSgf(g)).toBe(original)
     s.play(null); expect(s.canRedo).toBe(false)
+  })
+  it('distinguishes sibling variations even at the same move in the same file', () => {
+    const g = loadSgf('(;SZ[9];B[aa](;W[bb])(;W[cc]))')
+    const origin = snapshot(g)
+    expect(sameOrigin(origin, snapshot(restore(origin)))).toBe(true)
+    g.switchVariation(1)
+    expect(g.cursor).toBe(origin.cursor)
+    expect(sameOrigin(origin, snapshot(g))).toBe(false)
   })
   it('refuses malformed drafts and protected origins', () => {
     const g = new Game({ size: 9 })

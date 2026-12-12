@@ -20,6 +20,8 @@
 
 *Masame* is the straight, parallel grain that marks the finest kaya Go boards. This app is built in the same spirit: a goban with real proportions and real materials, wood and slate and shell rendered in a light that follows the hour of the day. Across it sits KataGo, playing not like a machine but like a human of the rank you choose, from 20 kyu to 9 dan. It speaks French and English, works offline, keeps your games to yourself, and is free.
 
+**Development branch · Masame 1.0**  [Explore the new workspaces, offline lessons and local backups](docs/release-notes/v1.0.0.md).
+
 <br>
 
 <table>

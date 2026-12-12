@@ -8,7 +8,7 @@ import { analysisRulesLabel } from '../rules'
 import { saveSgf } from '../sgf'
 import { saveSgfFile } from '../files'
 import { noDead } from '../scoring'
-import { Study } from './document'
+import { sameOrigin, snapshot, Study } from './document'
 import { FirstSteps, instructions, progress, remember, STEPS } from './firstSteps'
 import { compare, type Ask, type Comparison, type Pair } from './comparison'
 
@@ -46,11 +46,11 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
     if (blocked) return
     cancel()
     if (target === 'guide') setGuide(new FirstSteps(progress()))
-    else if (!doc || !mode && (bound.current !== source || doc.origin.cursor !== source.cursor || doc.origin.sgf !== saveSgf(source)) || at !== undefined) {
+    else if (!doc || !mode && (bound.current !== source || !sameOrigin(doc.origin, snapshot(source))) || at !== undefined) {
       const draft = Study.resume()
       const fresh = new Study(source)
       if (at !== undefined) fresh.game.goTo(at)
-      const matching = draft && draft.origin.sgf === fresh.origin.sgf && draft.origin.cursor === fresh.origin.cursor && at === undefined
+      const matching = draft && sameOrigin(draft.origin, fresh.origin) && at === undefined
       setDoc(matching ? draft : fresh)
       setPending(matching ? null : draft)
       bound.current = source
@@ -72,8 +72,8 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
   const variation = (d: number) => edit(s => s.game.switchVariation(d))
   const step = (redo = false) => edit(s => s.step(redo))
   const save = async () => {
-    if (!doc || isGuide) return
-    try { if (await saveSgfFile(saveSgf(doc.game), 'Masame-study.sgf')) say(t.saved) }
+    if (!open || !g) return
+    try { if (await saveSgfFile(saveSgf(g), isGuide ? 'Masame-9x9.sgf' : 'Masame-study.sgf')) say(t.saved) }
     catch (e) { say(t.saveFailed(failureText(e))) }
   }
   const run = async (pair: Pair<Vertex>) => {
@@ -96,7 +96,7 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
       return ok && guide.step !== 1 && guide.step !== 4
     }
     if (comparing) {
-      if (!v || !network || moves.length === 2 || g.ended) return false
+      if (!v || !network || g.info.size > 19 || moves.length === 2 || g.ended) return false
       if (!g.isLegal(v) || moves.some(x => same(v, x))) {
         say(frEn('Choisissez une autre intersection libre et légale.', 'Pick another legal empty intersection.')); return false
       }
@@ -108,13 +108,13 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
     edit(s => { const r = s.play(v); ok = r === 'ok'; if (!ok) say(pick(t.refused, r) ?? '') })
     return ok
   }
-  const none = { open: false, start, close, play: unavailable, step, save, browse, busy: false,
+  const none = { open: false, document: null, start, close, play: unavailable, step, save, browse, busy: false,
     board: null, keys: null, info: null, note: null, body: null, acts: null, links: [] as [string, string, () => void][] }
   if (!open || !g) return none
   const displayed = preview ?? g
   const board: Partial<Board3DState> = {
     signMap: displayed.board.signMap, last: displayed.lastMove?.vertex ?? null, coords: true, toPlay: displayed.toPlay, pending: null,
-    interactive: isGuide ? !guide!.done && guide!.step !== 5 : !pending && !g.ended && (!comparing || !!network && moves.length < 2),
+    interactive: isGuide ? !guide!.done && guide!.step !== 5 : !pending && !g.ended && (!comparing || g.info.size <= 19 && !!network && moves.length < 2),
     captures: { black: displayed.board.getCaptures(1), white: displayed.board.getCaptures(-1) },
     ownership: null, counting: isGuide && guide?.correction ? { dead: noDead(g.board.signMap), territory: guide.total.territory } : null,
     marks: (isGuide ? guide!.hints : preview ? [] : moves).map((v, i): Mark => ({ v, label: label(i), tone: 'ok' })),
@@ -123,7 +123,7 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
     arrowleft: isGuide ? noop : () => browse(-1), arrowright: isGuide ? noop : () => browse(1),
     arrowup: isGuide ? noop : () => variation(-1), arrowdown: isGuide ? noop : () => variation(1),
     home: isGuide ? noop : () => browse(-g.cursor), end: isGuide ? noop : () => browse(g.moves.length), ' ': undefined }
-  const common = { ...none, open: true, play, busy, board, info: g.info, keys, note: msg }
+  const common = { ...none, open: true, document: g, play, busy, board, info: g.info, keys, note: msg }
   const back = <button className="act" onClick={close}>{t.backToGame}</button>
   if (isGuide && guide) {
     const { title, text } = instructions(lang === 'fr', guide)
@@ -183,7 +183,9 @@ export function useWorkspace({ source, mode, blocked, network, enter, ask, openN
           <button disabled={g.ended} onClick={() => play(null)}>{t.pass}</button></div>
       </> : <>
         <h2>{frEn('Deux possibilités', 'Two choices')}</h2>
-        {!network ? <button className="link" onClick={openNetworks}>{t.networks}</button> : g.ended ? <p>{frEn('Revenez avant les deux passes.', 'Go back before both passes.')}</p>
+        {g.info.size > 19 ? <p>{frEn('La comparaison prend en charge les gobans jusqu’à 19 × 19. Vous pouvez explorer cette partie dans Étudier.', 'Comparison supports sizes up to 19 × 19. Explore this game in Study.')}</p>
+          : !network ? <><p>{frEn('Installez un réseau KataGo pour comparer deux coups. Le calcul se fera ensuite hors ligne.', 'Install a KataGo network to compare two moves. Analysis then runs offline.')}</p>
+            <button className="ink-action" onClick={openNetworks}>{frEn('Choisir un réseau', 'Choose a network')}</button></> : g.ended ? <p>{frEn('Revenez avant les deux passes.', 'Go back before both passes.')}</p>
           : busy ? <p role="status">{frEn('KataGo compare les deux suites…', 'KataGo is reading both lines…')}</p>
           : !proof ? <p>{moves.length ? frEn('Choisissez maintenant B.', 'Now choose B.') : frEn('Essayez deux coups sur cette position. Choisissez A sur le goban.', 'Try two moves from here. Choose A on the board.')}</p>
           : <>

@@ -42,6 +42,8 @@ jobs:
           curl --retry-connrefused --retry 10 --retry-delay 1 --fail --silent "$url" -o /dev/null
           python tests/workspaces_ui.py "$url"
           python tests/workspaces_ui.py "$url" --webkit
+          python tests/performance_ui.py "$url"
+          python tests/performance_ui.py "$url" --webkit
           python tests/joseki_ritual_ui.py "$url"
           python tests/ogs_safety_ui.py "$url"
           python tests/ogs_safety_ui.py "$url" --webkit

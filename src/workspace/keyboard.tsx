@@ -28,6 +28,8 @@ export function useKeyboardBoard(state: Board3DState, place: (v: Vertex) => void
     'aria-description': lang === 'fr' ? 'Flèches pour parcourir, Entrée pour jouer, Échap pour quitter le goban.' : 'Arrows to explore, Enter to play, Escape to leave the board.',
     onFocus: (e: React.FocusEvent<HTMLCanvasElement>) => { if (e.currentTarget.matches(':focus-visible')) setCursor([x, y]) },
     onBlur: () => setCursor(null),
+    // A pointing device should keep the history shortcuts available after a move.
+    onMouseDown: (e: React.MouseEvent<HTMLCanvasElement>) => e.preventDefault(),
     onPointerDown: (e: React.PointerEvent<HTMLCanvasElement>) => { e.currentTarget.blur(); setCursor(null) },
   }
   const visible = !!cursor && !isMobile

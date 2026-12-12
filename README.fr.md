@@ -20,6 +20,8 @@
 
 *Masame*, c'est le grain droit et parallèle qui distingue les plus beaux gobans en kaya. Cette application est faite dans le même esprit : un goban aux vraies proportions et aux vraies matières, bois, ardoise et coquillage, rendus dans une lumière qui suit l'heure du jour. En face de toi, KataGo ne joue pas comme une machine, mais comme un humain du niveau que tu choisis, de 20 kyu à 9 dan. Elle parle français et anglais, fonctionne hors ligne, garde tes parties pour toi, et elle est gratuite.
 
+**Branche de développement · Masame 1.0**  [Découvrir les quatre activités, les leçons hors ligne et les sauvegardes locales](docs/release-notes/v1.0.0.md).
+
 <br>
 
 <table>

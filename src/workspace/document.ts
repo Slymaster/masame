@@ -8,6 +8,10 @@ const DRAFT = 'masame.studyDraft'
 export function snapshot(g: Game): Snapshot {
   return { sgf: saveSgf(g), cursor: g.cursor, path: g.nodes.slice(1).map((n, i) => g.nodes[i].children.indexOf(n)) }
 }
+/** Two leaves can have the same move number in the same SGF collection. */
+export function sameOrigin(a: Snapshot, b: Snapshot) {
+  return a.cursor === b.cursor && a.path.length === b.path.length && a.path.every((i, j) => i === b.path[j]) && a.sgf === b.sgf
+}
 /** Persist sibling indices all the way to the leaf, even when the cursor precedes a fork. */
 export function restore(s: Snapshot) {
   const g = loadSgf(s.sgf)
