@@ -1,3 +1,4 @@
+import { readPortable, writePortable } from './profileSave'
 // Your rank, read in your moves: KataGo's human network gives, per rank profile, the probability of each move you played;
 // the profile under which your moves are likeliest is the rank you played like. Pure, plus readRank (driven through `ask`,
 // like review.ts readGame) and the readings kept in localStorage.
@@ -105,7 +106,7 @@ const empty = (): Ranks => ({ v: 1, games: [] })
 /** The stored readings: a bad entry costs that entry only (the raw text kept aside); a newer version is read-only. */
 export function loadRanks(st: Storage = localStorage): StoredRanks {
   let raw: string | null = null
-  try { raw = st.getItem(KEY) } catch { return { p: empty(), readOnly: false } } // storage disabled
+  try { raw = readPortable(st, KEY) } catch { return { p: empty(), readOnly: false } } // storage disabled
   if (raw === null) return { p: empty(), readOnly: false }
   try {
     const j = JSON.parse(raw)
@@ -122,5 +123,5 @@ export function loadRanks(st: Storage = localStorage): StoredRanks {
 
 export function saveRanks(s: StoredRanks, st: Storage = localStorage) {
   if (s.readOnly) return
-  try { st.setItem(KEY, JSON.stringify(s.p)) } catch { /* private mode: this session only */ }
+  writePortable(st, KEY, JSON.stringify(s.p))
 }

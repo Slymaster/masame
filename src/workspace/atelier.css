@@ -1,0 +1,52 @@
+/* Keep the board geometry independent from text scaling, including in full-bleed 3D. */
+:root { --f-ui: 'Manrope', system-ui, 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Malgun Gothic', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK JP', sans-serif }
+:root[data-contrast] { --muted: #44382c; --rule: #76655380; --rule-2: #645345; --card: #faf3e9; --ink: #180f08 }
+:root[data-contrast][data-skin="laque"] { --muted: #e6d7c1; --rule: #e4d7be80; --rule-2: #e1cfb1; --card: #191410; --ink: #fffaf4 }
+:root[data-still] *, :root[data-still] *::before, :root[data-still] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+@media screen {
+  .stage:has(.workspaces) .card, html:not([data-mobile]) .sheet { zoom: var(--ui-scale, 1) }
+  .stage:has(.workspaces) .card:not(.off) { width: clamp(336px, 24vw, 390px) }
+}
+.stage.silent { padding: 0; cursor: none }
+.stage.silent .board-wrap { margin: 0 }
+.stage.silent :is(.board-wrap > .note, .board-cursor, .card) { display: none }
+.stage.silent canvas { cursor: none !important; outline: none }
+.board-cursor { position: absolute; top: 0; left: 0; border-radius: 6px; padding: 8px 12px; background: var(--sheet); color: var(--ink); font-size: 13px; line-height: 1.35; pointer-events: none }
+.workspaces { display: flex; gap: 4px; justify-content: space-between; border-block: 1px solid var(--rule); margin: 10px 0 5px; flex: none }
+.workspaces button, .folio-row button, .choice button:not(.link) { color: var(--ink); border: 0; background: none; cursor: pointer; padding: 8px 3px; font-size: 12px; font-weight: 600; line-height: 1.5 }
+.workspaces button { flex: 1 0 auto; text-align: center; margin-bottom: -1px; border-bottom: 2px solid transparent }
+.workspaces button[aria-current], .workspaces button:enabled:hover { color: var(--accent); border-color: var(--accent) }
+.workspaces button:disabled, .folio button:disabled { opacity: .48; cursor: default }
+.folio { display: grid; gap: 12px; padding-block: 6px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere }
+.folio h2 { font: italic 500 30px/1.08 var(--f-title); color: var(--ink); text-wrap: balance }
+.folio :is(p, h2, .lab) { margin: 0 }
+.folio .quiet, .folio label, .folio summary { font-size: 12px; line-height: 1.55; color: var(--muted) }
+.folio summary { cursor: pointer; padding-block: 5px }
+.folio-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.folio-row button, .choice button:not(.link) { background: var(--well); padding-inline: 10px; border-radius: 6px }
+.folio-row button:enabled:hover, .choice button:not(.link):hover { color: var(--accent); background: var(--hover) }
+.folio-row input { flex: 1; min-width: 72px; width: 42%; accent-color: var(--accent) }
+.folio textarea { display: block; width: 100%; min-height: 60px; max-height: 250px; resize: vertical; padding: 8px 10px; margin-top: 4px; border: 1px solid var(--rule-2); border-radius: 5px; background: var(--seg-on); font: 14px/1.5 var(--f-ui); color: var(--ink); user-select: text }
+.folio .ink-action { color: var(--sheet); background: var(--accent); padding: 10px 16px; font-weight: 600; border: 0; border-radius: 6px; cursor: pointer }
+.folio .choice { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; border-top: 1px solid var(--rule); padding-top: 10px }
+.folio .choice .link { grid-column: 2; grid-row: 1; justify-self: end }
+.folio .choice .quiet { grid-column: span 2 }
+.folio button:focus-visible, .workspaces button:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+@media screen and (max-width: 1099px) {
+  .stage:has(.workspaces) .card { zoom: min(1.25, var(--ui-scale, 1)) }
+}
+@media screen and (max-width: 780px) {
+  .stage:has(.workspaces) .card { zoom: min(1.1, var(--ui-scale, 1)) }
+}
+
+/* On desktop the top row is for commands. Keep the four activities immediately below. */
+.brand.desk-brand { flex-wrap: nowrap; gap: 3px }
+.brand.desk-brand::after { content: none }
+.desk-brand .doors { display: flex; gap: 2px; order: 0 }
+.desk-brand .door { display: grid; place-items: center; flex: none; width: 31px; height: 32px; border: none; padding: 0; border-radius: 6px }
+.desk-brand .door span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.desk-brand .door .dot { right: 3px; top: 2px; width: 6px; height: 6px }
+.desk-brand .panel-toggle { margin-left: 3px }
+.workspace-help summary { cursor: pointer; padding: 8px 0 }
+.workspace-help dt { margin-top: 9px; font-weight: 600 }
+.workspace-help dd { color: var(--muted); font-size: 13px; line-height: 1.45 }

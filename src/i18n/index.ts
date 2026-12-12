@@ -1,6 +1,7 @@
 // The current language and its dictionary. `t` is a live ES binding: setLang swaps it, and importers see the new
 // dictionary on their next read. App keeps the language in its settings state, so a switch re-renders the whole UI.
 import { en, type Dict } from './en'
+import { pseudoDictionary } from './pseudo'
 import { fr } from './fr'
 
 export type Lang = 'fr' | 'en'
@@ -17,6 +18,9 @@ export let t: Dict = dicts[lang]
 export function setLang(l: Lang) {
   lang = l
   t = dicts[l]
+  if (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('pseudo') === '1') {
+    t = pseudoDictionary(t)
+  }
   if (typeof document !== 'undefined') document.documentElement.lang = l
 }
 setLang(lang)

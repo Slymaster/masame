@@ -3,6 +3,7 @@ import type { SgfNode } from '@sabaki/sgf'
 import { round1 } from './scoring'
 import { Game, type GameNode, type Sign, type Vertex } from './game'
 import { LocalizedError } from './i18n'
+import { protectGame, protectedSource, settledResult } from './ogsSafety'
 
 import { version } from '../package.json'
 
@@ -84,6 +85,14 @@ export function loadSgf(text: string): Game {
     playerBlack: d.PB?.[0] ?? '', playerWhite: d.PW?.[0] ?? '', setup, firstSign, result: d.RE?.[0] || undefined,
     rules: d.RU?.[0],
   }, tree)
+  // OGS also exports SGF directly, with the game URL in PC. Treat an unfinished
+  // record from that server like a live copy even when saved by an older client.
+  const place = d.PC?.[0]?.trim() ?? ''
+  if (protectedSource(game) === null && /^(?:OGS\b|https?:\/\/(?:www\.)?online-go\.com\/game\/)/i.test(place) &&
+    !settledResult(game.info.result)) {
+    const id = place.match(/^(?:OGS:\s*)?https?:\/\/(?:www\.)?online-go\.com\/game\/(?:view\/)?(\d+)\/?$/i)?.[1]
+    protectGame(game, Number(id))
+  }
   if (roots.length > 1) collections.set(game, { count: roots.length, rest: collectionTail(text) })
   return game
 }

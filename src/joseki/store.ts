@@ -1,3 +1,4 @@
+import { readPortable, writePortable } from '../profileSave'
 // Joseki and fuseki progress (one key each, the same format), kept in localStorage and keyed by position (positionKey), so it survives data rebuilds.
 import type { Card } from './fsrs'
 
@@ -17,7 +18,7 @@ export const isCard = (c: unknown) => !!c && typeof c === 'object' && (['s', 'd'
 export function load(st: Storage = localStorage, key = KEY): Stored {
   const bad = `${key}.bad`
   let raw: string | null = null
-  try { raw = st.getItem(key) } catch { return { p: empty(), readOnly: false } } // storage disabled
+  try { raw = readPortable(st, key) } catch { return { p: empty(), readOnly: false } } // storage disabled
   if (raw === null) return { p: empty(), readOnly: false }
   try {
     const j = JSON.parse(raw)
@@ -35,7 +36,7 @@ export function load(st: Storage = localStorage, key = KEY): Stored {
 
 export function save(s: Stored, st: Storage = localStorage, key = KEY) {
   if (s.readOnly) return
-  try { st.setItem(key, JSON.stringify(s.p)) } catch { /* private mode: this session only */ }
+  writePortable(st, key, JSON.stringify(s.p))
 }
 
 /** A review recorded on a new day restarts the daily count of new cards. */

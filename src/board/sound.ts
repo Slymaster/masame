@@ -3,6 +3,7 @@
 
 import type { StoneData } from '../board3d/stoneSets'
 import { slots } from '../board3d/sound3d'
+import { volume } from '../studioSound'
 
 type Snd = StoneData['snd']
 const PLAIN: Snd = { rate: 1, lowpass: 1, gain: 1 }
@@ -73,12 +74,18 @@ export function clack(c: BaseAudioContext, t: number, snd: Snd = PLAIN, buf = no
 
 /** A soft high tap (the bot passing): a short bright noise burst over a faint sine. */
 export function playTap(snd: Snd = PLAIN) {
+  const level = volume('stones')
+  if (!level) return
+  snd = { ...snd, gain: snd.gain * level }
   let c: AudioContext
   try { c = context() } catch { return }
   tap(c, c.currentTime + 0.005, snd)
 }
 
 export function playClack(snd: Snd = PLAIN) {
+  const level = volume('stones')
+  if (!level) return
+  snd = { ...snd, gain: snd.gain * level }
   let c: AudioContext
   try { c = context() } catch { return } // no audio device: stay silent
   const s = sample(c, snd.place)

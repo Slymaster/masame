@@ -49,6 +49,14 @@ export function jitter(N: number, x: number, y: number, moveNo: number, across =
   return { jx: gx(N, x) + Math.cos(a) * m * across, jz: gz(N, y) + Math.sin(a) * m * along, seed: r(), rotY: r() * Math.PI * 2 }
 }
 
+/** A contact edge only appears close to the surface. Share its envelope with the flat board.
+ * Height is normalised to the final 12 mm of travel. The shadow is broad and faint at release. */
+export function contactAt(height: number) {
+  const h = Math.max(0, Math.min(1, height))
+  const near = 1 - h
+  return { scale: 1 + 0.45 * h, strength: 0.18 + 0.82 * near * near, rim: Math.max(0, 1 - 6 * h) }
+}
+
 /** Placing: the last 12 mm of the fall, then the fingers' last push, a SLIDE_MM slide into place once the stone touches. */
 export const DROP_MS = 140, SLIDE_MS = 90, SLIDE_MM = 1
 /** The new stone ms after release: height above rest (mm), the contact shadow's tightening k, and the share of the slide still to go. */

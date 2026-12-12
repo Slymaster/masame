@@ -1,3 +1,4 @@
+import { onMixerChange, volume } from '../studioSound'
 // Recorded stone sounds (CC0, see public/assets/board3d/CREDITS.md): round-robin hits with pitch, velocity and stereo
 // variation, a capture built from the same material (stones clicking onto a wooden lid), a room tail, and the quiet
 // "stones stirred in the bowl" loop while the AI thinks. Silent (never throws) when audio is unavailable.
@@ -36,6 +37,7 @@ export class StoneSound {
   private recent: number[] = []
   private loop: { src: AudioBufferSourceNode; gain: GainNode } | null = null
   private thinking = false
+  private unlisten?: () => void
 
   constructor(private base: string) {}
 
@@ -69,7 +71,8 @@ export class StoneSound {
       if (!this.ac) {
         const ac = new AudioContext()
         this.ac = ac
-        this.out = ac.createGain(); this.out.gain.value = 0.9; this.out.connect(ac.destination)
+        this.out = ac.createGain(); this.out.gain.value = 0.9 * volume('stones'); this.out.connect(ac.destination)
+        this.unlisten = onMixerChange(() => this.out?.gain.setTargetAtTime(0.9 * volume('stones'), ac.currentTime, 0.015))
         // small wooden room: a short synthetic tail, low in the mix
         const conv = ac.createConvolver(), len = Math.round(ac.sampleRate * 0.5), ir = ac.createBuffer(2, len, ac.sampleRate)
         for (let c = 0; c < 2; c++) {
@@ -180,6 +183,7 @@ export class StoneSound {
   }
 
   destroy() {
+    this.unlisten?.(); this.unlisten = undefined
     this.loop?.src.stop(); this.loop = null
     void this.ac?.close().catch(() => {}); this.ac = null
   }

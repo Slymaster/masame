@@ -6,7 +6,8 @@ import { useEffect, useRef } from 'react'
 import { clampRank } from './bot'
 import type { Facts, Pos } from './classify'
 import type { Game, Sign } from './game'
-import { inTauri, on } from './katago'
+import { call, inTauri, on } from './katago'
+import { warnSave } from './profileSave'
 import * as library from './library'
 import type { Current, Entry } from './library'
 import { sync, type LocalClock } from './localClock'
@@ -84,14 +85,14 @@ export function snapshot(id: string, { game, bot, clock, myRank }: Shown, now: n
 }
 
 /** The writer: call changed() after every change of the shown game; `get` gives the latest state when the write happens. */
-export function keeper(out: Pick<typeof library, 'write' | 'setCurrent'> = library, delay = 500) {
+export function keeper(out: Pick<typeof library, 'write' | 'setCurrent'> & Partial<Pick<typeof library, 'checkpoint'>> = library, delay = 500) {
   let timer: ReturnType<typeof setTimeout> | undefined, job: (() => void) | null = null, last: (() => void) | null = null, lastId = '', shown: Game | null = null
   const flush = () => { clearTimeout(timer); const j = job; job = null; j?.() }
   const close = () => {
     if (job) flush()
     else if (shown && !shown.info.result && library.idOf(shown) === lastId) last?.()
   }
-  const report = (p: Promise<void>) => { p.catch(e => console.error('library', e)) }
+  const report = (p: Promise<void>) => { p.catch(() => warnSave('save')) }
   return {
     flush,
     forget(id: string) {
@@ -118,7 +119,8 @@ export function keeper(out: Pick<typeof library, 'write' | 'setCurrent'> = libra
       job = last = () => {
         if (!live() || !library.active(g)) return
         const now = get(), x = snapshot(key, now.game === g ? now : s, Date.now(), library.get()?.find(e => e.id === key))
-        report(out.write(key, x.sgf, x.entry)); report(out.setCurrent(x.current))
+        if (out.checkpoint) report(out.checkpoint(x.sgf, x.entry, x.current))
+        else { report(out.write(key, x.sgf, x.entry)); report(out.setCurrent(x.current)) }
       }
       clearTimeout(timer); timer = setTimeout(flush, delay)
       if (g.info.result) flush()
@@ -197,10 +199,24 @@ export function useCurrentGame(s: Shown, ver: number, onRestore: (r: Awaited<Ret
     if (phase === 'start') k.current?.forget(id)
     else if (library.idOf(latest.current.game) === id) k.current?.changed(() => latest.current)
   }), [])
-  useEffect(() => { // closing the window or quitting: the pending write now (Rust waits a moment before closing, see lib.rs)
+  useEffect(() => { // The native host waits for a positive acknowledgement before quitting or installing an update.
     if (!inTauri()) return
-    const flush = () => k.current?.close(), off = on<null>('library-flush', flush), stop = onLeave(flush)
-    return () => { stop(); off.then(f => f()) }
+    const flush = () => { if (!library.replacingProfile()) k.current?.close() }
+    const unregister = library.registerFlush(flush), stop = onLeave(flush)
+    const release = () => { document.body.inert = false }
+    const listeners = [
+      on<number>('library-flush', async ticket => {
+        document.body.inert = true
+        let ok = false
+        try { await library.flushWrites(); ok = true }
+        catch { warnSave('save'); release() }
+        try { await call('library_flush_ack', { ticket, ok }) }
+        catch { warnSave('save'); release() }
+      }),
+      on('library-save-error', () => warnSave('save')),
+      on('library-resume', release),
+    ]
+    return () => { stop(); unregister(); listeners.forEach(off => off.then(f => f())) }
   }, [])
   useEffect(() => {
     if (!inTauri()) return

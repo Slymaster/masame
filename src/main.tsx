@@ -6,6 +6,7 @@ import '@fontsource/manrope/latin-400.css'
 import '@fontsource/manrope/latin-500.css'
 import '@fontsource/manrope/latin-600.css'
 import './styles.css'
+import { prepareProfile } from './profile'
 import { App } from './App'
 
 // Linen grain: sparse dark specks, generated once (as in the mood board).
@@ -24,4 +25,5 @@ import { App } from './App'
 // Dev only (stripped from builds): a declarative stand-in for the Tauri bridge, for UI previews (see devMock.ts).
 if (import.meta.env.DEV && sessionStorage.getItem('baduk.devMock')) await import('./devMock')
 
+await prepareProfile()
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

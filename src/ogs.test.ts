@@ -534,8 +534,13 @@ describe('session', () => {
     expect(b.sent[0][1].jwt).toBe('jwt-2')
     expect(b.sent.find(m => m[0] === 'game/connect')![1]).toEqual({ game_id: 1, chat: false })
 
+    expect(() => ogs.move(1, [3, 3])).toThrow('ogs_offline') // socket reconnected but the board has not
+    b.receive(['game/1/gamedata', live])
     ogs.move(1, [3, 3])
+    expect(() => ogs.move(1, null)).toThrow('ogs_offline')
+    b.receive(['game/1/gamedata', live]) // unconfirmed, restore the server position
     ogs.move(1, null)
+    b.receive(['game/1/gamedata', { ...live, phase: 'stone removal' }])
     ogs.setRemoved(1, [[9, 2], [9, 4]], true)
     ogs.acceptRemoved(1, [[9, 2]])
     leave()
@@ -547,6 +552,111 @@ describe('session', () => {
     ])
     expect(statuses).toEqual(['connecting', 'online', 'connecting', 'online'])
     off()
+  })
+
+  it('never queues moves, passes or resignation while disconnected and waits for a server clock', async () => {
+    const a = await online(), states: ogs.Followed[] = []
+    ogs.follow(1, (_, s) => { if (s) states.push(s) })
+    a.receive(['game/1/gamedata', live])
+    const g = states.at(-1)!.game
+    expect(g.play(null)).toBe('ok')
+    ogs.move(1, null)
+    expect(states.at(-1)?.pending).toEqual({ number: 117, color: -1, vertex: null })
+    a.end(1006)
+    expect(states.at(-1)?.syncing).toBe(true)
+    expect(states.at(-1)?.clock).toBeUndefined()
+    expect(() => ogs.move(1, null)).toThrow('ogs_offline')
+    expect(() => ogs.resign(1)).toThrow('ogs_offline')
+    vi.advanceTimersByTime(1000)
+    const b = last(); b.open()
+    b.receive(['game/1/clock', live.clock])
+    expect(states.at(-1)?.clock).toBeUndefined()
+    expect(() => ogs.acceptRemoved(1, [])).toThrow('ogs_offline')
+    b.receive(['game/1/gamedata', { ...live, moves: [...live.moves!, [-1, -1, 50]] }])
+    expect(states.at(-1)).toMatchObject({ syncing: false, receipt: 'confirmed', clock: live.clock })
+    expect(states.at(-1)?.pending).toBeUndefined()
+    expect(b.commands()).toEqual(['authenticate', 'automatch/list', 'game/connect'])
+  })
+
+  it('reconciles a refused or missing move, never replays it, and accepts the next single echo', async () => {
+    const a = await online(), states: ogs.Followed[] = []
+    ogs.follow(1, (_, s) => { if (s) states.push(s) })
+    a.receive(['game/1/gamedata', live])
+    ogs.move(1, null)
+    vi.advanceTimersByTime(8000)
+    expect(a.commands().filter(x => x === 'game/connect')).toHaveLength(2)
+    expect(a.commands().filter(x => x === 'game/move')).toHaveLength(1)
+    a.receive(['game/1/gamedata', live])
+    expect(states.at(-1)).toMatchObject({ syncing: false, receipt: 'unconfirmed' })
+    const g = states.at(-1)!.game
+    expect(g.moves).toHaveLength(116)
+    expect(g.play(null)).toBe('ok')
+    ogs.move(1, null)
+    a.receive(['game/1/move', { game_id: 1, move_number: 117, move: [-1, -1, 50] }])
+    expect(states.at(-1)?.receipt).toBe('confirmed')
+    expect(states.at(-1)?.pending).toBeUndefined()
+    expect(g.moves).toHaveLength(117)
+    vi.advanceTimersByTime(8000)
+    expect(a.commands().filter(x => x === 'game/connect')).toHaveLength(2)
+  })
+
+  it('rejects a second send even after the first echo until the other side has played', async () => {
+    const a = await online(), states: ogs.Followed[] = []
+    ogs.follow(1, (_, s) => { if (s) states.push(s) })
+    a.receive(['game/1/gamedata', live])
+    const g = states.at(-1)!.game
+    expect(g.play([0, 0])).toBe('ok')
+    ogs.move(1, [0, 0])
+    a.receive(['game/1/move', { game_id: 1, move_number: 117, move: [0, 0, 100] }])
+    expect(states.at(-1)?.receipt).toBe('confirmed')
+    expect(states.at(-1)?.clock).toBeUndefined() // clock may come after the echo
+    g.goTo(2) // do not infer the player's turn from a browsing cursor
+    expect(() => ogs.move(1, [0, 0])).toThrow('ogs_offline')
+    a.receive(['game/1/clock', { ...live.clock, current_player: 1002 }])
+    a.receive(['game/1/move', { game_id: 1, move_number: 118, move: [-1, -1, 100] }])
+    expect(states.at(-1)?.clock?.current_player).toBe(1002)
+    ogs.move(1, null)
+    expect(a.commands().filter(x => x === 'game/move')).toHaveLength(2)
+  })
+  it('reconciles free handicap placement as setup and never resends the stone', async () => {
+    const a = await online(), states: ogs.Followed[] = []
+    const game = { ...clone(fixture.freeHandicap), players: { black: live.players!.white, white: live.players!.black } }
+    ogs.follow(2, (_, s) => { if (s) states.push(s) })
+    a.receive(['game/2/gamedata', trim(game, 1)])
+    ogs.move(2, [15, 15])
+    expect(states.at(-1)?.pending?.number).toBe(2)
+    a.receive(['game/2/move', { game_id: 2, move_number: 2, move: [15, 15, 100] }])
+    expect(states.at(-1)?.syncing).toBe(true)
+    a.receive(['game/2/gamedata', trim(game, 2)])
+    expect(states.at(-1)).toMatchObject({ receipt: 'confirmed', placing: 1 })
+    expect(a.commands().filter(x => x === 'game/move')).toHaveLength(1)
+  })
+  it('rejects misrouted snapshots and terminal messages, keeps the board locked and permits an explicit refresh', async () => {
+    const a = await online(), states: ogs.Followed[] = []
+    const leave = ogs.follow(1, (_, s) => { if (s) states.push(s) })
+    a.receive(['game/1/gamedata', live])
+    ogs.move(1, null)
+    a.receive(['game/1/removed_stones_accepted', { game_id: 9, phase: 'finished', stones: '' }])
+    a.receive(['game/1/gamedata', { ...live, game_id: 9, phase: 'finished' }])
+    expect(states.at(-1)).toMatchObject({ id: 1, syncing: true, phase: 'play', pending: { number: 117 } })
+    expect(states.at(-1)?.clock).toBeUndefined()
+    expect(() => ogs.move(1, null)).toThrow('ogs_offline')
+    ogs.refreshGame(1)
+    a.receive(['game/1/gamedata', live])
+    expect(states.at(-1)).toMatchObject({ syncing: false, receipt: 'unconfirmed' })
+    leave(); leave()
+    expect(a.commands().filter(x => x === 'game/disconnect')).toHaveLength(1)
+    expect(a.commands().filter(x => x === 'game/move')).toHaveLength(1)
+  })
+  it('a synchronous transport failure never becomes a delayed game command', async () => {
+    const a = await online()
+    ogs.follow(1, () => {})
+    a.receive(['game/1/gamedata', live])
+    vi.spyOn(a, 'send').mockImplementationOnce(() => { throw new Error('unavailable') })
+    expect(() => ogs.move(1, null)).toThrow('ogs_network')
+    a.end(1006); vi.advanceTimersByTime(1000)
+    const b = last(); b.open()
+    expect(b.commands()).toEqual(['authenticate', 'automatch/list', 'game/connect'])
   })
 
   it('re-fetches the game when the record goes out of sync', async () => {
@@ -641,6 +751,8 @@ describe('session', () => {
 
   it('sends cancel, undo and pause', async () => {
     const a = await online()
+    ogs.follow(1, () => {})
+    a.receive(['game/1/gamedata', live])
     ogs.cancelGame(1)
     ogs.requestUndo(1, 116); ogs.acceptUndo(1, 116); ogs.cancelUndo(1, 116)
     ogs.pauseGame(1); ogs.resumeGame(1)
@@ -716,6 +828,25 @@ describe('session', () => {
     off()
   })
 
+  it('forgets the previous turn and deadline on reconnect and lets the fresh socket beat the REST list', async () => {
+    const a = await online()
+    await vi.waitFor(() => expect(ogs.active.get()?.length).toBe(1))
+    const entry = { id: 9, phase: 'play', player_to_move: 1002, move_number: 12, time_per_move: 86400,
+      clock_expiration: 1_800_000_000, width: 19, black: { id: 1002, username: 'me' }, white: { id: 1001, username: 'them' } }
+    a.receive(['active_game', entry])
+    expect(ogs.active.get()?.[0]).toMatchObject({ myTurn: true, expires: 1_800_000_000_000 })
+    a.end(1006)
+    expect(ogs.active.get()).toBeNull()
+    vi.advanceTimersByTime(1000)
+    const b = last(); b.open()
+    await vi.waitFor(() => expect(ogs.active.get()?.[0]).toMatchObject({ myTurn: false, move: 0 }))
+    expect(ogs.active.get()?.[0].expires).toBeUndefined()
+    b.end(1006); vi.advanceTimersByTime(1000)
+    const c = last(); c.open()
+    c.receive(['active_game', { ...entry, phase: 'finished' }])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(ogs.active.get()).toEqual([])
+  })
   it('connects as a guest when signed out, then switches once signed in', async () => {
     host.signedIn = false
     await expect(ogs.connect()).rejects.toMatchObject({ code: 'ogs_login_required' })
@@ -830,6 +961,8 @@ describe('session', () => {
       ogs.follow(1, (_, s) => states.push(s))
       a.receive(['game/1/gamedata', { ...clone(live), players: { black: { id: 5, username: 'x' }, white: { id: 6, username: 'y' } }, phase: 'stone removal' }])
       expect(states.at(-1)!.scoring).toBeUndefined()
+      expect(() => ogs.setRemoved(1, [[0, 0]], true)).toThrow('ogs_offline')
+      expect(() => ogs.resign(1)).toThrow('ogs_offline')
     })
   })
 

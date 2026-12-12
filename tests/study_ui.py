@@ -52,8 +52,8 @@ def wheel_study(browser, url, mode):
 
 def latest_record(page, practice):
     return page.evaluate("""practice => window.__badukMock.calls
-        .filter(c => c.cmd === 'library_write' && c.args.sgf && !!c.args.entry?.endgamePractice === practice)
-        .at(-1)?.args""", practice)
+        .filter(c => c.cmd === 'library_checkpoint' && c.args.sgf && !!c.args.entry?.endgamePractice === practice)
+        .map(c => ({...c.args, id:c.args.entry.id})).at(-1)""", practice)
 
 
 def click_black(page, x, y):
@@ -78,7 +78,7 @@ def endgame(browser, url):
                 "moveInfos": [{"move": "pass", "order": 0, "pv": ["pass"]}],
                 "humanPolicy": [0] * 45 + [1] * 18 + [0] * 19}
     raw = {"library_list": [seed], "library_current_read": resume, "library_read": record,
-           "library_write": None, "library_current_write": None, "engine_analyze": analysis,
+           "library_write": None, "library_checkpoint": None, "library_current_write": None, "engine_analyze": analysis,
            "library_sidecar_write": None, "library_sidecar_read": None, "engine_status": {"state": "ready"},
            "networks_state": {"active": "net", "human": "human", "installed": [{"complete": True, "name": "human"}]}}
     commands = {name: {"ok": value} for name, value in raw.items()}
@@ -93,8 +93,8 @@ def endgame(browser, url):
     click_black(page, 1, 3)
     action = button(page, "Continue for practice")
     expect(action).to_be_visible()
-    page.wait_for_function("""window.__badukMock.calls.some(c => c.cmd === 'library_write'
-        && c.args.id === 'ai-original' && c.args.entry?.result === 'B+R' && c.args.sgf)""")
+    page.wait_for_function("""window.__badukMock.calls.some(c => c.cmd === 'library_checkpoint'
+        && c.args.entry.id === 'ai-original' && c.args.entry?.result === 'B+R' && c.args.sgf)""")
     original = latest_record(page, False)
     assert original["id"] == seed["id"] and original["entry"]["result"] == "B+R"
     assert "RE[B+R]" in original["sgf"]
@@ -103,8 +103,8 @@ def endgame(browser, url):
     for x, expected in [(2, "22"), (3, "24")]:
         click_black(page, x, 3)
         expect(history).to_have_value(expected)
-    page.wait_for_function("""window.__badukMock.calls.some(c => c.cmd === 'library_current_write'
-        && c.args.json?.bot?.endgamePractice && c.args.json.cursor === 24)""")
+    page.wait_for_function("""window.__badukMock.calls.some(c => c.cmd === 'library_checkpoint'
+        && c.args.current?.bot?.endgamePractice && c.args.current.cursor === 24 && c.args.current.id === c.args.entry.id)""")
     saved = latest_record(page, True)
     assert saved["id"] != original["id"] and "RE[B+R]" not in saved["sgf"]
     assert saved["entry"]["white"]["rank"] == "8k"
@@ -125,7 +125,7 @@ def endgame(browser, url):
     before = page.evaluate(reading)
     button(page, "Pass").click()
     button(page, "Accept score").click()
-    page.wait_for_function("""window.__badukMock.calls.some(c => c.cmd === 'library_write'
+    page.wait_for_function("""window.__badukMock.calls.some(c => c.cmd === 'library_checkpoint'
         && c.args.entry?.endgamePractice && c.args.entry.result)""")
     finished = latest_record(page, True)
     assert finished["id"] == saved["id"] and finished["entry"]["result"] != "B+R"

@@ -31,7 +31,7 @@ async function invoke(cmd: string, args: Record<string, unknown> = {}): Promise<
     return args.handler
   }
   if (cmd.startsWith('plugin:event|')) return null
-  const r = spec.commands?.[cmd] ?? (cmd === 'take_opened' ? { ok: null } : undefined) // asked at every start: no file by default
+  const r = spec.commands?.[cmd] ?? (['take_opened', 'ogs_assistance'].includes(cmd) ? { ok: null } : undefined) // asked at every start: no file by default
   if (!r) throw { code: 'unmocked', detail: cmd }
   const n = (count[cmd] = (count[cmd] ?? 0) + 1)
   const reply = Array.isArray(r) ? r[Math.min(n, r.length) - 1] : r

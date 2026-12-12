@@ -1,7 +1,7 @@
 declare const process: { env: Record<string, string> } // node's, without its types
 process.env.TZ = 'Europe/Paris' // the seasons' tests read local clock times, DST included
 import { describe, expect, it } from 'vitest'
-import { dofShare, skipPinchWheel, bowlHeap, cardSkin, clampOrbit, contrast, dims, DROP_MS, dropPose, dropStones, fit, FIT_REACH, FOV, Governor, gx, gz, HOME, JIT_ACROSS, JIT_ALONG, jitter, lens, LOOKS, orbitEye, panBy, panFor, pickPoint, qualityLadder, seatHeight, settle, SX, SZ, silhouette, SLIDE_MS, stepOrbit, TOD, todAt, seasonTod, snowOn, sunOn, wheelIntent, worstGap, zoomAt, type Orbit, type Placed } from './logic'
+import { contactAt, dofShare, skipPinchWheel, bowlHeap, cardSkin, clampOrbit, contrast, dims, DROP_MS, dropPose, dropStones, fit, FIT_REACH, FOV, Governor, gx, gz, HOME, JIT_ACROSS, JIT_ALONG, jitter, lens, LOOKS, orbitEye, panBy, panFor, pickPoint, qualityLadder, seatHeight, settle, SX, SZ, silhouette, SLIDE_MS, stepOrbit, TOD, todAt, seasonTod, snowOn, sunOn, wheelIntent, worstGap, zoomAt, type Orbit, type Placed } from './logic'
 import { STONES } from './stones'
 
 const J = STONES.japonaise, RB = J.rB, RW = J.rW, SH = J.shTop
@@ -433,4 +433,12 @@ describe('seated camera', () => {
     expect(SH * Math.tan(58 * deg) / SZ).toBeGreaterThan(0.3)
     expect(lens(0, RB, SH, J.expTop)).toBe(SH)
   })
+})
+
+it('delays the contact edge until the stone reaches the wood', () => {
+  expect(contactAt(0)).toEqual({ strength: 1, scale: 1, rim: 1 })
+  expect(contactAt(0.5).rim).toBe(0)
+  expect(contactAt(1).strength).toBeLessThan(contactAt(0.5).strength)
+  expect(contactAt(0.5).scale).toBeGreaterThan(1)
+  expect(contactAt(-1)).toEqual(contactAt(0))
 })

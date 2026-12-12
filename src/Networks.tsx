@@ -1,25 +1,48 @@
 import { useEffect, useState } from 'react'
 import { call, inTauri, type NetEntry, type NetState, type Progress } from './katago'
 import { failureText, lang, pick, t } from './i18n'
+import { isMobile } from './platform'
 import { Sheet } from './Sheet'
 
 interface Props { nets: NetState | null; progress: Record<string, Progress>; onClose: () => void; onChanged: () => void; opener: HTMLElement | null }
 
 const link = (which: string) => (e: React.MouseEvent) => { e.preventDefault(); void call('open_link', { which }) }
 
+export function preparation(entries: NetEntry[], nets: NetState) {
+  const human = entries.find(e => e.name === nets.human), standard = entries.find(e => e.key === 'balanced')
+  return [!nets.active ? standard : undefined, human].filter((e): e is NetEntry =>
+    !!e && !nets.installed.some(i => i.name === e.name && i.complete))
+}
+
 export function Networks({ nets, progress, onClose, onChanged, opener }: Props) {
   const [entries, setEntries] = useState<NetEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     if (!inTauri()) return setError(t.managerInAppOnly)
+    void call<NetEntry[]>('networks_presets').then(list => setEntries(current => current ?? list), () => {})
     call<{ entries: NetEntry[]; error: unknown }>('networks_catalog')
       .then(r => { setEntries(r.entries); setError(r.error ? failureText(r.error) : null) }, e => setError(failureText(e)))
   }, [])
+  const [preparing, setPreparing] = useState(false)
+  const needed = !isMobile && entries && nets ? preparation(entries, nets) : []
+  const busy = needed.some(e => nets?.downloading.includes(e.name) || ['downloading', 'verifying'].includes(progress[e.name]?.state))
+  const prepare = async () => {
+    setPreparing(true)
+    try { for (const e of needed) await call('network_download', { name: e.name }) }
+    catch (e) { setError(failureText(e)) }
+    finally { onChanged(); setPreparing(false) }
+  }
   const top = Math.max(0, ...(entries ?? []).map(e => e.elo ?? 0))
 
   return (
     <Sheet title={t.networks} onClose={onClose} opener={opener}>
       <p className="quiet">{t.humanRequired}</p>
+      {needed.length > 0 && <div className="opts">
+        <button className="btn accent" disabled={busy || preparing} onClick={prepare}>
+          {lang === 'fr' ? 'Préparer le jeu hors ligne' : 'Prepare offline play'} · {t.mb(needed.reduce((n, e) => n + e.bytes, 0))}
+        </button>
+        <p className="quiet">{needed.map(e => pick(t.labels, e.key) ?? e.name).join(' + ')}</p>
+      </div>}
       {error && <p className="note">{error}</p>}
       {!entries && !error && <p className="quiet">{t.loading}</p>}
       {entries && (['recommended', 'current'] as const).map(id => {

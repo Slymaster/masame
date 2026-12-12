@@ -1,3 +1,4 @@
+import { onMixerChange, volume } from '../studioSound'
 // The décor's ambient sound (Look.ambient): one quiet looping buffer, crossfaded when the décor changes, silent while the
 // window is hidden. No three.js. Fetched only when it is to be heard; only the current buffer is kept.
 
@@ -39,6 +40,7 @@ export class Ambience {
   private buf: { url: string; data: Promise<AudioBuffer | null> } | null = null
   private gen = 0
   private wired = false
+  private unlisten?: () => void
 
   /** `base`: where Look.ambient paths live; `load` fetches and decodes (replaceable in tests). */
   constructor(private base = `${import.meta.env.BASE_URL}assets/board3d/`,
@@ -50,6 +52,10 @@ export class Ambience {
     const url = path ? this.base + path : null
     if (url === this.url) return
     this.url = url
+    this.unlisten?.()
+    this.unlisten = url ? onMixerChange(() => {
+      if (this.voice) this.fade(this.voice, AMBIENT_LEVEL * volume('ambient'), false)
+    }) : undefined
     if (!url && !this.ac) return // never heard anything: nothing to set up
     void this.apply()
   }
@@ -73,7 +79,7 @@ export class Ambience {
     src.connect(gain).connect(ac.destination)
     src.start(ac.currentTime, src.loopStart)
     this.voice = { url, src, gain }
-    this.fade(this.voice, AMBIENT_LEVEL, false)
+    this.fade(this.voice, AMBIENT_LEVEL * volume('ambient'), false)
   }
 
   /** Ramps a voice from where it is now (a fade cut short starts from its current gain); `stop` ends it at the bottom. */

@@ -43,16 +43,18 @@ describe('the queue', () => {
   it('keeps one job per library entry: the same moves under two ids are two jobs, each dropped on its own', () => {
     const a = newAuto([])
     a.queue = enqueue(a, game(12), 1, 1, { id: 'file-a' })
-    a.queue = enqueue(a, game(12), 1, 2, { id: 'ogs-1' })
+    const finished = game(12)
+    finished.info.result = 'B+R'
+    a.queue = enqueue(a, finished, 1, 2, { id: 'ogs-1' })
     expect(a.queue.map(j => j.id)).toEqual(['file-a', 'ogs-1'])
-    expect(enqueue(a, game(12), 1, 3, { id: 'ogs-1' })).toBe(a.queue)
+    expect(enqueue(a, finished, 1, 3, { id: 'ogs-1' })).toBe(a.queue)
     reviewed(a, a.queue[0].k, 'file-a')
     expect(a.queue.map(j => j.id)).toEqual(['ogs-1'])
     expect(enqueue(a, game(12), 1, 4, { id: 'file-a' })).toBe(a.queue) // reviewed this session
   })
   it('updates an old queued review to the rules of its SGF without losing the library id', () => {
     const g = game(12), oldKey = reviewKey(g)
-    g.info.rules = 'AGA'
+    g.info.rules = 'AGA'; g.info.result = 'W+2.5'
     const job = { sgf: saveSgf(g), k: oldKey, id: 'ogs-10', side: 1, t: 5 }
     expect(loadQueue(mem({ [QUEUE_KEY]: JSON.stringify([job]) }))).toEqual([{ ...job, k: reviewKey(g) }])
     expect(reviewKey(g)).not.toBe(oldKey)
@@ -92,7 +94,9 @@ describe('the queue', () => {
     a.queue = enqueue(a, game(12), 1, 0, { id: 'ai-abc' })
     expect(a.queue[0].id).toBe('ai-abc')
     expect(enqueue(newAuto([]), game(12), 1, 0)[0]).not.toHaveProperty('id')
-    const old: Job = { k: 'x', sgf: saveSgf(game(10)), side: 1, t: 5 }, kept = { ...old, k: 'y', id: 'ogs-7' }
+    const completed = game(10)
+    completed.info.result = 'W+R'
+    const old: Job = { k: 'x', sgf: saveSgf(completed), side: 1, t: 5 }, kept = { ...old, k: 'y', id: 'ogs-7' }
     expect(loadQueue(mem({ [QUEUE_KEY]: JSON.stringify([old, kept, { ...old, id: 7 }]) }))).toEqual([old, kept])
   })
 })

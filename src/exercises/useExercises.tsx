@@ -166,7 +166,7 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
   const today = deckStep(store.p.cards, all.due + all.fresh, now, hand) // the daily ritual's first step: a hand of `hand` cards, tsumego included
   const none = {
     open, toggle, close, play: () => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null, info: null as { size: number; komi: number } | null, add, addItems, has, today,
-    counts: counts(store.p, now, 'find'), tsCounts: counts(store.p, now, 'ld'), games: store.p.games,
+    deck: store.p, counts: counts(store.p, now, 'find'), tsCounts: counts(store.p, now, 'ld'), games: store.p.games,
     start, work, tsumego: () => start({ ...DECK, only: 'ld' }),
   }
   if (!open) return none

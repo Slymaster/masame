@@ -1,9 +1,11 @@
+import { readPortable, writePortable } from '../profileSave'
 // Automatic review: every finished game whose player is known is read in the background, and its key moments join
 // the exercises. Pure: the queue (persisted like the deck) and one run of a job, which drives readGame through `ask`.
 import { bookMoves, loadBook } from '../book'
 import type { Facts, Pos } from '../classify'
 import type { Game, Sign } from '../game'
 import type { Analysis } from '../katago'
+import { assistanceGuard, protectedSource, settledResult } from '../ogsSafety'
 import { readRank, type Reading } from '../rank'
 import { leadsOf, levelsOf, readGame, reviewEnd, type Moment } from '../review'
 import { loadSgf, saveSgf } from '../sgf'
@@ -23,12 +25,15 @@ type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>
 
 /** Worth a review: the player's side known, a board KataGo reads, and enough real moves to learn from. */
 export const eligible = (g: Game, side: Sign | 0) =>
-  side !== 0 && g.info.size <= 19 && g.moves.slice(0, reviewEnd(g)).filter(m => !m.setup).length >= MIN_MOVES
+  protectedSource(g) === null && side !== 0 && g.info.size <= 19 && g.moves.slice(0, reviewEnd(g)).filter(m => !m.setup).length >= MIN_MOVES
+
+// A pre-1.0 OGS job may have the library id as its only provenance.
+const protectedJob = (g: Game, id?: string) => protectedSource(g) !== null || !!id?.startsWith('ogs-') && !settledResult(g.info.result)
 
 /** The queue with this game added (oldest dropped past CAP), or unchanged when known, reviewed or not eligible. */
 export function enqueue(a: Auto, game: Game, side: Sign | 0, now: number, flags: JobFlags = {}): Job[] {
   const sgf = saveSgf(game), g = loadSgf(sgf) // the record as the job will read it
-  if (!eligible(g, side)) return a.queue
+  if (protectedJob(g, flags.id) || !eligible(g, side)) return a.queue
   const k = reviewKey(g)
   // two library entries with the same moves (a file and its OGS copy) are two jobs: each gets its review written
   if (a.reviewed.has(flags.id ?? k) || a.queue.some(j => sameJob(j, k, flags.id))) return a.queue
@@ -79,10 +84,14 @@ export function ranksOf(a: Auto, k: string) {
  * complete the job is dropped. 'paused' when interrupted (the job stays; the cached positions, moments and probabilities let it
  * resume), 'failed' on an engine error (counted toward MAX_FAILS).
  */
-export async function runJob(a: Auto, j: Job, ask: (g: Game, q: object) => Promise<Analysis>, live: () => boolean,
+export async function runJob(a: Auto, j: Job, ask: (g: Game, q: object) => Promise<Analysis>, running: () => boolean,
   progress: (pct: number) => void, add: (g: Game, ms: Moment[], leads: (number | undefined)[], side: Sign) => void,
   rank?: (r: Reading | null) => void, myRank?: string): Promise<{ moments: Moment[]; facts: Facts[] } | 'paused' | 'failed'> {
-  const game = loadSgf(j.sgf), pos = posOf(a, j.k)
+  const game = loadSgf(j.sgf)
+  if (protectedJob(game, j.id)) { reviewed(a, j.k, j.id); return 'paused' }
+  const allowed = assistanceGuard(game), live = () => running() && allowed()
+  if (!live()) return 'paused'
+  const pos = posOf(a, j.k)
   let got = a.read.get(j.k), r: Reading | null = null
   try {
     if (!got) {
@@ -93,6 +102,7 @@ export async function runJob(a: Auto, j: Job, ask: (g: Game, q: object) => Promi
     }
     if (rank && !j.noRank) { r = await readRank(game, j.side, ranksOf(a, j.k), ask, live); if (!live()) return 'paused' }
   } catch (e) {
+    if (!live()) return 'paused' // interrupted by a game, including a stale native reply
     console.error('automatic review', e)
     a.fails.set(j.k, (a.fails.get(j.k) ?? 0) + 1); a.wait = Date.now() + RETRY_MS
     return 'failed'
@@ -108,12 +118,13 @@ const isJob = (j: unknown): j is Job => !!j && typeof j === 'object' && typeof (
 /** The stored queue; a bad entry (or a record that no longer loads) costs that entry only. */
 export function loadQueue(st: Storage = localStorage): Job[] {
   try {
-    const j = JSON.parse(st.getItem(QUEUE_KEY) ?? '[]')
+    const j = JSON.parse(readPortable(st, QUEUE_KEY) ?? '[]')
     if (!Array.isArray(j)) return []
     return j.flatMap(x => {
       if (!isJob(x)) return []
       try {
         const game = loadSgf(x.sgf)
+        if (protectedJob(game, x.id)) return []
         // Jobs saved before 0.8.1 have no rules in their cache key.
         return [game.info.rules ? { ...x, k: reviewKey(game) } : x]
       } catch { return [] }
@@ -122,5 +133,5 @@ export function loadQueue(st: Storage = localStorage): Job[] {
 }
 
 export function saveQueue(q: Job[], st: Storage = localStorage) {
-  try { st.setItem(QUEUE_KEY, JSON.stringify(q)) } catch { /* full or private mode: this session only */ }
+  writePortable(st, QUEUE_KEY, JSON.stringify(q))
 }

@@ -4,6 +4,9 @@
 //   Ids match [A-Za-z0-9_-]{1,64} and sidecar names [a-z]{1,24}: no name can leave games/ or meet another game's file.
 //   Each file is written whole to a dot-led .tmp beside it, synced, then renamed; an unparsable index becomes index.json.bad.
 
+#[path = "profile_store.rs"]
+pub mod profile;
+
 use crate::failure::{Failure, Res};
 use serde_json::{json, Value};
 use std::io::{ErrorKind, Read, Write};
@@ -49,9 +52,10 @@ static TMP: AtomicU64 = AtomicU64::new(0);
 fn put(dir: &Path, name: &str, bytes: &[u8]) -> Res<()> {
     std::fs::create_dir_all(dir).map_err(io)?;
     let tmp = dir.join(format!(".{name}.{}-{}.tmp", std::process::id(), TMP.fetch_add(1, Ordering::Relaxed)));
-    let r = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)
-        .and_then(|mut f| { f.write_all(bytes)?; f.sync_all() })
-        .and_then(|_| std::fs::rename(&tmp, dir.join(name)));
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp).map_err(io)?;
+    let write = f.write_all(bytes).and_then(|_| f.sync_all());
+    drop(f);
+    let r = write.and_then(|_| std::fs::rename(&tmp, dir.join(name)));
     if r.is_err() { let _ = std::fs::remove_file(&tmp); }
     r.map_err(io)
 }
@@ -61,18 +65,72 @@ fn remove(path: &Path) -> Res<()> {
 }
 
 /// The index's entries as stored (junk included, so a write never drops what it does not understand). An unparsable
-/// index is set aside as index.json.bad (replacing an older one) and the library starts empty.
+/// index is set aside as index.json.bad. Recover from per-game metadata and legacy SGFs.
 fn entries(dir: &Path) -> Res<Vec<Value>> {
     let path = dir.join(INDEX);
     let bytes = match std::fs::read(&path) {
         Ok(b) => b,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(vec![]),
+        Err(e) if e.kind() == ErrorKind::NotFound => return rebuild(dir),
         Err(e) => return Err(io(e)),
     };
     match serde_json::from_slice::<Value>(&bytes) {
         Ok(Value::Object(mut o)) if o.get("entries").is_some_and(Value::is_array) => Ok(match o.remove("entries") { Some(Value::Array(a)) => a, _ => vec![] }),
-        _ => { std::fs::rename(&path, dir.join("index.json.bad")).map_err(io)?; Ok(vec![]) }
+        _ => { std::fs::rename(&path, dir.join("index.json.bad")).map_err(io)?; rebuild(dir) }
     }
+}
+
+/// Restore discoverability without guessing the opponent of an older, unindexed file.
+/// The webview reads legacy SGF metadata with the same parser used when opening a game.
+fn rebuild(dir: &Path) -> Res<Vec<Value>> {
+    if !dir.exists() { return Ok(vec![]) }
+    let blocked = deleted(dir)?;
+    let mut xs = vec![];
+    for item in std::fs::read_dir(dir).map_err(io)? {
+        let item = item.map_err(io)?;
+        if !item.file_type().map_err(io)?.is_file() { continue }
+        let name = item.file_name();
+        let Some(id) = name.to_str().and_then(|s| s.strip_suffix(".sgf")).filter(|s| valid_id(s)) else { continue };
+        if blocked.iter().any(|k| k == id) { continue }
+        let mut e = get_json(&dir.join(format!("{id}.entry.json")))?;
+        if e["id"] != id || !e["black"]["name"].is_string() || !e["white"]["name"].is_string() {
+            let date = item.metadata().ok().and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| t.as_millis() as u64);
+            let ogs = id.strip_prefix("ogs-").and_then(|i| i.parse::<u64>().ok());
+            e = json!({ "id": id, "date": date, "source": if ogs.is_some() { "ogs" } else { "file" },
+                "size": 19, "komi": 6.5, "handicap": 0, "me": 0, "recoverMetadata": true,
+                "black": {"name":"","rank":""}, "white": {"name":"","rank":""} });
+            if let Some(server) = ogs { e["ogsId"] = json!(server); }
+        }
+        xs.push(e);
+    }
+    if !xs.is_empty() { save(dir, xs.clone())?; }
+    Ok(xs)
+}
+
+const CHECKPOINT: &str = ".checkpoint.json";
+
+/// A restart replays a complete checkpoint until SGF, metadata, index and paused clock all agree.
+/// The replay is idempotent. A failed I/O leaves the journal available for retry.
+fn replay_checkpoint(dir: &Path) -> Res<()> {
+    let path = dir.join(CHECKPOINT);
+    let Some(bytes) = get(&path, 6 * (crate::MAX_SGF + 2 * MAX_JSON))? else { return Ok(()) };
+    let x: Value = serde_json::from_slice(&bytes).map_err(io)?;
+    let id = x["entry"]["id"].as_str().filter(|s| valid_id(s)).ok_or_else(bad)?;
+    let sgf = x["sgf"].as_str().ok_or_else(bad)?;
+    let cur = &x["current"];
+    check(cur.is_null() || cur["id"] == id)?;
+    cap(sgf.len() as u64, crate::MAX_SGF)?;
+    cap(json_len(&x["entry"]), MAX_JSON)?;
+    cap(json_len(cur), MAX_JSON)?;
+    check_not_deleted(dir, id)?;
+    let mut xs = entries(dir)?;
+    xs.retain(|e| e["id"] != id);
+    xs.push(x["entry"].clone());
+    put(dir, &format!("{id}.sgf"), sgf.as_bytes())?;
+    put(dir, &format!("{id}.entry.json"), x["entry"].to_string().as_bytes())?;
+    save(dir, xs)?;
+    if cur.is_null() { remove(&dir.join(CURRENT))?; } else { put(dir, CURRENT, cur.to_string().as_bytes())?; }
+    remove(&path)
 }
 
 fn save(dir: &Path, entries: Vec<Value>) -> Res<()> { put(dir, INDEX, json!({ "v": 1, "entries": entries }).to_string().as_bytes()) }
@@ -100,6 +158,8 @@ fn check_not_deleted(dir: &Path, id: &str) -> Res<()> {
 /// A single journal, under the store lock. Until the commit marker is durable, a failed/interrupted delete rolls back.
 /// Backups of index/current are copied before staging game files, so a failed metadata write also remains recoverable.
 fn recover_delete(dir: &Path) -> Res<()> {
+    if dir.parent().is_some_and(|p| p.join(".profile-swap").exists()) { return Err(Failure::new("profile_busy")) }
+    replay_checkpoint(dir)?;
     let tx = dir.join(DELETE);
     if !tx.exists() { return Ok(()) }
     if !tx.join("committed").exists() {
@@ -211,6 +271,19 @@ impl Library {
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
+    pub fn checkpoint(&self, dir: &Path, sgf: &str, entry: Value, current: Value) -> Res<()> {
+        let id = entry["id"].as_str().filter(|s| valid_id(s)).ok_or_else(bad)?;
+        check(current.is_null() || current["id"] == id)?;
+        cap(sgf.len() as u64, crate::MAX_SGF)?;
+        cap(json_len(&entry), MAX_JSON)?;
+        cap(json_len(&current), MAX_JSON)?;
+        let _g = self.lock();
+        recover_delete(dir)?;
+        check_not_deleted(dir, id)?;
+        put(dir, CHECKPOINT, json!({"sgf":sgf,"entry":entry,"current":current}).to_string().as_bytes())?;
+        replay_checkpoint(dir)
+    }
+
     /// The SGF and/or the entry (None: unchanged); an entry replaces the one with the same id.
     pub fn write(&self, dir: &Path, id: &str, sgf: Option<&str>, entry: Option<Value>) -> Res<()> {
         check(valid_id(id))?;
@@ -223,6 +296,7 @@ impl Library {
         if let Some(e) = entry {
             let mut xs = entries(dir)?;
             xs.retain(|x| x["id"] != id);
+            put(dir, &format!("{id}.entry.json"), e.to_string().as_bytes())?;
             xs.push(e);
             save(dir, xs)?;
         }
@@ -324,7 +398,7 @@ mod tests {
         lib.write(&d, "a", Some("(;)"), Some(entry("a", 1))).unwrap();
         lib.sidecar_write(&d, "a", "review", &json!({ "leads": [0.5, null], "moments": [] })).unwrap();
         lib.current_write(&d, &json!({ "id": "a", "cursor": 0 })).unwrap();
-        assert_eq!(files(&d), ["a.review.json", "a.sgf", "current.json", "index.json"]);
+        assert_eq!(files(&d), ["a.entry.json", "a.review.json", "a.sgf", "current.json", "index.json"]);
         let index: Value = serde_json::from_slice(&std::fs::read(d.join(INDEX)).unwrap()).unwrap();
         assert_eq!(index, json!({ "v": 1, "entries": [entry("a", 1)] }));
     }
@@ -403,7 +477,7 @@ mod tests {
         assert_eq!(lib.sidecar_read(&d, "g", "review").unwrap(), review);
         std::fs::write(d.join("g.notes.txt"), "mine").unwrap(); // not a sidecar: left alone
         lib.delete(&d, "g").unwrap();
-        assert_eq!(files(&d), ["g-2.review.json", "g-2.sgf", "g.notes.txt", "g2.review.json", "g2.sgf", "index.json"]);
+        assert_eq!(files(&d), ["g-2.entry.json", "g-2.review.json", "g-2.sgf", "g.notes.txt", "g2.entry.json", "g2.review.json", "g2.sgf", "index.json"]);
         assert_eq!(ids(&lib.list(&d).unwrap()), ["g-2", "g2"]);
         assert_eq!(code(lib.read(&d, "g")), "library_not_found");
         assert_eq!(lib.sidecar_read(&d, "g", "review").unwrap(), Value::Null);

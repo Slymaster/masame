@@ -8,7 +8,8 @@ import { hash64 } from './joseki/sym'
 import { call } from './katago'
 import type { Reading } from './rank'
 import type { Moment } from './review'
-import { saveSgf } from './sgf'
+import { loadSgf, saveSgf } from './sgf'
+import { pendingSave, retrySaves } from './profileSave'
 import { LocalizedError } from './i18n'
 
 export type Source = 'ai' | 'two' | 'ogs' | 'file' | 'position'
@@ -75,6 +76,35 @@ export async function reviewData(id: string, size: number): Promise<ReviewData |
 
 // ---------- one queue for every write ----------
 let queue: Promise<unknown> = Promise.resolve()
+let flushCurrent: (() => void) | null = null
+let replacing = false
+export const replacingProfile = () => replacing
+export function registerFlush(fn: () => void) {
+  flushCurrent = fn
+  return () => { if (flushCurrent === fn) flushCurrent = null }
+}
+/** Drain a moving queue. A write completing may schedule another write (e.g. a sidecar then its index badge). */
+export async function flushWrites() {
+  if (replacing) throw new Error('profile_busy')
+  flushCurrent?.()
+  for (;;) {
+    const tail = queue
+    // A failed operation reports to its own caller. A retained checkpoint is
+    // retried below even when the last attempt rejected the queue's tail.
+    await tail.catch(() => {})
+    if (tail === queue) break
+  }
+  await retrySaves()
+  await queue.catch(() => {})
+}
+/** Place profile actions on the library queue too. The old WebView can never save over a restored profile. */
+export async function profileAction<T>(fn: () => Promise<T>, replace = false) {
+  await flushWrites()
+  return queued(async () => {
+    if (replace) replacing = true
+    try { return await fn() } catch (e) { if (replace) replacing = false; throw e }
+  })
+}
 const queued = <T>(f: () => Promise<T>): Promise<T> => { const r = queue.catch(() => {}).then(f); queue = r; return r }
 
 // A deletion invalidates work already running, even if it fails or the same OGS game is imported again later.
@@ -83,21 +113,38 @@ const blocked = new Set<string>(), removing = new Map<string, Promise<void>>()
 type DeletePhase = 'start' | 'failed'
 const deletions = new Set<(id: string, phase: DeletePhase) => void>()
 export const onDelete = (f: (id: string, phase: DeletePhase) => void) => { deletions.add(f); return () => { deletions.delete(f) } }
-export const writable = (id: string) => !blocked.has(id)
+export const writable = (id: string) => !replacing && !blocked.has(id)
 export const guard = (id?: string): (() => boolean) => {
   const epoch = id ? epochs.get(id) : undefined
   return () => !id || writable(id) && epochs.get(id) === epoch
 }
 
 /** The game's SGF (null: unchanged) and its entry (null: unchanged); the entry also updates the store at once. */
-export function write(id: string, sgf: string | null, entry: Entry | null): Promise<void> {
+export function write(id: string, sgf: string | null, entry: Entry | null, current?: Current | null): Promise<void> {
   if (!writable(id)) return Promise.resolve()
   const previous = entries?.find(e => e.id === id) ?? early.get(id) ?? null
   if (entry) change(id, entry)
-  return queued(() => call<void>('library_write', { id, sgf, entry })).catch(e => {
+  return queued(() => current === undefined ? call<void>('library_write', { id, sgf, entry })
+    : call<void>('library_checkpoint', { sgf, entry, current })).catch(e => {
     if (entry && (entries ? entries.find(x => x.id === id) === entry : early.get(id) === entry)) change(id, previous)
     throw e
   })
+}
+// A retry saves the old game, but must never move the launch pointer back
+// from a newer game or undo a deliberate clear of the current position.
+let currentRevision = 0
+/** A failed checkpoint keeps its exact payload for retry, even after another game is opened. */
+export function checkpoint(sgf: string, entry: Entry, current: Current | null): Promise<void> {
+  if (!writable(entry.id)) return Promise.resolve()
+  const key = 'game:' + entry.id, valid = guard(entry.id), revision = ++currentRevision
+  const save = () => write(entry.id, sgf, entry, revision === currentRevision ? current : undefined).then(() => {
+    pendingSave(key)
+    if (revision === currentRevision) pendingSave('current')
+  }, e => {
+    if (valid()) pendingSave(key, save)
+    throw e
+  })
+  return save()
 }
 /** Merges fields into a stored entry (memory score, counted, rankRead…), loading the index first if needed; unknown ids are ignored. */
 export function patch(id: string, p: Partial<Omit<Entry, 'id'>>): Promise<void> {
@@ -115,6 +162,7 @@ export function remove(id: string): Promise<void> {
   const done = queued(() => call<void>('library_delete', { id })).then(() => {
     incarnations.set(id, (incarnations.get(id) ?? 0) + 1)
     change(id, null)
+    pendingSave('game:' + id)
   }, e => { blocked.delete(id); deletions.forEach(f => f(id, 'failed')); throw e }).finally(() => { removing.delete(id) })
   removing.set(id, done)
   return done
@@ -122,7 +170,18 @@ export function remove(id: string): Promise<void> {
 /** The stored SGF, read after the writes queued before it (a game just kept or saved). */
 export const readQueued = (id: string) => queued(() => read(id))
 export const setSidecar = (id: string, name: string, json: unknown) => writable(id) ? queued(() => call<void>('library_sidecar_write', { id, name, json })) : Promise.resolve()
-export const setCurrent = (c: Current | null) => !c || writable(c.id) ? queued(() => call<void>('library_current_write', { json: c })) : Promise.resolve()
+export function setCurrent(c: Current | null) {
+  if (replacing || (c && !writable(c.id))) return Promise.resolve()
+  const revision = ++currentRevision
+  const save = (): Promise<void> => {
+    if (revision !== currentRevision || (c && !writable(c.id))) { pendingSave('current'); return Promise.resolve() }
+    return queued(() => call<void>('library_current_write', { json: c })).then(() => pendingSave('current'), e => {
+      if (revision === currentRevision) pendingSave('current', save)
+      throw e
+    })
+  }
+  return save()
+}
 
 // ---------- the store (for useSyncExternalStore) ----------
 let entries: Entry[] | null = null // null: not loaded yet
@@ -140,7 +199,16 @@ export const get = () => entries
 /** Loads the index once (again after a failure). */
 export function load(): Promise<Entry[]> {
   if (entries) return Promise.resolve(entries)
-  return loading ??= listAll().then(xs => {
+  return loading ??= listAll().then(async xs => {
+    for (let i = 0; i < xs.length; i++) {
+      const e = xs[i] as Entry & { recoverMetadata?: boolean }
+      if (!e.recoverMetadata) continue
+      try {
+        const g = loadSgf(await read(e.id))
+        const recovered = entryOf(g, { id: e.id, source: e.source, me: 0, date: e.date, ...(e.ogsId && { ogsId: e.ogsId }) })
+        if (writable(e.id) && !early.has(e.id)) { await write(e.id, null, recovered); xs[i] = recovered }
+      } catch { /* an unreadable legacy record remains listed and can still be recovered */ }
+    }
     for (const [id, e] of early) xs = applied(xs, id, e)
     early.clear()
     set(xs)

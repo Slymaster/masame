@@ -3,7 +3,9 @@
 
 import type { Game, Sign, Vertex } from './game'
 import { analysisRules } from './rules'
+import { engineRequest } from './studioMetrics'
 import { LocalizedError } from './i18n'
+import { assistanceTicket, protectedSource, setAssistanceBlocked } from './ogsSafety'
 
 /** Checked per call (not at import) so a browser preview can install a stand-in before opening a view. */
 export const inTauri = () => '__TAURI_INTERNALS__' in window
@@ -47,6 +49,7 @@ function vertex(s: unknown, n: number): Vertex | null | undefined {
 }
 
 export interface Analysis {
+  rootVisits?: number // actual work reported by KataGo, never inferred from the requested budget
   winrate: number // Black's (the engine is started with reportAnalysisWinratesAs=BLACK)
   scoreLead: number // Black's
   topMove: string
@@ -61,8 +64,8 @@ const nums = (v: unknown, len: number): number[] | null =>
 
 /** Engine output is untrusted: keep only well-formed fields of the expected sizes. */
 export function parseAnalysis(raw: unknown, n: number): Analysis {
-  const r = raw as { rootInfo?: { winrate?: unknown; scoreLead?: unknown }; moveInfos?: { move?: unknown; order?: unknown; pv?: unknown; scoreLead?: unknown; visits?: unknown; prior?: unknown }[]; ownership?: unknown; humanPolicy?: unknown }
-  const { winrate, scoreLead } = r?.rootInfo ?? {}
+  const r = raw as { rootInfo?: { winrate?: unknown; scoreLead?: unknown; visits?: unknown }; moveInfos?: { move?: unknown; order?: unknown; pv?: unknown; scoreLead?: unknown; visits?: unknown; prior?: unknown }[]; ownership?: unknown; humanPolicy?: unknown }
+  const { winrate, scoreLead, visits } = r?.rootInfo ?? {}
   if (typeof winrate !== 'number' || typeof scoreLead !== 'number') throw new LocalizedError(d => d.badAnswer)
   const top = Array.isArray(r.moveInfos) ? r.moveInfos.find(m => m?.order === 0) : undefined
   const pv: (Vertex | null)[] = []
@@ -72,6 +75,7 @@ export function parseAnalysis(raw: unknown, n: number): Analysis {
     pv.push(v)
   }
   return {
+    ...typeof visits === 'number' && Number.isSafeInteger(visits) && visits >= 0 && { rootVisits: visits },
     winrate, scoreLead, topMove: typeof top?.move === 'string' ? top.move.toLowerCase() === 'pass' ? 'pass' : top.move : '', pv,
     ownership: nums(r.ownership, n * n), humanPolicy: nums(r.humanPolicy, n * n + 1),
     moves: (Array.isArray(r.moveInfos) ? r.moveInfos : []).flatMap(m => {
@@ -104,6 +108,7 @@ export function positionQuery(game: Game) {
   let at = game.cursor
   while (at > 0 && !cut(at)) at--
   return {
+    ...protectedSource(game) !== null && { _masameLive: true },
     rules: analysisRules(game.info.rules), komi, boardXSize: size, boardYSize: size,
     initialStones: game.boards[at].signMap.flatMap((row, y) => row.flatMap((c, x) => (c ? [[color(c), gtp([x, y], size)]] : []))),
     initialPlayer: color(at ? -game.moves[at - 1].sign : firstSign),
@@ -111,7 +116,28 @@ export function positionQuery(game: Game) {
   }
 }
 
+// Serialize native transitions. No analysis can race a pending unlock, or return across
+// an intervening OGS session even if the player has already switched back to local play.
+let gateUpdate: Promise<void> = Promise.resolve(), gateInitialized = false
+export function blockAssistance(blocked: boolean) {
+  // A webview can reload without restarting the Rust host. Always send its first
+  // state, even if it opens on an independent local board after an interrupted game.
+  if ((!setAssistanceBlocked(blocked) && gateInitialized) || !inTauri()) return
+  gateInitialized = true
+  gateUpdate = gateUpdate.catch(() => {}).then(() => call<void>('ogs_assistance', { blocked }))
+  // The local gate stays closed on failure. A failed unlock is retried at the next query.
+  void gateUpdate.catch(() => {})
+}
 export async function analyze(game: Game, extra: Record<string, unknown>): Promise<Analysis> {
-  const n = game.info.size
-  return parseAnalysis(await call('engine_analyze', { query: { ...positionQuery(game), ...extra } }), n)
+  const ticket = assistanceTicket(game), n = game.info.size
+  const query = { ...positionQuery(game), ...extra }
+  try { await gateUpdate }
+  catch {
+    assistanceTicket(game, ticket)
+    await (gateUpdate = call<void>('ogs_assistance', { blocked: false }))
+  }
+  assistanceTicket(game, ticket)
+  const raw = await engineRequest(() => call('engine_analyze', { query }))
+  assistanceTicket(game, ticket)
+  return parseAnalysis(raw, n)
 }

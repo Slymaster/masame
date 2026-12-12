@@ -1,0 +1,38 @@
+import { useState, type KeyboardEvent } from 'react'
+import { lang, t } from '../i18n'
+import type { Vertex } from '../game'
+import type { Board3DState } from '../board3d/Board3D'
+import { gtp } from '../katago'
+import { isMobile } from '../platform'
+
+export function useKeyboardBoard(state: Board3DState, place: (v: Vertex) => void) {
+  const [cursor, setCursor] = useState<Vertex | null>(null)
+  const n = state.signMap.length, mid = Math.floor((n - 1) / 2)
+  const [x, y] = cursor && cursor.every(i => i < n) ? cursor : [mid, mid]
+  const onKeyDown = (e: KeyboardEvent<HTMLCanvasElement>) => {
+    if (e.altKey || e.metaKey || e.ctrlKey) return
+    const d: Record<string, Vertex> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+    const dir = d[e.key]
+    if (!dir && !['Enter', ' ', 'Escape', 'Home', 'End'].includes(e.key)) return
+    e.preventDefault(); e.stopPropagation()
+    const clamp = (i: number) => Math.min(n - 1, Math.max(0, i))
+    if (dir) setCursor([clamp(x + dir[0]), clamp(y + dir[1])])
+    else if (e.key === 'Home' || e.key === 'End') setCursor([e.key === 'Home' ? 0 : n - 1, y])
+    else if (e.key === 'Escape') e.currentTarget.blur()
+    else if (!e.repeat && state.interactive) place([x, y])
+  }
+  const stone = state.signMap[y][x]
+  const label = stone ? t.color(stone) : lang === 'fr' ? 'vide' : 'empty'
+  const a11y = isMobile ? {} : {
+    tabIndex: 0, role: 'application', onKeyDown,
+    'aria-description': lang === 'fr' ? 'Flèches pour parcourir, Entrée pour jouer, Échap pour quitter le goban.' : 'Arrows to explore, Enter to play, Escape to leave the board.',
+    onFocus: (e: React.FocusEvent<HTMLCanvasElement>) => { if (e.currentTarget.matches(':focus-visible')) setCursor([x, y]) },
+    onBlur: () => setCursor(null),
+    onPointerDown: (e: React.PointerEvent<HTMLCanvasElement>) => { e.currentTarget.blur(); setCursor(null) },
+  }
+  const visible = !!cursor && !isMobile
+  return { a11y, state: visible ? { ...state, frame: [x, y, x, y] as [number, number, number, number] } : state,
+    announcement: !isMobile && <output className="board-cursor" aria-live="polite" aria-atomic="true" hidden={!visible}>
+      {visible && [gtp([x, y], n), label, state.interactive && t.color(state.toPlay)].filter(Boolean).join(' · ')}
+    </output> }
+}

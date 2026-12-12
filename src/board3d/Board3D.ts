@@ -1,3 +1,4 @@
+import { reducedMotion } from '../workspace/comfort'
 // "Atelier vivant": the real-time 3D goban (three.js, WebGL2). Same contract as the Canvas2D BoardView
 // (constructor(canvas, onPlay), update(state), drop(v, c), resize(size), destroy()), so the app can swap renderers.
 // resize(width, height, frame) may also give the board's frame inside the canvas: the scene runs full-bleed, the board
@@ -7,6 +8,7 @@
 // the parts that would need a TSL rewrite.
 
 import * as THREE from 'three'
+import { recordFrame } from '../studioMetrics'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -24,7 +26,7 @@ import type { StoneSet } from './stoneSets'
 import { groundY, legInset, shapeOf, TABLE, KAYA, woodOf, type GobanShape, type ShapeData, type Wood, type WoodData } from './gobans'
 import { centreShift } from '../board/frame'
 import { drawBlurred } from '../board/canvasBlur'
-import { ambientOn, dofShare, AMBIENT_FPS, bowlHeap, clampOrbit, dims, DROP_MS, dropPose, dropStones, FOV, Governor, gx, gz, HOME, hoshiStep, jitter, LOOKS, orbitEye, panBy, pickPoint, qualityLadder, seatHeight, settle, SLIDE_MM, stepOrbit, SX, SZ, TGT_Y, TOD, seasonTod, wheelIntent, zoomAt, type Ground, type Look, type Orbit, type Placed, type Quality, type Rest, type TimeName, type Tod, type WheelIntent, ZOOM_MM, skipPinchWheel } from './logic'
+import { ambientOn, contactAt, dofShare, AMBIENT_FPS, bowlHeap, clampOrbit, dims, DROP_MS, dropPose, dropStones, FOV, Governor, gx, gz, HOME, hoshiStep, jitter, LOOKS, orbitEye, panBy, pickPoint, qualityLadder, seatHeight, settle, SLIDE_MM, stepOrbit, SX, SZ, TGT_Y, TOD, seasonTod, wheelIntent, zoomAt, type Ground, type Look, type Orbit, type Placed, type Quality, type Rest, type TimeName, type Tod, type WheelIntent, ZOOM_MM, skipPinchWheel } from './logic'
 import { StoneSound } from './sound3d'
 import { SCENES, type Scene, type SceneCtx, type SceneGround } from './scenes'
 import { disposeKit, ghostOf, markerGeo, pendingOf, seeded, stoneKit, stoneLayer, type StoneKit } from './stones'
@@ -464,7 +466,7 @@ export class Board3D {
     }
     this.sound.preload()
     canvas.style.opacity = '0'
-    canvas.style.transition = this.reducedMotion.matches ? '' : 'opacity .6s ease'
+    canvas.style.transition = reducedMotion(this.reducedMotion) ? '' : 'opacity .6s ease'
     this.setup()
     if (this.opts.stones !== 'japonaise') this.applyStones()
     this.applyWood()
@@ -966,7 +968,7 @@ export class Board3D {
     this.onFallback(r)
   }
 
-  private instant() { return this.reducedMotion.matches }
+  private instant() { return reducedMotion(this.reducedMotion) }
 
   /** The hour's light for a décor: "Auto" follows the clock and the season, the presets are fixed. */
   private todFor(decor: Decor): Tod {
@@ -1504,19 +1506,19 @@ export class Board3D {
       if (aoA > 0 && na < 420) {
         const q = s.R * 2 * AO_K * aoS, black = s.c === 1
         _m.compose(_v.set(sx, 0, sz), _q.identity(), _s.set(q, 1, q))
-        this.ao.setMatrixAt(na, _m); this.ao.instanceColor!.setXYZ(na++, aoA * (black ? AO_PEAK_BLACK : AO_PEAK_WHITE), aoA * (black ? AO_LINE_BLACK : AO_LINE_WHITE), 1)
+        this.ao.setMatrixAt(na, _m); this.ao.instanceColor!.setXYZ(na++, aoA * (black ? AO_PEAK_BLACK : AO_PEAK_WHITE), aoA * (y > 0 ? contactAt(y / 12).rim : 1) * (black ? AO_LINE_BLACK : AO_LINE_WHITE), 1)
       }
     }
     for (const s of this.stones.values()) {
       // the only motion: the new stone's last 12 mm, its shadow tightening as it comes down, then a 1 mm slide into place
       const P = dropPose(now - s.t0), a = s.seed * 43.98 // a direction of its own per stone
       if (!s.landed && now - s.t0 >= DROP_MS) this.contact(s)
-      const y = s.landed ? 0 : P.y, k = s.landed ? 1 : P.k, sl = s.still ? 0 : s.landed ? P.slide * SLIDE_MM : SLIDE_MM
+      const y = s.landed ? 0 : P.y, ao = y > 0 ? contactAt(y / 12) : null, sl = s.still ? 0 : s.landed ? P.slide * SLIDE_MM : SLIDE_MM
       if (!s.landed || sl > 0) busy = true
       let dim = false
       if (s.p >= 0 && counting?.dead[s.y]?.[s.x]) dim = true
       else if (s.p >= 0 && own && Math.sign(own[s.p]) === -s.c && sstep(0.4, 0.9, Math.abs(own[s.p])) > 0.5) dim = true // KataGo expects it captured
-      put(s, y, dim ? 0.6 : 0.25 + 0.75 * k, 1.45 - 0.45 * k, dim, s.tx + sl * Math.cos(a), s.tz + sl * Math.sin(a))
+      put(s, y, dim ? 0.6 : ao?.strength ?? 1, ao?.scale ?? 1, dim, s.tx + sl * Math.cos(a), s.tz + sl * Math.sin(a))
     }
     this.layerB.count = nb; this.layerW.count = nw; this.dimB.count = db; this.dimW.count = dw; this.ao.count = na
     for (const L of [this.layerB, this.layerW, this.dimB, this.dimW]) { L.instanceMatrix.needsUpdate = true; L.geometry.attributes.aSeed.needsUpdate = true }
@@ -1799,6 +1801,7 @@ export class Board3D {
     if (amb) { const dt = this.ambLast ? Math.min(now - this.ambLast, 100) / 1000 : 0; this.ambT += dt; this.sceneOn?.s.update(dt, this.ambT); this.stoneTime.value = this.ambT; this.ambLast = now } else this.ambLast = 0
     this.render()
     if (this.drawFade(now)) busy = true
+    recordFrame('3D', now, busy, amb)
     this.lastFrame = busy ? now : 0
     if (busy) this.invalidate()
     else if (amb) { this.ambWait = true; this.raf = requestAnimationFrame(t => this.frame(t)) }

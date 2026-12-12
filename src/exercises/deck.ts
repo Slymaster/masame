@@ -1,3 +1,4 @@
+import { readPortable, writePortable } from '../profileSave'
 // Exercises from your own games: each review's key moments become cards (FSRS, as the joseki), and the scan's leads say
 // where you lose your points. Pure, plus load/save in localStorage like the joseki progress.
 import { parseVertex, stringifyVertex } from '@sabaki/sgf'
@@ -172,7 +173,7 @@ const isGame = (g: unknown) => obj(g) && typeof g.k === 'string' && num(g.t) && 
 
 export function load(st: Storage = localStorage): StoredDeck {
   let raw: string | null = null
-  try { raw = st.getItem(KEY) } catch { return { p: emptyDeck(), readOnly: false } } // storage disabled
+  try { raw = readPortable(st, KEY) } catch { return { p: emptyDeck(), readOnly: false } } // storage disabled
   if (raw === null) return { p: emptyDeck(), readOnly: false }
   try {
     const j = JSON.parse(raw)
@@ -194,5 +195,5 @@ export function load(st: Storage = localStorage): StoredDeck {
 
 export function save(s: StoredDeck, st: Storage = localStorage) {
   if (s.readOnly) return
-  try { st.setItem(KEY, JSON.stringify(s.p)) } catch { /* private mode: this session only */ }
+  writePortable(st, KEY, JSON.stringify(s.p))
 }

@@ -1,0 +1,123 @@
+"""Vanilla Vite, no real profiles. Pass a URL, optionally --webkit or --3d."""
+import json
+import sys
+from playwright.sync_api import sync_playwright, expect
+
+URL = next((v for v in sys.argv[1:] if v.startswith("http")), "http://127.0.0.1:1420")
+MODE = "3d" if "--3d" in sys.argv else "2d"
+
+
+def point(page, x, y):
+    canvas = page.locator("canvas")
+    xy = canvas.evaluate("""async(c,[x,y])=>{
+      if(c.dataset.r==='3d') { const p=window.__badukView.debug.project(x,y); return {x:p[0],y:p[1]} }
+      const {geom}=await import('/src/board/BoardView.ts')
+      const g=geom(c.clientWidth,window.__badukState.signMap.length,true,devicePixelRatio)
+      return {x:g.P[x],y:g.P[y]}
+    }""", [x, y])
+    canvas.click(position=xy)
+
+
+def exercise(browser):
+    errors = []
+    page = browser.new_page(viewport={"width": 1200, "height": 800}, reduced_motion="reduce")
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    # Reproducible simulator replies for an original 9x9 teaching example. No strength claim.
+    record = "(;FF[4]GM[1]SZ[9]RU[Japanese]KM[6.5];B[cf];W[df];B[dg];W[gg];B[ef];W[fc])"
+    def reply(lead, n):
+        return {"ok": {"rootInfo": {"winrate": 0.5, "visits": n, "scoreLead": lead},
+                       "moveInfos": [{"move": "H8", "order": 0, "pv": ["H8"]}]}}
+    commands = {"take_opened": {"ok": {"name": "lesson.sgf", "text": record}},
+                "networks_state": {"ok": {"active": "test-net", "human": "human", "installed": []}},
+                "engine_status": {"ok": {"state": "ready"}},
+                "engine_analyze": [reply(-2, 100), reply(1, 100), reply(-3, 400), reply(1, 400)]}
+    settings = {"renderer": MODE, "opponent": "human", "coords": True, "autoUpdate": False}
+    page.add_init_script("localStorage.setItem('baduk.settings'," + json.dumps(json.dumps(settings)) + ");"
+                         "sessionStorage.setItem('baduk.devMock'," + json.dumps(json.dumps({"commands": commands})) + ");")
+    page.goto(URL)
+    board = page.locator("canvas")
+    bar = page.locator(".workspaces button")
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+    def ready():
+        expect(page.get_by_role("slider", name="History")).to_have_value("6")
+        if MODE == "3d":
+            page.wait_for_function("document.querySelector('canvas[data-r=\"3d\"]')?.style.opacity === '1'", timeout=90000)
+    ready()
+    original = page.evaluate("window.__badukState.signMap")
+    page.keyboard.press("Tab")
+    expect(board).to_be_focused()
+    page.keyboard.press("ArrowLeft")
+    expect(page.locator(".board-cursor")).to_contain_text("D5")
+    page.keyboard.press("Escape")
+    page.keyboard.press("q")
+    expect(page.locator(".card")).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(page.locator(".card")).to_be_visible()
+    bar.nth(2).click()
+    point(page, 3, 4)
+    point(page, 4, 3)
+    expect(page.locator(".folio")).to_contain_text("KataGo favours B")
+    page.get_by_text("Inspect evidence").click()
+    expect(page.locator(".folio")).to_contain_text("400")
+    button("Explore A").click()
+    expect(page.get_by_role("slider", name="Study position")).to_have_value("7")
+    note = page.locator("textarea")
+    note.fill("Étude D5 ] 星")
+    note.press("Escape")
+    button("Undo").click()
+    expect(note).to_have_value("")
+    button("Redo").click()
+    expect(note).to_have_value("Étude D5 ] 星")
+    bar.first.click()
+    expect(page.get_by_role("slider", name="History")).to_have_value("6")
+    assert page.evaluate("window.__badukState.signMap") == original
+    page.reload()
+    ready()
+    bar.nth(1).click()
+    expect(note).to_have_value("Étude D5 ] 星")
+    bar.nth(3).click()
+    page.get_by_text("First steps", exact=True).first.click()
+    for points in [[(3, 5)], [(3, 4), (3, 6)], [(3, 4)], [(3, 4)], [(1, 1)]]:
+        for v in points:
+            point(page, *v)
+        button("Continue").click()
+    button("Pass").click()
+    button("27").click()
+    expect(page.locator(".folio")).to_contain_text("nine points each")
+    button("18").click()
+    button("Continue").click()
+    for v in [(2, 5), (3, 6), (4, 5), (3, 4)]:
+        point(page, *v)
+    expect(button("Play on 9 × 9")).to_be_visible()
+    assert page.evaluate("window.__badukState.captures.black") == 1
+    assert page.evaluate("window.__badukMock.calls.filter(c=>c.cmd==='engine_analyze').length") == 0
+    assert not errors, errors
+    page.close()
+    print("Keyboard, silence, A/B, independent study, SGF notes, resume, six lessons and guided game passed", MODE)
+
+
+def phones(browser):
+    for ua in ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", "Mozilla/5.0 (Linux; Android 15)"]:
+        page = browser.new_page(viewport={"width": 390, "height": 820}, is_mobile=True, has_touch=True, user_agent=ua)
+        page.goto(URL)
+        expect(page.locator("canvas")).to_have_attribute("data-r", "2d")
+        expect(page.locator(".workspaces")).to_have_count(0)
+        expect(page.locator(".doors button")).to_have_count(4)
+        page.wait_for_function("window.__badukState?.signMap.length === 19")
+        cell = page.locator("canvas")
+        cell.tap()
+        cell.tap()
+        page.wait_for_function("window.__badukState.signMap[9][9] !== 0")
+        page.close()
+    print("Mobile viewport and tap confirmation passed on both user agents")
+
+
+if __name__ == "__main__":
+    with sync_playwright() as p:
+        browser = p.webkit.launch() if "--webkit" in sys.argv else p.chromium.launch(
+            args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
+        exercise(browser)
+        if MODE == "2d":
+            phones(browser)
+        browser.close()

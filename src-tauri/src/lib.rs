@@ -275,6 +275,10 @@ fn ensure_engine(app: &AppHandle, s: &App) -> Res<()> {
     }
 }
 
+/// Available immediately, including when DNS or the remote catalogue is slow.
+#[tauri::command]
+fn networks_presets() -> Vec<Entry> { networks::catalog(&[]) }
+
 #[tauri::command]
 async fn networks_catalog(app: AppHandle, s: State<'_, App>) -> Res<Value> {
     let cache = data_dir(&app)?.join("catalog.json");
@@ -404,9 +408,12 @@ fn engine_stop(s: State<'_, App>) { s.engine.stop() }
 
 /// One analysis query (positions are built by the frontend); starts or restarts the engine as needed.
 #[tauri::command]
-async fn engine_analyze(app: AppHandle, s: State<'_, App>, query: Value) -> Res<Value> {
+async fn engine_analyze(app: AppHandle, s: State<'_, App>, mut query: Value) -> Res<Value> {
+    let ticket = s.ogs.guard_query(&mut query)?;
     ensure_engine(&app, &s)?;
-    s.engine.analyze(query).await
+    let reply = s.engine.analyze(query).await?;
+    s.ogs.guard_reply(ticket)?;
+    Ok(reply)
 }
 
 /// Opens one of a few fixed pages (credits) in the default browser; the webview never passes a URL.
@@ -470,6 +477,7 @@ async fn update_install(app: AppHandle, s: State<'_, App>) -> Res<()> {
             }
         }, || {}).await.map_err(|e| e.to_string())?;
         let _ = app.emit("update-installing", ()); // downloaded and verified (also when the size was unknown)
+        flush_library(&app).await.map_err(|_| "library flush failed".to_owned())?;
         s.engine.prepare_update().await.map_err(|e| format!("{e:?}"))?;
         #[cfg(windows)]
         startup::record("update verified; engine exited; handing installer over");
@@ -479,6 +487,7 @@ async fn update_install(app: AppHandle, s: State<'_, App>) -> Res<()> {
     match r {
         Ok(()) => { app.request_restart(); Ok(()) }
         Err(e) => {
+            let _ = app.emit("library-resume", ());
             s.engine.cancel_update();
             #[cfg(windows)]
             startup::record("update failed; installation not completed");
@@ -607,14 +616,50 @@ fn take_opened(opened: State<'_, OpenedFiles>) -> Res<Option<Opened>> {
     Ok(Some(Opened { name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(), text: read_sgf(&path)? }))
 }
 
-static FLUSHED: AtomicBool = AtomicBool::new(false); // the close's library flush was asked (once)
-const FLUSH_WAIT: Duration = Duration::from_millis(300);
-/// Quitting (⌘Q, or the last window gone): the page writes its pending library change first, then the app exits.
+// Closing or installing an update requires a positive acknowledgement from the
+// WebView after its debounced checkpoint and every earlier native write complete.
+type FlushReply = tokio::sync::oneshot::Sender<bool>;
+#[derive(Default)]
+struct FlushState {
+    next: std::sync::atomic::AtomicU64,
+    pending: Mutex<Option<(u64, FlushReply)>>,
+    closing: AtomicBool,
+}
+
+#[tauri::command]
+fn library_flush_ack(state: State<'_, FlushState>, ticket: u64, ok: bool) {
+    let mut slot = state.pending.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.as_ref().is_some_and(|(id,_)| *id == ticket) {
+        if let Some((_,tx)) = slot.take() { let _ = tx.send(ok); }
+    }
+}
+
+async fn flush_library(app: &AppHandle) -> Res<()> {
+    let state = app.state::<FlushState>();
+    let ticket = state.next.fetch_add(1, Ordering::SeqCst) + 1;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    {
+        let mut slot = state.pending.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.is_some() { return Err(Failure::new("library_busy")) }
+        *slot = Some((ticket,tx));
+    }
+    let ok = app.emit("library-flush", ticket).is_ok()
+        && matches!(tokio::time::timeout(Duration::from_secs(15), rx).await, Ok(Ok(true)));
+    if ok { return Ok(()) }
+    let mut slot = state.pending.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.as_ref().is_some_and(|(id,_)| *id == ticket) { slot.take(); }
+    Err(Failure::new("library_io"))
+}
+
 fn quit(app: &tauri::AppHandle) {
-    if FLUSHED.swap(true, Ordering::SeqCst) { return app.exit(0) }
-    let _ = app.emit("library-flush", ());
+    if app.state::<FlushState>().closing.swap(true, Ordering::SeqCst) { return }
     let app = app.clone();
-    std::thread::spawn(move || { std::thread::sleep(FLUSH_WAIT); app.exit(0) });
+    tauri::async_runtime::spawn(async move {
+        if flush_library(&app).await.is_ok() { app.exit(0); return }
+        let _ = app.emit("library-resume", ());
+        let _ = app.emit("library-save-error", ());
+        app.state::<FlushState>().closing.store(false, Ordering::SeqCst);
+    });
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -624,7 +669,7 @@ pub fn run() {
     startup::init(&context.config().identifier, &context.package_info().version.to_string());
     let builder = tauri::Builder::default()
         .manage(OpenedFiles(Mutex::new(arg_files(std::env::args_os(), &std::env::current_dir().unwrap_or_default()))));
-    // Linux has no single instance (the plugin needs zbus, see keyring in Cargo.toml): a second launch opens its own window.
+    // Windows forwards a second launch. A process lock below protects the data on every desktop.
     #[cfg(windows)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
         queue_opened(app, arg_files(argv, Path::new(&cwd)));
@@ -636,6 +681,8 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_opener::init());
     let builder = builder
         .manage(library::Library::default())
+        .manage(library::Preview::default())
+        .manage(FlushState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .setup(|app| {
@@ -643,6 +690,13 @@ pub fn run() {
             startup::record("setup entered");
             #[cfg(target_os = "android")]
             init_tls();
+            #[cfg(desktop)]
+            {
+                // The OS releases the lock on normal exit and on process termination.
+                let lease = library::lease(app.handle()).map_err(|_| std::io::Error::other(
+                    "Masame cannot open the profile. Close any other Masame window and check the data folder. / Fermez toute autre fenêtre de Masame et vérifiez le dossier du profil."))?;
+                app.manage(lease);
+            }
             let h = app.handle().clone();
             let mut engine = Engine::new(move |ev, payload| { let _ = h.emit(ev, payload); });
             if let Ok(d) = data_dir(app.handle()) { engine = engine.with_log(d.join(ENGINE_LOG)) }
@@ -681,14 +735,16 @@ pub fn run() {
             let _ = payload;
         })
         .invoke_handler(tauri::generate_handler![
-            networks_catalog, networks_state, network_verify, network_download, network_cancel, network_delete, network_set_active,
+            networks_presets, networks_catalog, networks_state, network_verify, network_download, network_cancel, network_delete, network_set_active,
             engine_status, engine_start, engine_stop, engine_analyze, engine_log_tail, open_link, set_language, set_menu_enabled, take_opened,
             #[cfg(desktop)] update_check, #[cfg(desktop)] update_install, #[cfg(desktop)] print_page,
-            ogs::ogs_login, ogs::ogs_login_cancel, ogs::ogs_token, ogs::ogs_logout, ogs::ogs_rating_history,
+            ogs::ogs_login, ogs::ogs_login_cancel, ogs::ogs_token, ogs::ogs_logout, ogs::ogs_rating_history, ogs::ogs_assistance,
             library::library_list, library::library_read, library::library_write, library::library_delete,
             #[cfg(desktop)] hand::hand_bytes,
             library::library_sidecar_read, library::library_sidecar_write, library::library_current_read, library::library_current_write,
-            library::library_admit
+            library::library_admit, library::library_checkpoint, library_flush_ack,
+            library::profile_status, library::profile_pending, library::profile_finish, library::profile_daily,
+            library::profile_export, library::profile_preview, library::profile_cancel, library::profile_apply
         ])
         .build(context);
     let application = match application {
@@ -706,15 +762,13 @@ pub fn run() {
     application.run(|app, ev| match ev {
             #[cfg(windows)]
             RunEvent::Ready => startup::record("event loop ready"),
-            // Closing the window or quitting: the page writes its pending library change first (the shown game's last
-            // move, its clock), then we close. shortcut: a fixed wait, not an answer from the page; fine for two small files.
-            RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } if !FLUSHED.swap(true, Ordering::SeqCst) => {
+            #[cfg(desktop)]
+            RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { api, .. }, .. } => {
                 api.prevent_close();
-                let _ = app.emit("library-flush", ());
-                let app = app.clone();
-                std::thread::spawn(move || { std::thread::sleep(FLUSH_WAIT); if let Some(w) = app.get_webview_window(&label) { let _ = w.destroy(); } });
+                quit(app);
             }
-            RunEvent::ExitRequested { code: None, api, .. } if !FLUSHED.load(Ordering::SeqCst) => { api.prevent_exit(); quit(app) }
+            #[cfg(desktop)]
+            RunEvent::ExitRequested { code: None, api, .. } => { api.prevent_exit(); quit(app) }
             RunEvent::Exit => app.state::<App>().engine.kill(),
             #[cfg(target_os = "macos")]
             RunEvent::Opened { urls } => queue_opened(app, urls.iter().filter_map(url_file).collect()),

@@ -1,0 +1,74 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { lang } from './i18n'
+import { heapMiB, studioMeter } from './studioMetrics'
+import { onMixerChange, readMixer, setVolume } from './studioSound'
+
+const copy = {
+  fr: {
+    title: 'Son et performances', stones: 'Pierres et bols', ambient: 'Ambiance', measures: 'Mesures locales',
+    idle: 'Sans nouvelle image', moving: 'Mouvement', background: 'Décor animé', fps: 'im/s', pending: 'En cours',
+    query: 'Réponse de KataGo', engine: 'Durée avec requête en cours', errors: 'Échecs', reset: 'Réinitialiser les mesures',
+    heap: 'Mémoire JavaScript', unavailable: 'Indisponible', wait: 'En attente de mesures',
+    caption: 'Le p95 est le délai sous lequel se situent 95 % des intervalles mesurés. Les pauses entre deux coups sont exclues. La mémoire du moteur et du GPU est exclue.',
+    on: 'Avec KataGo', off: 'Sans KataGo', thinking: 'Calcul en cours', high: 'Si les mouvements sont saccadés, essaie de couper la profondeur de champ ou de passer en 2D.',
+    hint: 'Le son général et les ambiances doivent aussi être activés.', unit: 'Mio',
+  },
+  en: {
+    title: 'Sound and performance', stones: 'Stones and bowls', ambient: 'Ambience', measures: 'Local measurements',
+    idle: 'Time since last still frame', moving: 'Motion', background: 'Moving scenery', fps: 'fps', pending: 'In flight',
+    query: 'KataGo response', engine: 'Time with a request in flight', errors: 'Failures', reset: 'Reset measurements',
+    heap: 'JavaScript heap', unavailable: 'Unavailable', wait: 'Waiting for samples',
+    caption: 'The p95 is the time within which 95% of the measured intervals fall. Pauses between moves are excluded. Memory excludes KataGo and the GPU.',
+    on: 'With KataGo', off: 'Without KataGo', thinking: 'Thinking', high: 'If movements stutter, try disabling depth of field or switching to 2D.',
+    hint: 'Master sound and ambience must also be switched on.', unit: 'MiB',
+  },
+}
+
+const current = () => studioMeter.snapshot(performance.now())
+
+export function StudioControls({ thinking }: { thinking: boolean }) {
+  const d = copy[lang] ?? copy.en
+  const mixer = useSyncExternalStore(onMixerChange, readMixer)
+  const [expanded, setExpanded] = useState(false)
+  const [show, setShow] = useState(false)
+  const [metrics, report] = useState(current)
+  useEffect(() => {
+    if (!show || !expanded) return
+    report(current())
+    const id = setInterval(() => { if (!document.hidden) report(current()) }, 1000)
+    return () => clearInterval(id)
+  }, [show, expanded])
+  const heap = heapMiB()
+  const number = (value: number) => value.toLocaleString(lang, { maximumFractionDigits: 1 })
+  const timing = (m: typeof metrics.motion, rate = true) => m.p95 === null || !m.rate ? d.wait :
+    `${rate ? number(m.rate) + ' ' + d.fps + ' · ' : ''}p95 ${number(m.p95)} ms · n=${m.n}`
+  return <details onToggle={e => { if (e.target === e.currentTarget) setExpanded(e.currentTarget.open) }}>
+    <summary style={{ cursor: 'pointer' }}>{d.title}</summary>
+    {(['stones', 'ambient'] as const).map(k =>
+      <label key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(8em,1fr) minmax(64px,1fr) 3.5em', gap: 10, alignItems: 'center', padding: '6px 0' }}>
+        {d[k]}<input aria-label={d[k]} type="range" min={0} max={100} step={1} value={mixer[k]}
+          style={{ minWidth: 0, width: '100%', accentColor: '#95613c' }} onChange={e => setVolume(k, Number(e.currentTarget.value))} />
+        <span style={{ textAlign: 'right' }}>{mixer[k]} %</span>
+      </label>)}
+    <p className="quiet">{d.hint}</p>
+    <details onToggle={e => setShow(e.currentTarget.open)}>
+      <summary style={{ cursor: 'pointer' }}>{d.measures}</summary>
+      {show && <>
+        <p className="quiet" style={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1.8 }}>
+          {metrics.renderer && `${metrics.renderer} · `}{d.moving} · {timing(metrics.motion)}<br />
+          {d.background} · {timing(metrics.ambient)}<br />
+          {d.idle} · {metrics.idleMs === null ? '—' : number(metrics.idleMs / 1000) + ' s'}<br />
+          {d.on} · {timing(metrics.parallel)}<br />
+          {d.off} · {timing(metrics.alone)}<br />
+          {d.query} · {timing(metrics.latency, false)}<br />
+          {d.pending} · {metrics.pending}{thinking && ` · ${d.thinking}`} · {d.errors} · {metrics.errors}<br />
+          {d.engine} · {number(metrics.busyMs / 1000)} s<br />
+          {d.heap} · {heap === null ? d.unavailable : `${number(heap)} ${d.unit}`}
+        </p>
+        {metrics.renderer === '3D' && metrics.motion.n >= 60 && (metrics.motion.p95 ?? 0) > 25 && <p className="say">{d.high}</p>}
+        <p className="quiet">{d.caption}</p>
+        <button className="link" onClick={() => { studioMeter.reset(); report(current()) }}>{d.reset}</button>
+      </>}
+    </details>
+  </details>
+}

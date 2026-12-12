@@ -1,4 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { Help } from './workspace/Help'
+import { StudioControls } from './StudioControls'
+import { ProfilePanel, SaveWarning } from './ProfilePanel'
+import { writePortable } from './profileSave'
+import { useWorkspace, WorkspaceBar } from './workspace/useWorkspace'
+import { useKeyboardBoard } from './workspace/keyboard'
+import { applyComfort, preferences, reducedMotion } from './workspace/comfort'
+import { PracticePlan } from './today/PracticePlan'
+import { progress as firstStepsProgress } from './workspace/firstSteps'
+import './workspace/atelier.css'
 import { BoardView } from './board/BoardView'
 import { Ambience } from './board3d/ambience'
 import { centreShift } from './board/frame'
@@ -22,6 +32,10 @@ import { Seg } from './Seg'
 import { Gallery } from './Gallery'
 import { Switch } from './Switch'
 import * as ogs from './ogs'
+import { blockAssistance } from './katago'
+import { confirmFinished, protectGame, protectedSource, settledResult } from './ogsSafety'
+import { ogsText } from './ogsText'
+import { recoverFinished, startRecovery } from './ogsRecovery'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { Timeline } from './Timeline'
@@ -136,11 +150,14 @@ function webgl2() {
 /** What App drives, whichever renderer is mounted: the Canvas2D BoardView ("light") or the lazily loaded Board3D. */
 type View = { update(s: Board3DState): void; drop(v: Vertex, c: Sign): void; overGrid(e: MouseEvent): boolean; pass?(c: Sign): void; shake?(v: Vertex, c: Sign): void; resetCamera?(): void; snapshot?(): Promise<Blob | null>; destroy(): void }
 
-function Goban({ state, onPlay, onBrowse, view, mode, options, thinking, onFallback, inert, children }: {
+function Goban({ state: raw, onPlay, onBrowse, view, mode, options, thinking, onFallback, inert, children }: {
   state: Board3DState; onPlay: (v: Vertex) => boolean; onBrowse?: (direction: -1 | 1) => void; view: React.RefObject<View | null>
   mode: Renderer; options: Board3DOptions; thinking: boolean; onFallback: (r: FallbackReason) => void; inert?: boolean; children?: React.ReactNode
 }) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), three = useRef<Board3D | null>(null)
+  const { a11y, state, announcement } = useKeyboardBoard(raw, v => {
+    if (onPlay(v)) view.current?.drop(v, raw.toPlay)
+  })
   const latest = useRef({ onPlay, onBrowse, onFallback, state, options, thinking })
   latest.current = { onPlay, onBrowse, onFallback, state, options, thinking }
   useEffect(() => {
@@ -188,7 +205,7 @@ function Goban({ state, onPlay, onBrowse, view, mode, options, thinking, onFallb
     b?.setStones(isMobile ? 'japonaise' : options.stones); b?.setWood(isMobile ? 'kaya' : options.wood ?? 'kaya')
   }, [mode, view, options.stones, options.wood])
   // a fresh canvas per renderer: one canvas can't hold both a 2D and a WebGL context
-  return <div className="board-wrap" ref={wrap} inert={inert}><canvas key={mode} ref={canvas} data-r={mode} aria-label={t.boardLabel(state.signMap.length)} />{children}</div>
+  return <div className="board-wrap" ref={wrap} inert={inert}><canvas key={mode} {...a11y} ref={canvas} data-r={mode} aria-label={t.boardLabel(state.signMap.length)} />{announcement}{children}</div>
 }
 
 /** The signed-in OGS player's colour in an imported game, by name (OGS writes usernames in PB/PW). */
@@ -241,9 +258,13 @@ export function App() {
   // the language lives in the settings; t is switched before the render that uses it
   const [settings, setSettings] = useState(() => { const s = loadSettings(); setLang(s.lang); return s })
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings(s => ({ ...s, [k]: v }))
+  const [comfort, setComfort] = useState(preferences)
+  const [silent, setSilent] = useState(false)
+  const fr = settings.lang === 'fr'
+  useLayoutEffect(() => { applyComfort(comfort) }, [comfort])
   const coords = settings.coords
   const toggleCoords = () => setSettings(s => ({ ...s, coords: !s.coords }))
-  useEffect(() => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)) } catch { /* private mode */ } }, [settings])
+  useEffect(() => { try { writePortable(localStorage, SETTINGS_KEY, JSON.stringify(settings)) } catch { /* private mode */ } }, [settings])
 
   // the current match against the bot (null = two players), the results by line (keyed by its leaf), the bot's winrates for resigning
   // ritual: the daily 9×9, which never moves the AI level; era: a Master of that year (no auto-adjust); mentor: a lesson (no rank, no auto-adjust)
@@ -262,7 +283,8 @@ export function App() {
   const [online, setOnline] = useState<ogs.Followed | null>(null)
   const leaveOnline = useRef<(() => void) | null>(null)
   const [search, setSearch] = useState<{ size: number; speed: ogs.Speed } | null>(null)
-  const [joining, setJoining] = useState(false) // followed, its first gamedata not here yet
+  const [joiningId, setJoiningId] = useState<number | null>(null) // followed, its first gamedata not here yet
+  const joining = joiningId !== null
   const searching = useRef<(() => void) | null>(null) // cancels the pending automatch
   const ogsStatus = useSyncExternalStore(ogs.onStatus, ogs.getStatus)
   // a live challenge sent and not answered yet (its keepalive and wait stopped by stop), a game started meanwhile elsewhere
@@ -274,7 +296,7 @@ export function App() {
   useEffect(() => { if (!isMobile) ogs.startBackground() }, []) // OGS on phones: v1.1
   const [session2d, setSession2d] = useState(false) // 2D after a WebGL context loss, for this session only
   const renderer: Renderer = session2d || isMobile ? '2d' : settings.renderer // phones: 2D only until v1.1
-  const panelHidden = settings.panelHidden && !isMobile // phones: the card is the only place for the game's controls
+  const panelHidden = (settings.panelHidden || silent) && !isMobile // phones: the card is the only place for the game's controls
   const [fullscreen, setFullscreen] = useFullscreen()
   useEffect(() => { requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.dataset.ready = '' })) }, [])
   // counting phase after two passes: which stones are dead (suggested by KataGo, toggled by the player)
@@ -336,14 +358,14 @@ export function App() {
   // (handWanted); the bot's moves use it in Contemplation (see botTurn)
   const handRef = useRef<OpponentHand | null>(null)
   const handReady = settings.opponentHand && !isMobile && renderer === '3d'
-  const handNeeded = handWanted({ ...settings, mobile: isMobile, renderer, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches })
+  const handNeeded = handWanted({ ...settings, mobile: isMobile, renderer, reducedMotion: reducedMotion(matchMedia('(prefers-reduced-motion: reduce)')) })
   useEffect(() => { if (handNeeded) loadHand().then(h => { handRef.current = h }, e => console.error('hand', e)) }, [handNeeded])
   const handOn = handReady && settings.camera === 'contemplation'
   const handOnRef = useRef(handOn)
   handOnRef.current = handOn
   useEffect(() => { if (!handOn) handRef.current?.stop() }, [handOn]) // Study or the option off: put away at once (a pending move then lands on time)
   /** The hand may play the bot's next move: the option ready, Contemplation, motion allowed, a Board3D mounted. */
-  const handPlays = () => handOnRef.current && !!view.current && 'setHand' in view.current && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const handPlays = () => handOnRef.current && !!view.current && 'setHand' in view.current && !reducedMotion(matchMedia('(prefers-reduced-motion: reduce)'))
 
   // Updates: a silent check at launch (at most daily, unless turned off), a manual one, install on click only.
   const [version, setVersion] = useState('')
@@ -383,13 +405,27 @@ export function App() {
   const changed = () => { setNote(null); setBotError(null); rerender() }
   const atEnd = game.cursor === game.moves.length
   // OGS forbids engine help in an ongoing game: no KataGo query of any kind until it is finished (nor while joining one: `joining`)
-  const ongoing = !!online && online.phase !== 'finished'
+  const ongoing = !!online && (online.phase !== 'finished' || !online.result)
+  const copySource = protectedSource(game)
+  const assistanceBlocked = ongoing || joining || copySource !== null
+  const onlineInputLocked = joining || (!!online && (ogsStatus !== 'online' || !!online.syncing || !!online.pending))
+  useLayoutEffect(() => { blockAssistance(assistanceBlocked) }, [assistanceBlocked])
+  const checkCopy = async () => {
+    if (!copySource || online || joining || isMobile) return
+    try {
+      const info = await ogs.gameInfo(copySource)
+      if (currentBoard.current !== game) return
+      if (info.ended && confirmFinished(game, info.id)) {
+        changed(); setNote(short(() => ogsText().done))
+      } else setNote(short(() => ogsText().active))
+    } catch (e) { if (currentBoard.current === game) setNote(d => failureText(e, d)) }
+  }
   const myGame = ongoing && online.me !== 0 ? online : null // an unfinished OGS game I play
   const opponent = online && online.me !== 0 ? online.players[online.me === 1 ? 'white' : 'black'] : null
   // The trainers borrow the board and the card, one at a time; the game waits underneath, untouched. A new activity (a
   // takeover of the same shape as useJoseki/useExercises) plugs in at four places: its name in Panel, its hook in
   // `trainers` below, its row in the Learn sheet's `decks`, and its command in `commands` (menu ids: src/menu.ts).
-  type Panel = 'joseki' | 'fuseki' | 'exercises' | 'count' | 'memory' | 'editor' | 'classics'
+  type Panel = 'study' | 'compare' | 'guide' | 'joseki' | 'fuseki' | 'exercises' | 'count' | 'memory' | 'editor' | 'classics'
   const [panel, setPanel] = useState<Panel | null>(null)
   // earned stone sets and the Heirloom patina, read again when the library changes or a sheet or panel opens or closes
   const entries = useSyncExternalStore(library.subscribe, library.get)
@@ -444,7 +480,7 @@ export function App() {
   }
   const keep = useRef(keepRank)
   keep.current = keepRank
-  const bgFree = canAnalyze && engine.state !== 'error' && !thinking && !review && !panel && !ongoing && !joining && !playingLocal && !auto && !held
+  const bgFree = canAnalyze && engine.state !== 'error' && !thinking && !review && !panel && !assistanceBlocked && !playingLocal && !auto && !held
   const ar = useAutoReview({
     free: bgFree,
     ask: (g, q) => analyze(g, { ...q, priority: -1 }), // KataGo serves higher priorities first: the bot, the trainers jump the queue
@@ -459,7 +495,7 @@ export function App() {
     },
     human: canPlayAI, myRank: settings.myRank,
   })
-  const books = { view, preload: sheet === 'learn', rank: settings.myRank, setRank: (v: string) => set('myRank', v), blocked: ongoing || !!review, playFrom: (m: Move[]) => playFrom(m), setBook: setPanel }
+  const books = { view, preload: sheet === 'learn', rank: settings.myRank, setRank: (v: string) => set('myRank', v), blocked: assistanceBlocked || !!review, playFrom: (m: Move[]) => playFrom(m), setBook: setPanel }
   const jt = useJoseki({ ...books, open: panel === 'joseki', setOpen: panelOpen('joseki') })
   const ft = useJoseki({ ...books, book: 'fuseki', open: panel === 'fuseki', setOpen: panelOpen('fuseki') })
   /** S'entraîner on the fuseki, a line started at once (the ritual, and Travailler › Opening). */
@@ -467,22 +503,22 @@ export function App() {
   const practiseFuseki = () => { if (ft.failed) return practiseJoseki(); setSheet(null); setPanel('fuseki'); ft.practise() } // the joseki stands in for a book that did not load
   // Compter (C1) and Rejouer de mémoire (C2)
   const ct = useCounting({
-    open: panel === 'count', setOpen: panelOpen('count'), blocked: ongoing || !!review, canAnalyze, setThinking,
+    open: panel === 'count', setOpen: panelOpen('count'), blocked: assistanceBlocked || !!review, canAnalyze, setThinking,
     light: g => { const run = scanRun.current.catch(() => {}).then(() => analyze(g, { maxVisits: TERRITORY_VISITS, includeOwnership: true })); scanRun.current = run; return run.then(a => a.ownership) },
   })
-  const mem = useMemory({ view, open: panel === 'memory', setOpen: panelOpen('memory'), blocked: ongoing || !!review, onEnd: m => setNote(short(m)) })
+  const mem = useMemory({ view, open: panel === 'memory', setOpen: panelOpen('memory'), blocked: assistanceBlocked || !!review, onEnd: m => setNote(short(m)) })
   /** Replays the shown game from memory; its score goes to its library entry (a file or an unkept game is kept first). */
   const replay = () => mem.start(game, async () => library.idOf(game) ?? library.keep(game, online ? 'ogs' : bot ? 'ai' : 'file', mine, online ? { ogsId: online.id } : {}))
   const ex = useExercises({
-    view, open: panel === 'exercises', setOpen: panelOpen('exercises'), blocked: ongoing || !!review, canAnalyze, setThinking,
+    view, open: panel === 'exercises', setOpen: panelOpen('exercises'), blocked: assistanceBlocked || !!review, canAnalyze, setThinking,
     autoLine: ar.pct !== null ? t.autoRunning(ar.pct) : ar.pending ? t.autoPending(ar.pending) : null,
     ask: (g, q = REPLY) => { const run = scanRun.current.catch(() => {}).then(() => analyze(g, q as Record<string, unknown>)); scanRun.current = run; return run },
     hand: ct.available ? HAND - COUNTS : HAND,
   })
   useMining({ free: bgFree, ask: (g, q) => analyze(g, { ...q, priority: -1 }), scanRun, known: ex.has, add: ex.addItems }) // tsumego from reviewed games
-  const workOpening = () => { if (!ongoing && !review) practiseFuseki() } // Travailler › Ouverture, after its exercises: S'entraîner on the fuseki
+  const workOpening = () => { if (!assistanceBlocked && !review) practiseFuseki() } // Travailler › Ouverture, after its exercises: S'entraîner on the fuseki
   const cl = useClassics({
-    view, open: panel === 'classics', setOpen: panelOpen('classics'), blocked: ongoing || !!review, canAnalyze, setThinking, rank: settings.myRank, review: g => void reviewClassic(g),
+    view, open: panel === 'classics', setOpen: panelOpen('classics'), blocked: assistanceBlocked || !!review, canAnalyze, setThinking, rank: settings.myRank, review: g => void reviewClassic(g),
     ask: (g, q) => { const run = scanRun.current.catch(() => {}).then(() => analyze(g, q)); scanRun.current = run; return run },
   })
   const [ritualSaid, setRitualSaid] = useState<number | null>(null) // the ritual got done with a panel open: its streak, said in that panel's note
@@ -491,7 +527,7 @@ export function App() {
   const opening = ft.counts && openingBook(weakest(ex.games)) === 'fuseki' ? 'fuseki' : 'joseki'
   const netsUnknown = inTauri() && !nets // at launch: the steps needing a net are neither done nor off yet
   const td = useToday({
-    blocked: ongoing || !!review,
+    blocked: assistanceBlocked || !!review,
     // the exercises step: a hand of exercises, then two positions to count when your reviewed games give some
     decks: [handStep(netsUnknown ? { done: false, left: null } : canAnalyze ? ex.today : null, ct.available ? countStep(ct.today) : null), (opening === 'fuseki' ? ft : jt).today ?? { done: false, left: null }], canPlay: netsUnknown ? null : canPlayAI, rank: settings.myRank,
     // each step closes the Learn sheet, then takes the card
@@ -504,15 +540,33 @@ export function App() {
   useEffect(() => { if (sheet !== 'game') setFromPos(null) }, [sheet])
   const positions = useRef(new WeakSet<Game>()) // shown positions: saved, they enter the library as 'position'
   const ed = useEditor({
-    view, open: panel === 'editor', setOpen: panelOpen('editor'), blocked: ongoing || !!review, size: game.info.size,
+    view, open: panel === 'editor', setOpen: panelOpen('editor'), blocked: assistanceBlocked || !!review, size: game.info.size,
     onAi: g => { setSettings(s => ({ ...s, opponent: 'ai', handicap: 0 })); resize(g.info.size); door('game'); setFromPos(g) },
     onTwo: g => void fromPosition(g), onDone: g => void fromPosition(g, true),
   })
-  const trainers = [jt, ft, ex, ct, mem, ed, cl] // every takeover of the card, in no particular order: at most one is open
+  const workMode = panel === 'study' || panel === 'compare' || panel === 'guide' ? panel : null
+  const workLocked = assistanceBlocked || !!search || !!challengeWait || (!!clock || !!bot) && !result
+  const canRest = !isMobile && !workLocked && !review && !panel && !thinking && !auto && !sheet
+  useEffect(() => { if (!canRest && silent) setSilent(false) }, [canRest, silent])
+  const ws = useWorkspace({
+    source: game, mode: workMode, blocked: workLocked, network: game.info.size <= 19 ? nets?.active ?? null : null,
+    enter: mode => { setAuto(null); setHeld(false); setPanel(mode); if (mode) set('panelHidden', false) },
+    ask: (g, q) => { const run = scanRun.current.catch(() => {}).then(() => analyze(g, q)); scanRun.current = run; return run },
+    openNetworks: () => door('nets'),
+    onStart: () => { setPanel(null); resize(9); set('opponent', 'human'); door('game') },
+  })
+  const activity = (i: number) => {
+    if (isMobile || sheet || silent) return
+    if (i === 0) { if (review) leaveReview(); else if (panel) setPanel(null); else door('game'); return }
+    if (workLocked || !!review) return
+    if (i === 3) { openLearn(); return }
+    ws.start(i === 1 ? 'study' : 'compare')
+  }
+  const trainers = [ws, jt, ft, ex, ct, mem, ed, cl] // every takeover of the card, in no particular order: at most one is open
   const tr = trainers.find(x => x.open) ?? ex
-  const trInfo = cl.info ?? ed.info ?? ct.info ?? ex.info // a trainer's own position: its board size and komi on the meta line
-  const removal = online?.phase === 'stone removal' && atEnd ? online : null
-  const humanTurn = joining ? false : online ? online.phase === 'play' && atEnd && (online.placing ? online.me === 1 : game.toPlay === online.me) : !bot || game.toPlay !== bot.sign
+  const trInfo = ws.info ?? cl.info ?? ed.info ?? ct.info ?? ex.info // a trainer's own position: its board size and komi on the meta line
+  const removal = online?.phase === 'stone removal' && online.me !== 0 && atEnd ? online : null
+  const humanTurn = onlineInputLocked || (!online && copySource !== null) ? false : online ? online.phase === 'play' && atEnd && (online.placing ? online.me === 1 : game.toPlay === online.me) : !bot || game.toPlay !== bot.sign
   const mt = useMentor({ game, bot, changed, thinkingTime: !!bot && humanTurn && atEnd && !result && !game.ended && !panel })
   const mine: Sign | 0 = bot ? -bot.sign as Sign : online?.me ?? ogsSide(game) // the side a review looks at
   const shown = review?.branch ?? game
@@ -528,16 +582,17 @@ export function App() {
   const lessonPlayable = !!review?.branch && !thinking && !shown.ended && !review.error && (review.step !== 'try' || shown.toPlay === -m!.sign)
   const externalCount = game.ended && atEnd && !result && !recorded && !online && !canCountLocally(game.info.rules)
   const countingNow = !review && counting?.game === game && game.ended && atEnd ? counting : null
-  const reviewShown = inTauri() && game.info.size <= 19 && game.moves.length > 0 && (!bot || !!result) && !ongoing
+  const reviewShown = inTauri() && game.info.size <= 19 && game.moves.length > 0 && (!bot || !!result) && !assistanceBlocked
   const canReview = reviewShown && canAnalyze
   // a game to replay from memory: moves to place, not one being played (the AI's, an OGS game going on), no review
-  const canMemory = game.moves.some(m => !m.setup) && (!bot || !!result) && !ongoing && !review
+  const canMemory = game.moves.some(m => !m.setup) && (!bot || !!result) && !assistanceBlocked && !review
   const shownEntry = library.idOf(game) ? library.get()?.find(e => e.id === library.idOf(game)) : undefined // the shown game's library entry, once loaded
   const endgamePractice = !!(bot?.endgamePractice || shownEntry?.endgamePractice)
   const resignedBot = !online && !joining && canPlayAI && !deletingGame ? resignedOpponent(game, bot, shownEntry) : null
   const live = ongoing || !!bot && !result || !!panel // a game being played (or a trainer shown): no autoplay
   const locked = !!result && atEnd // a decided line: playing from an earlier move opens a variation
   const play = (v: Vertex | null) => {
+    if (onlineInputLocked || (!online && copySource !== null)) return false
     if (tr.open) return tr.play(v)
     if (countingNow) {
       if (v && !result) setCounting({ ...countingNow, dead: toggleDead(game.board.signMap, countingNow.dead, v) })
@@ -564,13 +619,13 @@ export function App() {
     // a move after the flag fell (the timer late, after a sleep) is no move: the loss on time first
     if (clock?.turn && !result && clock.turn !== bot?.sign && timeUp(clock, clock.turn, Date.now())) { loseOnTime(clock.turn); return false }
     const r = game.play(v)
-    if (r === 'ok' && online) { changed(); if (!send(() => ogs.move(online.id, v))) game.undo() } // optimistic: OGS echoes it back
+    if (r === 'ok' && online) { changed(); if (!send(() => ogs.move(online.id, v))) { game.undo(); rerender(); return false } } // optimistic: OGS echoes it back
     else if (r === 'ok') { setClockPaused(false); setDirty(true); setCounting(null); changed() }
     else if (pick(t.refused, r)) setNote(d => pick(d.refused, r)!)
     return r === 'ok'
   }
   const undo = async () => {
-    if (panel || review || bot && result || online || game.cursor === 0) return
+    if (panel || review || bot && result || assistanceBlocked || online || game.cursor === 0) return
     // what goes: the subtree from the first move taken back (against the bot, back to the player's last move)
     let to = game.cursor - 1, n = 0
     if (bot) while (to > 0 && -game.moves[to - 1].sign === bot.sign) to--
@@ -612,7 +667,7 @@ export function App() {
   }, [auto, shown, ver, live, settings.autoplay]) // eslint-disable-line react-hooks/exhaustive-deps
   // online is cleared only here, and only with the board replaced: an unfinished OGS position never becomes a local
   // game open to KataGo (a finished one may stay, see signOut)
-  const stopOnline = () => { leaveOnline.current?.(); leaveOnline.current = null; setOnline(null); setJoining(false) }
+  const stopOnline = () => { leaveOnline.current?.(); leaveOnline.current = null; setOnline(null); setJoiningId(null) }
   const start = (g: Game, b: typeof bot) => { abandon(); stopOnline(); show(g, b) }
   const show = (g: Game, b: typeof bot) => {
     setGame(g); setBot(b); setNote(null); setStarted(null); setBotError(null); setDirty(false); setOwn(null); setCounting(null); setReview(null); setClock(null); setClockPaused(false); setNextAi(null)
@@ -676,18 +731,21 @@ export function App() {
       const g = loadSgf(text)
       if (!asked && !(await canLeave())) return
       const e = from.entry && (library.get()?.find(row => row.id === from.entry!.id) ?? from.entry)
+      const id = from.ogsId ?? e?.ogsId
+      if ((e?.source === 'ogs' || id !== undefined) && protectedSource(g) === null &&
+        (ogs.active.get()?.some(r => r.id === id) || !settledResult(e?.result) && !settledResult(g.info.result))) protectGame(g, id)
       if (e) {
         library.bind(g, e.id)
         // the classifier reads each side's level in BR/WR: an older bot game kept the ranks only in its entry
         for (const [k, sd] of [['BR', e.black], ['WR', e.white]] as const) if (!g.root.data[k]?.[0] && sd.rank) g.root.data[k] = [sd.rank]
       }
-      const again = e && resumeEntry(e, g)
+      const again = e && protectedSource(g) === null ? resumeEntry(e, g) : null
       start(g, again?.bot ?? null)
       if (again?.clock) { setClock(again.clock); setClockPaused(true) }
       if (SIZES.includes(g.info.size)) resize(g.info.size)
       const count = sgfGameCount(g)
       if (count > 1) setNote(d => d.sgfCollection(count))
-      if (from.ogsId !== undefined) { const id = await keepOgs(g, ogsSide(g), from.ogsId, {}, true); if (id) ar.enqueue(g, ogsSide(g), { id }) } // explicit import may restore a deleted local copy
+      if (from.ogsId !== undefined && protectedSource(g) === null) { const id = await keepOgs(g, ogsSide(g), from.ogsId, {}, true); if (id) ar.enqueue(g, ogsSide(g), { id }) } // explicit import may restore a deleted local copy
     } catch (e) {
       setNote(d => d.openFailed(failureText(e, d)))
     }
@@ -737,15 +795,15 @@ export function App() {
     }
   }
 
-  // OGS: a socket send fails only when signed out
+  // Game commands can also be unavailable while the server position is being reconciled.
   const send = (f: () => void) => { try { f(); return true } catch (e) { setNote(d => failureText(e, d)); return false } }
   const follow = (id: number) => {
-    start(new Game({ size: game.info.size }), null); setJoining(true) // an empty board, not playable, until the gamedata
+    start(new Game({ size: game.info.size }), null); setJoiningId(id); setPanel(null); setHeld(false) // an empty board, not playable, until the gamedata
     let shownGame: Game | null = null, len = 0, error: Msg | null = null
     try {
       leaveOnline.current = ogs.follow(id, (ev, s) => {
         if (ev[0] === 'error') setNote(error = d => failureText(typeof ev[1] === 'string' ? { code: ev[1] } : ev[1], d))
-        if (s) setJoining(false)
+        if (s) setJoiningId(null)
         if (!s) return
         if (s.game !== shownGame) { // first gamedata or a reload, which an error asks for: the error stays shown
           shownGame = s.game; show(s.game, null)
@@ -756,11 +814,12 @@ export function App() {
           if (m.sign !== s.me) { if (m.vertex) view.current?.drop(m.vertex, m.sign); else view.current?.pass?.(m.sign) }
           changed()
         }
+        if (s.receipt === 'unconfirmed') setNote(() => ogsText().unconfirmed)
         len = s.game.moves.length
         const r = s.result
         setOnline(s); setResult(s.game, r ? { msg: d => d.ogsResult(r.winner, r.how, r.points), re: r.re } : null)
       })
-    } catch (e) { setJoining(false); setNote(d => failureText(e, d)) }
+    } catch (e) { setJoiningId(null); setNote(d => failureText(e, d)) }
   }
   // for callbacks that outlive the render they were made in (a match or a challenge starting later)
   const latestFollow = useRef(follow)
@@ -849,12 +908,17 @@ export function App() {
     if (n.gameId === undefined) return
     // a game of mine that ended outside Masame (correspondence, the website): reviewed too, the game being over
     const id = n.gameId
-    const valid = library.guard(`ogs-${id}`)
-    if (n.kind === 'ended' && n.outcome !== 'Void' && valid()) ogs.sgf(id).then(async s => { if (!valid()) return; const g = loadSgf(s), kept = await keepOgs(g, ogsSide(g), id); if (kept && valid()) ar.enqueue(g, ogsSide(g), { id: kept }) }).catch(console.error)
+    if (n.kind === 'ended' && n.outcome !== 'Void' && ogs.me) {
+      void recoverFinished(ogs.me.id, id, ar.enqueue).catch(() => {}) // the next history pass catches missed imports
+    }
     if (n.kind === 'declined' && n.gameId === waiting.current?.gameId) { stopWait(); setNote(d => d.ogsDeclined(who)) }
     else if (n.kind === 'started' && n.gameId !== online?.id && n.gameId !== waiting.current?.gameId && document.hasFocus()) { if (!result) setNote(null); setStarted({ id: n.gameId, who }) }
   }
   useEffect(() => ogs.onNotice(n => onNotice.current(n)), [])
+  const recoveryPlayer = !isMobile && ogsStatus === 'online' ? ogs.me?.id : undefined
+  useEffect(() => {
+    if (recoveryPlayer) return startRecovery(recoveryPlayer, ar.enqueue)
+  }, [recoveryPlayer]) // eslint-disable-line react-hooks/exhaustive-deps
   // a followed OGS game of mine that finished (not cancelled): reviewed in the background, OGS's rules no longer apply
   const ogsEnded = online?.phase === 'finished' && online.me !== 0 && !!online.result && online.result.re !== 'Void' && online.result.how !== 'cancel'
   useEffect(() => {
@@ -887,6 +951,7 @@ export function App() {
   }
   const cancellable = !!myGame && ogs.canCancel(myGame) // early in the game: cancelled instead, not counted
   const resign = async () => {
+    if (onlineInputLocked) return
     if (cancellable) { if (await askFirst(t.ogsCancelAsk, t.ogsCancelGame)) send(() => ogs.cancelGame(myGame.id)); return }
     if (online) { if (!result && await askFirst(t.ogsResignAsk, t.resign)) send(() => ogs.resign(online.id)); return }
     if (!bot || result) return
@@ -924,6 +989,7 @@ export function App() {
     return { black: parseRank(rank(1)) ?? sgf.black, white: parseRank(rank(-1)) ?? sgf.white }
   }
   const startReview = (side: Sign | 0) => {
+    if (assistanceBlocked || protectedSource(game) !== null) return
     const last = game.boards.at(-1)!
     if (scan.current?.last !== last) scan.current = { last, pos: ar.posOf(game) } // a background review's positions, if any
     setReview({ side, pct: 0, error: null, moments: null, k: -1, step: 'try', branch: null, ask: null, gap: null, explored: false, judged: null, levels: levelsFor(), pv: false })
@@ -1018,7 +1084,7 @@ export function App() {
   // Two passes: counting. KataGo's ownership suggests the dead stones (without an engine, none are suggested);
   // the player corrects them, then validates a Japanese count (territory + prisoners + komi).
   useEffect(() => {
-    if (!game.ended || !atEnd || result || counting || online || recorded || externalCount) return // OGS counts its own games; a game with its result is not counted again
+    if (assistanceBlocked || !game.ended || !atEnd || result || counting || online || recorded || externalCount) return // OGS counts its own games; a game with its result is not counted again
     let live = true
     const enter = (own: number[] | null) => {
       if (live) setCounting({ game, own, dead: own ? suggestDead(game.board.signMap, own) : noDead(game.board.signMap) })
@@ -1026,22 +1092,22 @@ export function App() {
     if (!canAnalyze) enter(null)
     else analyze(game, { maxVisits: FINAL_VISITS, includeOwnership: true }).then(a => enter(a.ownership), () => enter(null))
     return () => { live = false }
-  }, [game.ended, atEnd, ver, game, canAnalyze, counting, result, online, recorded, externalCount])
+  }, [game.ended, atEnd, ver, game, canAnalyze, counting, result, online, recorded, externalCount, assistanceBlocked])
 
   // "Ombre et lumière": ownership of the displayed position, debounced, kept until the next estimate arrives.
   useEffect(() => {
-    if (!settings.territory || !canAnalyze || review || ongoing || joining) return
+    if (!settings.territory || !canAnalyze || review || assistanceBlocked) return
     let live = true
     const t = setTimeout(() => {
       analyze(game, { maxVisits: TERRITORY_VISITS, includeOwnership: true })
         .then(a => live && setOwn({ game, data: a.ownership, score: a.scoreLead }), e => live && setNote(d => failureText(e, d)))
     }, 250)
     return () => { live = false; clearTimeout(t) }
-  }, [settings.territory, ver, game, canAnalyze, !!review, ongoing, joining]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings.territory, ver, game, canAnalyze, !!review, assistanceBlocked]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reading: resumes from the scan cache after an error ("Try again") or a colour change.
   useEffect(() => {
-    if (!reading || !review || !scan.current) return
+    if (assistanceBlocked || !reading || !review || !scan.current) return
     let live = true
     const pos = scan.current.pos, { side, levels } = review, end = reviewEnd(game), id = library.idOf(game)
     const valid = library.guard(id), alive = () => live && valid() && library.active(game)
@@ -1068,7 +1134,7 @@ export function App() {
       openMoment(-1, 'try', ms) // the report first; the moments stay one click away
     }, e => live && setReview(x => x && { ...x, error: e }))
     return () => { live = false }
-  }, [reading, review?.side, game, reviewTry]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [assistanceBlocked, reading, review?.side, game, reviewTry]) // eslint-disable-line react-hooks/exhaustive-deps
   // The reviewed side's rank, once the moments are in: not behind scanRun (the lessons' answers don't wait for its many
   // tiny queries), at a lower priority than them; stored only for the player's own side
   const rankSide = !endgamePractice && review?.moments && review.side && canPlayAI ? review.side : 0
@@ -1115,7 +1181,7 @@ export function App() {
   // Free analysis while A is held: a quick read, then a deep one, cached per position (the deep one replaces it)
   const reads = useRef(new WeakMap<Game['board'], { a: Analysis; deep: boolean; toPlay: Sign }>()) // a PL pseudo-move keeps the board, not the side to move
   const [anError, setAnError] = useState<unknown>(null)
-  const an = held && !ongoing && !joining && !panel && !countingNow && !removal && !reading // OGS forbids engine help in an ongoing game
+  const an = held && !assistanceBlocked && !panel && !countingNow && !removal && !reading // OGS forbids engine help in an ongoing game
   const anRead = an ? [reads.current.get(shown.board)].find(r => r?.toPlay === shown.toPlay) : undefined
   useEffect(() => {
     if (!an || !canAnalyze || anRead?.deep) return
@@ -1152,16 +1218,16 @@ export function App() {
   // The commands registry: the macOS menu bar's items run these by id (src/menu.ts lists every id, menu.rs the items);
   // an id is enabled in the bar only when it is here and src/menu.ts's rule allows it now.
   const commands: Record<string, () => void> = {
-    undo, new: newCommand, open, save, postcard, panel: togglePanel,
-    pass: () => play(null), resign, territory: () => { if (!ongoing) set('territory', !settings.territory) }, review: () => { if (canReview && !review) startReview(mine) },
+    undo: ws.open ? () => ws.step() : undo, new: newCommand, open, save: ws.open ? ws.save : save, postcard, panel: togglePanel,
+    pass: () => play(null), resign, territory: () => { if (!assistanceBlocked) set('territory', !settings.territory) }, review: () => { if (canReview && !review) startReview(mine) },
     today: openLearn, exercises: ex.toggle, tsumego: ex.tsumego, joseki: jt.toggle, fuseki: ft.toggle, games: () => door('games'), count: ct.toggle, memory: () => { if (canMemory) replay() },
     position: ed.start, kifu: () => door('kifu'), classics: cl.openList,
     camera: () => set('camera', settings.camera === 'study' ? 'contemplation' : 'study'),
   }
   // a focused range keeps the shortcuts: its arrows/Home/End go through goTo (preventDefault: no second native step)
-  const blocked = (target: EventTarget | null) => target instanceof HTMLInputElement && target.type !== 'range' || sheet !== null
+  const blocked = (target: EventTarget | null) => target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target instanceof HTMLInputElement && target.type !== 'range' || sheet !== null
   const onMenu = useRef((_: string) => {})
-  onMenu.current = id => { if (!blocked(document.activeElement) && Object.hasOwn(commands, id)) commands[id]() }
+  onMenu.current = id => { if (silent) { setSilent(false); return }; if (!blocked(document.activeElement) && Object.hasOwn(commands, id)) commands[id]() }
   useEffect(() => {
     if (!inTauri()) return
     const off = on<string>('menu', id => onMenu.current(id))
@@ -1213,10 +1279,10 @@ export function App() {
   }, [])
   // The macOS menu bar greys what makes no sense now (sent again whenever that changes)
   const enabled = menuEnabled(commands, {
-    hasGame: game.moves.length > 0 || game.info.setup.black.length + game.info.setup.white.length > 0, canUndo: !panel && !review && !online && game.cursor > 0 && !(bot && result),
+    hasGame: ws.open || game.moves.length > 0 || game.info.setup.black.length + game.info.setup.white.length > 0, canUndo: panel === 'study' || !assistanceBlocked && !panel && !review && !online && game.cursor > 0 && !(bot && result),
     canPass: !panel && !review && !countingNow && !removal && !game.ended && !locked && humanTurn && !online?.placing,
-    canResign: !panel && !review && !result && (!!bot || !!myGame), canReview: !panel && !review && canReview,
-    engineHelp: !ongoing && !review, canAnalyze, is3d: renderer === '3d', canMemory: !panel && canMemory,
+    canResign: !onlineInputLocked && !panel && !review && !result && (!!bot || !!myGame), canReview: !panel && !review && canReview,
+    engineHelp: !assistanceBlocked && !review, canAnalyze, is3d: renderer === '3d', canMemory: !panel && canMemory,
   })
   const enabledKey = JSON.stringify(enabled)
   useEffect(() => { if (isMac && inTauri()) call('set_menu_enabled', { enabled }).catch(console.error) }, [enabledKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1230,7 +1296,15 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       // a window shortcut, so even over a sheet or a field; macOS keeps its menu's full screen only
       if (e.key === 'F11' && !isMac) { e.preventDefault(); return setFullscreen(!fullscreen) }
-      if (blocked(e.target)) return
+      if (silent) { e.preventDefault(); if (e.key === 'Escape' || e.key.toLowerCase() === 'q') setSilent(false); return }
+      if (blocked(e.target) || e.defaultPrevented || e.isComposing) return
+      if (e.altKey && /^Digit[1-4]$/.test(e.code)) { e.preventDefault(); activity(Number(e.code.slice(-1)) - 1); return }
+      if (e.key.toLowerCase() === 'q' && !e.altKey && !e.ctrlKey && !e.metaKey && canRest && !e.repeat) {
+        e.preventDefault(); setHeld(false); setSilent(true); return
+      }
+      if (ws.open && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault(); if (!e.repeat && panel === 'study') ws.step(e.shiftKey); return
+      }
       if (e.key.toLowerCase() === 'a' && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) setHeld(true); return }
       const cmd = isMac ? e.metaKey : e.ctrlKey, k = e.key.toLowerCase()
       const act = cmd
@@ -1245,7 +1319,7 @@ export function App() {
             ...(review && { escape: review.branch ? toReport : leaveReview }), // a lesson goes back to the report first
             j: jt.toggle, e: ex.toggle, d: openLearn, b: () => door('games'),
             p: () => play(null), c: toggleCoords, m: () => setSound(v => !v),
-            t: ongoing ? undefined : () => set('territory', !settings.territory), h: togglePanel,
+            t: assistanceBlocked ? undefined : () => set('territory', !settings.territory), h: togglePanel,
             ...tr.keys, // an open takeover's keys win over the game's (the editor mutes P, C and T)
             ...(renderer === '3d' && {
               v: () => set('camera', settings.camera === 'study' ? 'contemplation' : 'study'),
@@ -1291,7 +1365,7 @@ export function App() {
   const ticks = browsing && judgedAll ? judgedAll.flatMap((j, i) => (j && NOTABLE.includes(j.cat)
     ? [{ at: i + 1, cat: j.cat, label: t.catHead(game.moveNumber(i) + 1, t.cats[j.cat], shownLoss(j)) }] : [])) : undefined
   const board = shown.board, toPlay = shown.toPlay, last = shown.lastMove
-  const shownOwn = settings.territory && own?.game === game && !ongoing ? own : null
+  const shownOwn = settings.territory && own?.game === game && !assistanceBlocked ? own : null
   const ghost = mt.stopped && !tr.open && last?.vertex ? { v: last.vertex, sign: last.sign } : null // the stopped move, in half-tone
   const engineWait = engine.state === 'tuning' ? t.tuningCaption
     : (thinking || reading || an) && engine.state === 'starting' ? t.engineStarting
@@ -1333,7 +1407,7 @@ export function App() {
   const cardLine = onCard && resultLine
   const incoming = !myGame && challengeRows.find(c => !c.mine)
   // a finished game shown untouched (from Mes parties, or a file): Revoir, Rejouer de mémoire, Deviner les coups, when each makes sense
-  const guessable = !ongoing && !joining && !playingLocal && !search && canAnalyze && canGuess(game) // Les Classiques' mode on a shown game
+  const guessable = !assistanceBlocked && !playingLocal && !search && canAnalyze && canGuess(game) // Les Classiques' mode on a shown game
   const quietShown = canMemory && !bot && !dirty && !unfinished(game) && !result
   const libraryShown = quietShown && !!library.idOf(game) // a game opened from Mes parties
   const libraryLinks: Link[] = [...practiceLink, ...(canReview ? [['review', t.reviewGame, () => startReview(mine)] as Link] : []), ['memory', t.memLink, replay],
@@ -1342,7 +1416,10 @@ export function App() {
   // outside trainers and reviews, top first: search, OGS game prompts, challenge wait, OGS game states, result, the local
   // game's lines; only when none has anything to say, a game started elsewhere or an incoming challenge
   const [line, lineLinks]: [string | null | undefined, Link[]] = search ? [note?.(t) ?? t.ogsSearching(search.size, t.paces[search.speed]), [['cancel', t.cancel, cancelSearch]]]
-    : ongoing && ogsStatus !== 'online' ? [t.ogsReconnecting, []]
+    : !online && !joining && copySource !== null ? [withNote(ogsText().copy), copySource && !isMobile && inTauri() ? [['check', ogsText().check, checkCopy]] : []]
+    : (ongoing || joining) && ogsStatus !== 'online' ? [t.ogsReconnecting, []]
+    : joining || online?.syncing ? [note?.(t) ?? ogsText().syncing, [['refresh', ogsText().refresh, () => ogs.refreshGame(online?.id ?? joiningId!)]]]
+    : online?.pending ? [ogsText().pending, []]
     : myGame?.placing ? [withNote(myGame.me === 1 ? t.ogsPlaceMine(myGame.placing) : t.ogsPlaceTheirs(myGame.players.black.username, myGame.placing)), []]
     : undoAsk && undoAsk.by === ogs.me?.id ? [withNote(t.ogsUndoSent), [['withdraw', t.ogsWithdraw, () => send(() => ogs.cancelUndo(myGame.id, undoAsk.move))]]]
     : undoAsk && ogs.me && ogs.canAnswerUndo(myGame, ogs.me.id) ? [withNote(t.ogsUndoAsked(opponent!.username)), [['accept', t.ogsAccept, () => send(() => ogs.acceptUndo(myGame.id, undoAsk.move))]]]
@@ -1459,6 +1536,10 @@ export function App() {
   useEffect(() => { if (sheet === 'atelier') document.getElementById('atelier')?.scrollIntoView({ block: 'start' }) }, [sheet])
   // Apprendre: one row per deck, then Progrès's sections; a new activity appends its own (see Panel above)
   const decks: DeckRow[] = [
+    ...isMobile ? [] : [{ key: 'guide', name: fr ? 'Premiers gestes' : 'First steps',
+      phrase: fr ? 'Six gestes et une partie guidée sur 9 × 9, hors ligne.' : 'Six steps and a guided game on 9 × 9, offline.',
+      counts: null, off: workLocked ? (fr ? 'Après la partie' : 'After the game') : firstStepsProgress() + ' / 6',
+      open: () => { if (!workLocked) { closeSheet(); ws.start('guide') } } }],
     { key: 'exercises', name: t.decks.exercises, phrase: t.deckPhrases.exercises, counts: ex.counts, off: canAnalyze ? undefined : t.tdOff.exercises,
       open: () => { closeSheet(); ex.start({}) } },
     { key: 'tsumego', name: t.tsDeck, phrase: t.tsPhrase, counts: ex.tsCounts, off: canAnalyze ? undefined : t.tdOff.exercises, open: () => { closeSheet(); ex.tsumego() } },
@@ -1471,7 +1552,7 @@ export function App() {
   const progressSections: ProgressSection[] = [
     { key: 'rank', title: t.rankSection, body: <RankProgress ranks={ranks.p.games} follows={settings.autoAdjust} /> },
     ...ogs.me && !ogs.isGuest() ? [{ key: 'ogs', title: t.ogsRatingSection, body: <OgsRating /> }] : [],
-    { key: 'where', title: t.exWhere, side: ex.games.length ? t.exGames(ex.games.length) : '', body: <WhereLost games={ex.games} blocked={ongoing || !!review} work={p => { closeSheet(); ex.work(p, workOpening) }} /> },
+    { key: 'where', title: t.exWhere, side: ex.games.length ? t.exGames(ex.games.length) : '', body: <WhereLost games={ex.games} blocked={assistanceBlocked || !!review} work={p => { closeSheet(); ex.work(p, workOpening) }} /> },
     { key: 'count', title: t.countSection, body: <p className="say">{ct.median === null ? t.countNoneYet : t.countMedian(ct.median, ct.n)}</p> },
     { key: 'letter', title: t.letterSection, body: <MonthLetters played={ex.games} ranks={ranks.p.games} /> },
   ]
@@ -1486,18 +1567,20 @@ export function App() {
     <>
       {isMac && <div className="titlebar" data-tauri-drag-region />}
       {/* phones: the tab bar (in the card) stays live over the sheets, so only the board and the card's body go inert */}
-      <main className="stage" inert={sheet !== null && !isMobile}>
+      <SaveWarning />
+      <main className={`stage${silent ? ' silent' : ''}`} inert={sheet !== null && !isMobile}
+        onDoubleClick={() => { if (silent) setSilent(false) }}>
         <Goban
           view={view}
           mode={renderer}
-          options={{ camera: settings.camera, time: settings.light, highContrast: settings.highContrast, decor, stones: stonesOn, dof: settings.depthOfField, patina: heirloom, goban: settings.goban, wood: settings.wood }}
-          thinking={thinking}
+          options={{ camera: silent ? 'contemplation' : settings.camera, time: settings.light, highContrast: settings.highContrast || comfort.contrast, decor, stones: stonesOn, dof: settings.depthOfField, patina: heirloom, goban: settings.goban, wood: settings.wood }}
+          thinking={thinking || ws.busy}
           // while the engine starts (OpenCL tuning loads the GPU) a slow verdict is not the hardware's: this session only
           onFallback={r => { if (r === 'context-lost' || (r === 'slow' && (engineBusy || reading))) setSession2d(true); else set('renderer', '2d'); setNote(d => d.fellBack) }}
           state={{
             signMap: ghost ? board.signMap.map((r, y) => r.map((c, x) => (x === ghost.v[0] && y === ghost.v[1] ? 0 : c))) : board.signMap,
             last: ghost ? null : last?.vertex ?? null, pending: ghost, toPlay, coords, sound,
-            interactive: removal ? true : countingNow ? !result : review ? lessonPlayable : !game.ended && !locked && humanTurn,
+            interactive: removal ? !onlineInputLocked : countingNow ? !result : review ? lessonPlayable : !game.ended && !locked && humanTurn,
             // ② and ③: what changed hands, until the player explores
             ownership: countingNow ? null : review ? (m && !review.explored ? review.step === 'punish' ? m.lost : review.step === 'better' ? m.kept : null : null)
               : shownOwn?.data ?? null,
@@ -1509,9 +1592,10 @@ export function App() {
             ...(pvMarks && { signMap: game.boards[judgedAt].signMap, last: null, marks: pvMarks }),
             ...tr.board,
             ...(cands && { marks: cands.flatMap(c => c.v ? [{ v: c.v, label: c.label, tone: tone(c.loss) }] : []) }),
+            ...(silent && { interactive: false, coords: false, last: null, marks: null, ownership: null, counting: null, pending: null, lastCat: null }),
           }}
-          onPlay={play}
-          onBrowse={canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
+          onPlay={v => !silent && play(v)}
+          onBrowse={silent ? undefined : ws.open && panel !== 'guide' ? ws.browse : canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
           inert={isMobile && sheet !== null}
         >
           <p className="note" aria-live="polite" tabIndex={-1}>
@@ -1531,7 +1615,7 @@ export function App() {
           </p>
         </Goban>
         <aside className={`card${panelHidden ? ' off' : ''}`}>
-          <header className="brand">
+          <header className={isMobile ? "brand" : "brand desk-brand"}>
             {!panelHidden && <>
               <span className="seal" aria-hidden="true">柾</span>
               <h1>Masame</h1>
@@ -1555,6 +1639,8 @@ export function App() {
             </button>}
           </header>
           <div className="card-in" id="card" hidden={panelHidden} inert={isMobile && sheet !== null}>
+            {!isMobile && <WorkspaceBar active={panel === 'study' ? 1 : panel === 'compare' || review ? 2 : panel ? 3 : 0}
+              locked={workLocked || !!review} pick={activity} />}
             <div className="meta">
               {/* wraps only between its parts, never inside one */}
               <span>{boardCaption.split(' · ').map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span>
@@ -1606,6 +1692,9 @@ export function App() {
                     </div> : <p className="estimate">{t.noMoments(review.side)}</p>}
                   </> : m && <>
                     <p className="state">{t.moment(review.k + 1, review.moments!.length, game.moveNumber(m.at) + 1, m.loss)}</p>
+                    {!isMobile && !workLocked && <button className="link" disabled={thinking} onClick={() => {
+                      leaveReview(); ws.start('compare', m.at)
+                    }}>{fr ? 'Comparer deux coups à ce moment' : 'Compare two moves here'}</button>}
                     {review.moments!.length > 1 && (
                       <Seg label={t.moments} value={review.k} options={review.moments!.map((_, i) => [i, String(i + 1)])} set={k => openMoment(k, 'try')} />
                     )}
@@ -1630,7 +1719,7 @@ export function App() {
                     <div className="lbl"><span className="nm">{bot ? c === bot.sign ? bot.era ? t.masterOf(bot.era) : t.ai : t.you : (shownEntry?.source === 'ai' && shownEntry.me ? c === shownEntry.me ? t.you : named(shownEntry, c === 1 ? shownEntry.black : shownEntry.white).name : c === 1 ? playerBlack : playerWhite) || t.color(c)}</span>{rank && <span className="rk">{rank}</span>}</div>
                     <div aria-live={countingOpen ? 'polite' : undefined}>
                       <div className="state" aria-live={online ? 'polite' : undefined}>{stateOf(c)}</div>
-                      {online?.clock && !result ? <div className="sub"><Clock read={now => ogs.clockOf(online.clock!, c, now, ogs.drift(), online.pausedSince)}
+                      {online?.clock && !onlineInputLocked && !result ? <div className="sub"><Clock read={now => ogs.clockOf(online.clock!, c, now, ogs.drift(), online.pausedSince)}
                         period={online.tc?.system === 'byoyomi' ? online.tc.period_time : undefined} /></div>
                         : clock && !result && !sub ? <div className="sub"><Clock read={now => read(clock, c, now)} period={clock.spec.period / 1000} /></div>
                         : sub && <div className="sub">{sub}</div>}
@@ -1642,7 +1731,7 @@ export function App() {
               })}
               {!review && cta}
               <Timeline g={shown} floor={floor} go={goTo} auto={!!auto} toggleAuto={toggleAuto} live={live} relocate={relocate} ticks={ticks} />
-              {settings.territory && !review && !ongoing && (
+              {settings.territory && !review && !assistanceBlocked && (
                 <p className="estimate" aria-live="polite">
                   {!inTauri() || !canAnalyze ? t.territoryNeedsNet : shownOwn ? t.estimate(shownOwn.score) : t.estimating}
                 </p>
@@ -1654,20 +1743,20 @@ export function App() {
                 <button className="act" onClick={leaveReview} title={review.branch ? undefined : 'Esc'}><Icon name="arrow-back-up" />{t.backToGame}</button>
               </> : <>
                 {(final || removal) && !result
-                  ? <button className="act accent" onClick={removal ? () => send(() => ogs.acceptRemoved(removal.id, removal.removed)) : validate}><Icon name="hand-stop" />{t.validate}</button>
+                  ? <button className="act accent" disabled={!!removal && onlineInputLocked} onClick={removal ? () => send(() => ogs.acceptRemoved(removal.id, removal.removed)) : validate}><Icon name="hand-stop" />{t.validate}</button>
                   : <button className="act" onClick={() => play(null)} disabled={game.ended || locked || !humanTurn || !!online?.placing} title="P"><Icon name="hand-stop" />{t.pass}</button>}
-                {online ? <button className="act" onClick={() => send(() => ogs.requestUndo(online.id, ogs.moveNumber(online)))} disabled={!atEnd || !ogs.canRequestUndo(online)}
+                {online ? <button className="act" onClick={() => send(() => ogs.requestUndo(online.id, ogs.moveNumber(online)))} disabled={onlineInputLocked || !atEnd || !ogs.canRequestUndo(online)}
                   title={t.ogsUndoHelp}><Icon name="arrow-back-up" />{t.undo}</button>
-                  : <button className="act" onClick={undo} disabled={game.cursor === 0 || (!!bot && !!result)} title={shortcut('Z')}><Icon name="arrow-back-up" />{t.undo}</button>}
+                  : <button className="act" onClick={undo} disabled={assistanceBlocked || game.cursor === 0 || (!!bot && !!result)} title={shortcut('Z')}><Icon name="arrow-back-up" />{t.undo}</button>}
                 {myGame ? myGame.pause?.player
-                  ? <button key="resume" className="act" onClick={() => send(() => ogs.resumeGame(myGame.id))} disabled={!ogs.canResume(myGame)}><Icon name="play" />{t.resume}</button>
-                  : <button key="pause" className="act" onClick={() => send(() => ogs.pauseGame(myGame.id))} disabled={!ogs.canPause(myGame)}
+                  ? <button key="resume" className="act" onClick={() => send(() => ogs.resumeGame(myGame.id))} disabled={onlineInputLocked || !ogs.canResume(myGame)}><Icon name="play" />{t.resume}</button>
+                  : <button key="pause" className="act" onClick={() => send(() => ogs.pauseGame(myGame.id))} disabled={onlineInputLocked || !ogs.canPause(myGame)}
                     title={myGame.pausesLeft === undefined ? undefined : t.ogsPausesLeft(myGame.pausesLeft)}><Icon name="pause" />{t.ogsPause}</button>
-                  : <button className="act" aria-pressed={settings.territory} onClick={() => set('territory', !settings.territory)} disabled={ongoing}
-                    title={ongoing ? t.ogsUnavailable : 'T'}><Icon name="sun-low" />{t.territory}</button>}
+                  : <button className="act" aria-pressed={settings.territory} onClick={() => set('territory', !settings.territory)} disabled={assistanceBlocked}
+                    title={assistanceBlocked ? t.ogsUnavailable : 'T'}><Icon name="sun-low" />{t.territory}</button>}
                 {reviewShown ? <button key="review" className={`act${result ? ' accent' : ''}`} onClick={() => startReview(mine)}
                   disabled={!canAnalyze} title={canAnalyze ? undefined : t.reviewNeedsNet}><Icon name="review" />{t.reviewGame}</button>
-                  : (bot || online && online.me !== 0) && <button className="act" onClick={resign} disabled={!!result}><Icon name="flag" />{cancellable ? t.ogsCancelGame : t.resign}</button>}
+                  : (bot || online && online.me !== 0) && <button className="act" onClick={resign} disabled={!!result || onlineInputLocked}><Icon name="flag" />{cancellable ? t.ogsCancelGame : t.resign}</button>}
               </>)}
             </div>
           </div>
@@ -1728,7 +1817,7 @@ export function App() {
             </div>
           </section>
           {fromPos ? <p className="say">{t.edFrom}</p>
-            : <section><button className="share-row" onClick={() => { closeSheet(); ed.start() }} disabled={ongoing || !!review}><span>{t.edOpen}</span></button></section>}
+            : <section><button className="share-row" onClick={() => { closeSheet(); ed.start() }} disabled={assistanceBlocked || !!review}><span>{t.edOpen}</span></button></section>}
         </Sheet>
       )}
 
@@ -1743,11 +1832,27 @@ export function App() {
               <Seg label={t.autoplay} value={settings.autoplay} options={AUTOPLAY.map(s => [s, t.perMove(s)])} set={v => set('autoplay', v)} />
             </div>
             <Switch label={t.territory} k="T" on={settings.territory} toggle={() => set('territory', !settings.territory)}
-              disabled={ongoing} title={ongoing ? t.ogsUnavailable : undefined} />
+              disabled={assistanceBlocked} title={assistanceBlocked ? t.ogsUnavailable : undefined} />
           </section>
 
+          {!isMobile && <section>
+            <div className="lab"><span>{fr ? 'Confort de lecture' : 'Reading comfort'}</span><span /></div>
+            <div className="row"><span>{fr ? 'Échelle' : 'Scale'}</span>
+              <Seg label={fr ? 'Échelle' : 'Scale'} value={comfort.zoom} options={[100, 110, 125, 150].map(v => [v, v + '%'])}
+                set={zoom => setComfort({ ...comfort, zoom })} />
+            </div>
+            <Switch label={fr ? 'Renforcer le contraste' : 'Increase contrast'} on={comfort.contrast} toggle={() => setComfort({ ...comfort, contrast: !comfort.contrast })} />
+            <Switch label={fr ? 'Réduire les animations' : 'Reduce motion'} on={comfort.still} toggle={() => setComfort({ ...comfort, still: !comfort.still })} />
+            <p className="quiet">{fr ? 'Tab place le curseur sur le goban. Déplacez-le avec les flèches et jouez avec Entrée. Alt + 1 à 4 change d’activité.' : 'Tab focuses the board. Move with the arrows and play with Enter. Alt + 1 to 4 switches activities.'}</p>
+          </section>}
+          {!isMobile && <Help />}
+          {!isMobile && <section><StudioControls thinking={thinking || ws.busy} /></section>}
+          <ProfilePanel disabled={assistanceBlocked || !!review || thinking || dirty || !!panel || !!search || !!clock && !result} />
           {!isMobile && <section id="atelier">
             <div className="lab"><span>{t.atelier}</span><span /></div>
+            <button className="link" disabled={workLocked || !!review || !!panel || thinking || !!auto}
+              onClick={() => { closeSheet(); setHeld(false); setSilent(true) }}>{fr ? 'Contempler sans interface' : 'Hide all controls'} · Q</button>
+            <p className="quiet">{fr ? 'Échap ou double-clic pour revenir.' : 'Escape or double-click to return.'}</p>
             <div className="opts">
               <Seg label={t.rendering} value={renderer} options={[['3d', t.render3d], ['2d', t.render2d]]} set={v => { setSession2d(false); set('renderer', v) }} />
               {renderer === '3d' && <>
@@ -1842,7 +1947,10 @@ export function App() {
       )}
 
       {sheet === 'learn' && (
-        <LearnSheet onClose={closeSheet} opener={opener.current} ritual={td.body} decks={decks} blocked={ongoing || !!review} progress={progressSections} />
+        <LearnSheet onClose={closeSheet} opener={opener.current} ritual={isMobile ? td.body : <PracticePlan blocked={assistanceBlocked || !!review} canAnalyze={canAnalyze}
+          deck={ex.deck} launch={keys => { setSheet(null); ex.start({ only: null, keys }) }} opening={opening === 'fuseki' ? practiseFuseki : practiseJoseki}
+          count={ct.available ? () => { setSheet(null); setPanel('count') } : undefined}
+          game={canPlayAI ? () => { setSheet(null); setPanel(null); void newGame(9, { rank: settings.myRank, handicap: 0, ritual: true }) } : undefined} ritual={td.body} />} decks={decks} blocked={assistanceBlocked || !!review} progress={progressSections} />
       )}
       {sheet === 'games' && (
         <GamesSheet onClose={closeSheet} opener={opener.current} onResume={id => { closeSheet(); resume(id) }}

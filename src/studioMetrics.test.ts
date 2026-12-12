@@ -1,0 +1,81 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ENGINE_WINDOW, engineRequest, FRAME_WINDOW, heapMiB, recordFrame, studioMeter, StudioMeter } from './studioMetrics'
+import { loadMixer, onMixerChange, readMixer, setVolume, volume } from './studioSound'
+
+afterEach(() => { vi.unstubAllGlobals(); studioMeter.reset() })
+
+describe('local frame and engine diagnostics', () => {
+  it('excludes player think time, background pauses and different renderers from the motion sample', () => {
+    const m = new StudioMeter()
+    m.frame('2D', 10, 'motion')
+    m.frame('2D', 30, 'still')
+    expect(m.snapshot(3030)).toMatchObject({ motion: { n: 1, p95: 20, rate: 50 }, idleMs: 3000 })
+    m.frame('2D', 6000, 'motion')
+    m.pause()
+    m.frame('2D', 9000, 'motion')
+    m.frame('2D', 9020, 'still')
+    expect(m.snapshot(9030).motion).toEqual({ n: 2, rate: 50, p95: 20 })
+    m.frame('3D', 10000, 'ambient')
+    m.frame('3D', 10050, 'still')
+    expect(m.snapshot(11000)).toMatchObject({ motion: { n: 0, p95: null, rate: null }, ambient: { n: 1, rate: 20, p95: 50 }, idleMs: 950 })
+  })
+  it('keeps only a bounded nearest-rank p95 window, with no additional RAF', () => {
+    const raf = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', raf)
+    vi.stubGlobal('document', { hidden: false })
+    recordFrame('3D', 0, true)
+    recordFrame('3D', 100, true)
+    for (let i = 1; i <= FRAME_WINDOW; i++) recordFrame('3D', 100 + i * (i + 1) / 2, true)
+    expect(studioMeter.snapshot(100000).motion).toMatchObject({ n: FRAME_WINDOW, p95: Math.ceil(FRAME_WINDOW * .95) })
+    vi.stubGlobal('document', { hidden: true })
+    recordFrame('3D', 100000, true)
+    expect(studioMeter.snapshot(100001).frames).toBe(FRAME_WINDOW + 2)
+    expect(raf).not.toHaveBeenCalled()
+  })
+  it('separates rendering with and without a pending query and counts overlapping calls just once', () => {
+    const m = new StudioMeter()
+    m.frame('3D', 0, 'motion'); m.frame('3D', 16, 'motion')
+    const a = m.begin(17), b = m.begin(20)
+    m.frame('3D', 32, 'motion'); m.frame('3D', 64, 'motion')
+    a(67, true); a(68, false)
+    expect(m.snapshot(77)).toMatchObject({ parallel: { n: 1, p95: 32 }, alone: { n: 1, p95: 16 }, pending: 1, busyMs: 60, errors: 0 })
+    b(120, false)
+    expect(m.snapshot(200)).toMatchObject({ latency: { n: 1, p95: 50 }, pending: 0, busyMs: 103, errors: 1 })
+    const prior = m.begin(220)
+    m.reset(); prior(240, false)
+    expect(m.snapshot(250)).toMatchObject({ pending: 0, errors: 0, frames: 0, busyMs: 0 })
+    for (let i = 1; i <= ENGINE_WINDOW + 3; i++) m.begin(i)(i + 10, true)
+    expect(m.snapshot(500).latency.n).toBe(ENGINE_WINDOW)
+  })
+  it('returns the original response, propagates failures, and never invents a heap size', async () => {
+    const value = {}, err = new Error('unavailable')
+    expect(await engineRequest(async () => value)).toBe(value)
+    await expect(engineRequest(async () => { throw err })).rejects.toBe(err)
+    expect(studioMeter.snapshot(performance.now())).toMatchObject({ pending: 0, errors: 1 })
+    expect(heapMiB({} as Performance)).toBeNull()
+    expect(heapMiB(Object.assign({} as Performance, { memory: { usedJSHeapSize: 1572864 } }))).toBe(1.5)
+  })
+})
+
+describe('independent sound channels', () => {
+  it('preserves the original sound defaults and rejects unsupported formats', () => {
+    const read = (raw: string | null) => loadMixer({ getItem: () => raw, setItem: vi.fn() })
+    expect(read(null)).toEqual({ v: 1, stones: 100, ambient: 100 })
+    expect(read('{"v":2,"stones":0,"ambient":0}')).toEqual(read(null))
+    expect(read('{"v":1,"stones":-10,"ambient":150}')).toEqual({ v: 1, stones: 0, ambient: 100 })
+  })
+  it('persists separate gains and unsubscribes disposed voices', () => {
+    const store = { getItem: vi.fn(() => null), setItem: vi.fn() }
+    vi.stubGlobal('localStorage', store)
+    const changed = vi.fn(), unsubscribe = onMixerChange(changed)
+    setVolume('stones', 0)
+    expect(volume('stones')).toBe(0)
+    expect(volume('ambient')).toBe(1)
+    setVolume('ambient', 45.2)
+    expect(readMixer()).toEqual({ v: 1, stones: 0, ambient: 45 })
+    expect(store.setItem).toHaveBeenLastCalledWith('masame.studio', JSON.stringify(readMixer()))
+    setVolume('ambient', 45)
+    unsubscribe(); setVolume('stones', 50)
+    expect(changed).toHaveBeenCalledTimes(2)
+  })
+})

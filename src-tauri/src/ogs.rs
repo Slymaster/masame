@@ -7,6 +7,7 @@ use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, State};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -32,10 +33,37 @@ pub struct Tokens { access: String, refresh: String, expires_at: u64 }
 
 #[derive(Default)]
 pub struct Ogs {
+    assistance_revision: AtomicU64, // odd while joining, following or displaying an unfinished OGS record
     tokens: Mutex<Option<Tokens>>, // None until read from the vault
     cancel: std::sync::Mutex<Option<oneshot::Sender<()>>>, // dropping it cancels the pending login
     running: Mutex<()>, // a cancelled login releases its port before the next one binds
 }
+
+impl Ogs {
+    fn block_assistance(&self, blocked: bool) {
+        // An unlock must never make a response from an earlier review usable again.
+        let _ = self.assistance_revision.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n|
+            ((n & 1 != 0) != blocked).then(|| n.wrapping_add(1)));
+    }
+
+    pub(crate) fn guard_query(&self, query: &mut serde_json::Value) -> Res<u64> {
+        let ticket = self.assistance_revision.load(Ordering::SeqCst);
+        if ticket & 1 != 0 || query.get("_masameLive").is_some() {
+            return Err(Failure::new("ogs_assistance_blocked"))
+        }
+        Ok(ticket)
+    }
+
+    pub(crate) fn guard_reply(&self, ticket: u64) -> Res<()> {
+        if ticket & 1 != 0 || ticket != self.assistance_revision.load(Ordering::SeqCst) {
+            return Err(Failure::new("ogs_assistance_blocked"))
+        }
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub fn ogs_assistance(s: State<'_, crate::App>, blocked: bool) { s.ogs.block_assistance(blocked) }
 
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
@@ -729,5 +757,28 @@ mod tests {
         let a = token(&c, BASE, &vault, &cache).await.unwrap();
         let v: serde_json::Value = c.get(format!("{BASE}/api/v1/ui/config")).bearer_auth(a).send().await.unwrap().json().await.unwrap();
         println!("user: {} · jwt: {}", v["user"]["username"], v["user_jwt"].as_str().is_some_and(|j| !j.is_empty()));
+    }
+}
+
+#[cfg(test)]
+mod assistance_tests {
+    use super::Ogs;
+    use serde_json::json;
+
+    #[test]
+    fn a_protected_record_and_a_stale_reply_are_never_analyzed_or_shown() {
+        let s = Ogs::default();
+        let mut local = json!({ "moves": [] });
+        let before = s.guard_query(&mut local).unwrap();
+        for marker in [json!(true), json!(false), json!(null), json!("?")] {
+            assert!(s.guard_query(&mut json!({ "_masameLive": marker })).is_err());
+        }
+        s.block_assistance(true);
+        assert!(s.guard_query(&mut local).is_err());
+        assert!(s.guard_reply(before).is_err());
+        s.block_assistance(true);
+        s.block_assistance(false);
+        assert!(s.guard_reply(before).is_err());
+        assert!(s.guard_reply(s.guard_query(&mut local).unwrap()).is_ok());
     }
 }

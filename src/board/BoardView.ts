@@ -1,3 +1,4 @@
+import { reducedMotion } from '../workspace/comfort'
 // Canvas2D goban in the "Atelier" direction (port of design/directions.html).
 // Layers: wood (generated once) → base (board, territory fields, grid, coordinates; per size and ownership) →
 // stones (per position) → live overlay (drop animation, last-move ring, dead-stone hint, hover ghost) redrawn each frame.
@@ -5,7 +6,8 @@
 import type { Sign, SignMap, Vertex } from '@sabaki/go-board'
 import { clamp01, easeOut, hash, n1, rng, sstep, stoneRng, TAU, vn2 } from './noise'
 import { playClack, playTap } from './sound'
-import { gx, gz, jitter, settle, type Placed } from '../board3d/logic'
+import { recordFrame } from '../studioMetrics'
+import { contactAt, gx, gz, jitter, settle, type Placed } from '../board3d/logic'
 import { postcardCanvas, signatureFonts, toPng } from '../postcard'
 import { tap } from './frame'
 import type { Cat } from '../classify'
@@ -231,10 +233,10 @@ function countMarks(c: CanvasRenderingContext2D, g: Geom, signMap: SignMap, { de
 
 /* ---------- stones ---------- */
 function stoneShadow(c: CanvasRenderingContext2D, g: Geom, cx: number, cy: number, t: number) {
-  const r = g.r, e = 1 - easeOut(t), off = r * (0.1 + 0.16 * e), blur = r * (0.22 + 0.35 * e)
+  const r = g.r, e = 1 - t * t, off = r * (0.1 + 0.16 * e), blur = r * (0.22 + 0.35 * e)
   const sx = cx + off * 1.4 * SUN[0], sy = cy + off * 1.4 * SUN[1]
   const gr = c.createRadialGradient(sx, sy, r * 0.6, sx, sy, r + blur)
-  gr.addColorStop(0, `rgba(48,26,6,${STONE_SHADOW_A - 0.2 * e})`); gr.addColorStop(1, 'rgba(48,26,6,0)')
+  gr.addColorStop(0, `rgba(48,26,6,${STONE_SHADOW_A * (e > 0 ? contactAt(e).strength : 1)})`); gr.addColorStop(1, 'rgba(48,26,6,0)')
   c.fillStyle = gr; c.beginPath(); c.arc(sx, sy, r + blur, 0, TAU); c.fill()
 }
 
@@ -545,7 +547,7 @@ export class BoardView {
     this.hover = null
     const N = this.placedN, p = v[1] * N + v[0] // the bot's drop arrives before its state update: put the stone down now
     if (N && this.placed.get(p)?.c !== c) { this.placed.delete(p); this.place(N, p, c) }
-    if (!this.reducedMotion.matches) this.anim = { x: v[0], y: v[1], c, start: performance.now() }
+    if (!reducedMotion(this.reducedMotion)) this.anim = { x: v[0], y: v[1], c, start: performance.now() }
     if (this.state?.sound) playClack(this.snd())
     this.req()
   }
@@ -723,7 +725,7 @@ export class BoardView {
     if (a) { const ap = this.at(a.x, a.y); stoneShadow(c, g, ...ap, t); stone(c, g, a.x, a.y, a.c, t, ap, sk) }
     const w = this.shook, wk = w ? (now - w.start) / SHAKE_MS : 1
     if (w && wk < 1 && !s.signMap[w.y]?.[w.x]) {
-      const dx = this.reducedMotion.matches ? 0 : Math.sin(wk * TAU * 4) * g.cell * 0.12 * (1 - wk), p: [number, number] = [g.P[w.x] + dx, g.P[w.y]]
+      const dx = reducedMotion(this.reducedMotion) ? 0 : Math.sin(wk * TAU * 4) * g.cell * 0.12 * (1 - wk), p: [number, number] = [g.P[w.x] + dx, g.P[w.y]]
       c.globalAlpha = 1 - sstep(0.45, 1, wk); stoneShadow(c, g, ...p, 1); stone(c, g, w.x, w.y, w.c, 1, p, sk); c.globalAlpha = 1
     } else this.shook = null
     const l = s.last
@@ -738,6 +740,7 @@ export class BoardView {
     if (h && s.interactive && !s.signMap[h[1]]?.[h[0]]) {
       c.globalAlpha = 0.35; stone(c, g, h[0], h[1], s.toPlay, 1, undefined, sk); c.globalAlpha = 1
     }
+    recordFrame('2D', now, !!(a || this.shook))
     if (a || this.shook) this.req()
   }
 }

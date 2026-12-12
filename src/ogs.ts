@@ -7,6 +7,8 @@ import { getVersion } from '@tauri-apps/api/app'
 import { call, inTauri } from './katago'
 import { noDead, toggleDead, type Dead } from './scoring'
 import { scoreResult } from './sgf'
+import { confirmFinished, protectGame } from './ogsSafety'
+import { reconcile, sendOnce, type PendingMove, type Receipt } from './ogsDelivery'
 
 const SITE = 'https://online-go.com'
 const SCORER = 'https://ai.online-go.com/api/score'
@@ -48,10 +50,12 @@ function gameOf(d: GobanEngineConfig): Game {
   const moves = (d.moves ?? []) as AdHocPackedMove[], free = freeStones(d)
   const black = [...stonesOf(d.initial_state?.black ?? ''), ...moves.slice(0, free).map(m => fromOgs(m)!)]
   const firstSign: Sign = moves.length < free ? 1 : free || d.initial_player === 'white' ? -1 : 1
-  return Game.fromRecord({
+  const game = Game.fromRecord({
     size, komi: d.komi, rules: d.rules === 'chinese' ? 'chinese-ogs' : d.rules, playerBlack: d.players?.black.username, playerWhite: d.players?.white.username,
     setup: { black, white: stonesOf(d.initial_state?.white ?? '') }, firstSign,
   }, moves.slice(free).map((m, i) => ({ sign: (i % 2 ? -firstSign : firstSign) as Sign, vertex: fromOgs(m) })))
+  if (d.phase !== 'finished') protectGame(game, Number(d.game_id))
+  return game
 }
 
 export interface Clock {
@@ -247,6 +251,9 @@ export interface Followed {
   free: boolean
   handicap: number
   settings: RematchSettings
+  syncing?: boolean // waiting for a fresh snapshot, so the displayed board and clock may be stale
+  pending?: PendingMove
+  receipt?: Receipt // one snapshot only, never an instruction to replay
   reload?: boolean // out of sync: ask the server for the whole game again
 }
 /** [event, data]: the part of `game/<id>/<event>` after the id. */
@@ -270,7 +277,7 @@ type Data = GobanEngineConfig & { [key: string]: any }
 // whoever is not to move asked: undo requests come right after one's own move
 const notToMove = (s: Followed) => (s.game.toPlay === 1 ? s.players.white.id : s.players.black.id)
 // a move number, also as a numeric string (legacy)
-const moveOf = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' ? parseInt(v, 10) : NaN)
+const moveOf = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN)
 
 /** The next state of a followed game; nothing until the first gamedata. Throws (gameFrom) on a game Masame cannot show. */
 export function apply(s: Followed | null, [event, data]: GameEvent, myId?: number): Followed | null {
@@ -304,7 +311,9 @@ export function apply(s: Followed | null, [event, data]: GameEvent, myId?: numbe
   switch (event) {
     case 'move': {
       if (s.undo) s = { ...s, undo: undefined }
-      const g = s.game, i = data.move_number - 1 - s.offset, v = fromOgs(data.move)
+      const number = moveOf(data?.move_number)
+      if (!Number.isSafeInteger(number) || number <= 0) return { ...s, reload: true }
+      const g = s.game, i = number - 1 - s.offset, v = fromOgs(data.move)
       if (i < g.moves.length) return i >= 0 && same(g.moves[i].vertex, v) ? s : { ...s, reload: true } // our own move echoed back
       if (i > g.moves.length) return { ...s, reload: true }
       g.goTo(g.moves.length) // play() would open a variation at a browsed position (live games stay linear)
@@ -335,6 +344,7 @@ export function apply(s: Followed | null, [event, data]: GameEvent, myId?: numbe
       if (data.phase !== 'finished') return s
       const result = resultOf({ ...data, players: s.players })
       s.game.info.result = result.re
+      confirmFinished(s.game, s.id)
       return { ...s, phase: 'finished', result, removed: stonesOf(data.stones) }
     }
     default: return s
@@ -410,7 +420,12 @@ let touched: Set<number> | null = null // games an active_game event changed whi
 const noticeSubs = new Set<(n: Notice) => void>(), seen = new Set<string>()
 export const onNotice = (cb: (n: Notice) => void) => { noticeSubs.add(cb); return () => { noticeSubs.delete(cb) } }
 // OGS repeats active_game on every connect: a key is told once
-const notify = (n: Notice | null) => { if (n && !seen.has(n.key)) { seen.add(n.key); noticeSubs.forEach(f => f(n)) } }
+const notify = (n: Notice | null) => {
+  if (!n || seen.has(n.key)) return
+  seen.add(n.key)
+  if (seen.size > 512) seen.delete(seen.values().next().value!)
+  noticeSubs.forEach(f => f(n))
+}
 
 export let me: Player | null = null
 let socket: GobanSocket | null = null
@@ -420,6 +435,7 @@ let jwt = '' // the session's current one, for the scorer
 export const drift = () => socket?.clock_drift ?? 0
 let session: Promise<Player | null> | null = null
 const followed = new Set<number>()
+const inputs = new Map<number, { ready(): boolean; move(v: Vertex | null): void; refresh(): void }>()
 const timers = new Set<ReturnType<typeof setTimeout>>() // keepalives and scorer waits: cleared by disconnect()
 // game/<id>/<event> names are template-literal keys in goban-engine's types: subscribe through a plain signature
 type Loose = { on(e: string, f: (d: any) => void): unknown; off(e: string, f: (d: any) => void): unknown }
@@ -439,7 +455,10 @@ export async function rest(path: string, init: { method?: string; body?: unknown
   if (token) headers.Authorization = `Bearer ${token}`
   if (init.body !== undefined) headers['Content-Type'] = 'application/json'
   const body = init.body === undefined ? undefined : JSON.stringify(init.body)
-  const r = await fetch(SITE + path, { method: init.method, headers, body }).catch(e => { throw fail('ogs_network', String(e)) })
+  // Includes reading the body, so an abandoned request cannot pin the history
+  // cursor indefinitely. No retry here: POST and DELETE are not read-only.
+  const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(30_000) : undefined
+  const r = await fetch(SITE + path, { method: init.method, headers, body, signal }).catch(e => { throw fail('ogs_network', String(e)) })
   if (!r.ok) throw fail('ogs_http', String(r.status))
   return r
 }
@@ -481,6 +500,7 @@ export function connect(o: { guest?: boolean } = {}): Promise<Player | null> {
     }
     const s = socket = new GobanSocket(SITE, { quiet: true })
     s.on('connect', () => {
+      if (socket !== s) return
       // sent here rather than through s.authenticate(), which would send it after this handler's game/connects
       s.send('authenticate', { ...auth, jwt })
       if (signedIn) {
@@ -491,9 +511,14 @@ export function connect(o: { guest?: boolean } = {}): Promise<Player | null> {
       for (const id of followed) s.send('game/connect', { game_id: id, chat: false })
       setStatus('online')
     })
-    s.on('disconnect', () => setStatus(socket === s ? 'connecting' : 'offline')) // GobanSocket reconnects by itself
-    s.on('unrecoverable_error', () => setStatus('offline'))
-    s.on('user/jwt', j => { jwt = j })
+    s.on('disconnect', () => {
+      if (socket !== s) return
+      // Never merge a previous connection's turn or deadline into a new REST snapshot.
+      touched = null; activeMap.clear(); activeStore.set(null)
+      setStatus('connecting') // GobanSocket reconnects by itself
+    })
+    s.on('unrecoverable_error', () => { if (socket === s) setStatus('offline') })
+    s.on('user/jwt', j => { if (socket === s) jwt = j })
     if (signedIn) listen(s)
     return me
   })().catch(e => {
@@ -511,7 +536,7 @@ export const isGuest = () => guest && !!socket
 function listen(s: GobanSocket) {
   s.on('active_game', e => {
     const myId = me?.id
-    if (myId === undefined) return
+    if (socket !== s || !s.connected || myId === undefined || e.black.id !== myId && e.white.id !== myId) return
     touched?.add(e.id)
     if (e.phase === 'finished') activeMap.delete(e.id)
     else {
@@ -521,19 +546,22 @@ function listen(s: GobanSocket) {
         expires: myTurn && e.clock_expiration ? ms(e.clock_expiration) : undefined,
       })
     }
-    if (activeStore.get()) activeStore.set([...activeMap.values()])
+    activeStore.set([...activeMap.values()])
     notify(turnNotice(e, myId))
   })
   s.on('automatch/entry', e => {
+    if (socket !== s || !s.connected) return
     const o = e.size_speed_options.find(x => x.speed === 'correspondence')
     if (o) addSearch({ uuid: e.uuid, size: parseInt(o.size) as BoardSize, speed: 'correspondence' })
   })
   s.on('automatch/start', d => {
+    if (socket !== s || !s.connected) return
     if (searchStore.get().some(x => x.uuid === d.uuid)) notify({ kind: 'started', key: `started-${d.game_id}`, gameId: d.game_id })
     dropSearch(d.uuid)
   })
-  s.on('automatch/cancel', d => dropSearch(d?.uuid ?? null))
+  s.on('automatch/cancel', d => { if (socket === s && s.connected) dropSearch(d?.uuid ?? null) })
   s.on('notification', n => {
+    if (socket !== s || !s.connected) return
     if (n.type === 'challenge' || n.type === 'delete') refreshChallenges()
     notify(notificationNotice(n, Date.now(), followed))
   })
@@ -562,7 +590,8 @@ async function seedActive(gen: number) {
     const rows: Row[] = []
     for (let path: string | null = ONGOING_ALL, page = 0; path && page < 5; page++) {
       const r: { results: Row[]; next?: string | null } = await json(path)
-      rows.push(...r.results)
+      if (gen !== generation || touched !== seenNow || !me) return
+      rows.push(...r.results.filter(g => g.players.black.id === me!.id || g.players.white.id === me!.id))
       path = r.next?.startsWith(SITE + '/') ? r.next.slice(SITE.length) : null // the bearer goes to OGS only
     }
     if (gen !== generation || touched !== seenNow || !me) return
@@ -600,7 +629,7 @@ async function refreshChallenges() {
 function clearSession() {
   for (const t of timers) { clearTimeout(t); clearInterval(t) }
   timers.clear()
-  activeMap = new Map(); touched = null
+  activeMap = new Map(); touched = null; seen.clear()
   activeStore.set(null); searchStore.set([]); challengeStore.set([])
 }
 
@@ -608,7 +637,7 @@ export function disconnect() {
   const s = socket
   generation++
   socket = null; session = null; me = null; guest = false; jwt = ''
-  followed.clear()
+  followed.clear(); inputs.clear()
   for (const stop of asking.values()) stop()
   clearSession()
   s?.disconnect()
@@ -638,12 +667,45 @@ export function follow(id: number, onEvent: (ev: GameEvent, state: Followed | nu
   // dead stones: OGS proposes them; without a proposal after a while (or on its failure), ask OGS's own scorer, as the
   // site's Auto-score button does (the official client falls back to its local WASM estimator instead)
   let scoring: Followed['scoring'], wait: ReturnType<typeof setTimeout> | undefined, tried = false, left = false
-  const join = () => s.send('game/connect', { game_id: id, chat: false })
+  const join = () => { if (socket === s && s.connected && !left) s.send('game/connect', { game_id: id, chat: false }) }
+  let syncing = true, pending: PendingMove | undefined, receipt: Receipt | undefined, confirmedNumber = 0
+  // The React board can already contain an optimistic move or be browsing an earlier
+  // position. Only the confirmed move count determines whose command is allowed.
+  const turn = (s: Followed): Sign => confirmedNumber < s.offset ? 1 :
+    (confirmedNumber - s.offset) % 2 ? -s.game.info.firstSign as Sign : s.game.info.firstSign
+  let ack: ReturnType<typeof setTimeout> | undefined
+  const cancelAck = () => { if (ack) { clearTimeout(ack); timers.delete(ack); ack = undefined } }
+  const emit = (event: GameEvent) => {
+    if (left || socket !== s) return
+    if (state) state = { ...state, syncing, pending, receipt }
+    onEvent(event, state)
+    receipt = undefined
+  }
+  const interrupted = () => {
+    if (left || socket !== s) return
+    cancelAck(); stopWait()
+    syncing = true; scoring = undefined; tried = false
+    if (state) { state = { ...state, clock: undefined, scoring: undefined }; emit(['syncing', null]) }
+  }
+  const refresh = () => { interrupted(); join() }
+  const ready = () => !left && socket === s && s.connected && !syncing && !!state?.me && state.phase !== 'finished' && !pending
+  const submit = (v: Vertex | null) => {
+    if (!ready() || !state?.me || state.phase !== 'play' || state.me !== turn(state)) throw fail('ogs_offline')
+    sendOnce(s, 'game/move', { game_id: id, move: toOgs(v) })
+    pending = { number: confirmedNumber + 1, color: state.me, vertex: v }
+    ack = setTimeout(refresh, 8000)
+    timers.add(ack)
+    emit(['pending', null])
+  }
+  const input = { ready, move: submit, refresh }
+  inputs.set(id, input)
+  s.on('disconnect', interrupted)
   const stopWait = () => { if (wait) { clearTimeout(wait); timers.delete(wait); wait = undefined } }
   const sync = () => { if (state && state.scoring !== scoring) state = { ...state, scoring } }
   const tell = () => { if (!left) { sync(); onEvent(['scoring', scoring], state) } }
   const score = async () => {
     stopWait()
+    if (!ready()) return
     const at = state
     let res: unknown = null
     if (at) {
@@ -653,11 +715,13 @@ export function follow(id: number, onEvent: (ev: GameEvent, state: Followed | nu
         res = r.ok ? await r.json() : null
       } catch { /* failed below */ } finally { clearTimeout(t) }
     }
-    if (left || scoring !== 'waiting' || state?.phase !== 'stone removal') return // a proposal came, or the phase moved on
+    if (!ready() || scoring !== 'waiting' || state?.phase !== 'stone removal' || state.game !== at?.game) return // a proposal came, or the phase moved on
     const removed = removedFrom(res)
     if (removed && socket === s) {
-      s.send('game/removed_stones/set', { game_id: id, removed: true, stones: stonesString(removed.stones), needs_sealing: removed.needsSealing, auto_scored: true } as never)
-      scoring = undefined
+      try {
+        sendOnce(s, 'game/removed_stones/set', { game_id: id, removed: true, stones: stonesString(removed.stones), needs_sealing: removed.needsSealing, auto_scored: true })
+        scoring = undefined
+      } catch { scoring = 'failed' }
     } else scoring = 'failed'
     tell()
   }
@@ -676,42 +740,88 @@ export function follow(id: number, onEvent: (ev: GameEvent, state: Followed | nu
     }
   }
   const handlers = EVENTS.map(name => [`game/${id}/${name}`, (data: unknown) => {
+    if (left || socket !== s || !s.connected) return
+    // A clock, move or phase arriving before the requested snapshot cannot prove that our
+    // optimistic move was accepted. Only the new gamedata may re-enable input.
+    if (syncing && name !== 'gamedata' && name !== 'error') return
     let ev: GameEvent = [name, data]
-    try { state = apply(state, ev, me?.id) } catch (e) { state = null; ev = ['error', (e as { code?: string }).code ?? String(e)] }
+    try {
+      const source = (data as { game_id?: unknown } | null)?.game_id
+      if (source !== undefined && moveOf(source) !== id) throw fail('ogs_no_game')
+      const next = apply(state, ev, me?.id)
+      if (name === 'gamedata' && next?.id !== id) throw fail('ogs_no_game')
+      state = next
+    } catch (e) {
+      // Keep the previous board read-only. A damaged or misrouted snapshot cannot
+      // settle a pending move, release assistance or leave the old clock running.
+      interrupted()
+      emit(['error', (e as { code?: string }).code ?? 'ogs_no_game'])
+      return
+    }
     if (name === 'error') ev = ['error', fail('ogs_refused', typeof data === 'string' ? data : undefined)] // the server's English text as detail
+    if (name === 'gamedata' && state) {
+      syncing = false
+      confirmedNumber = moveNumber(state)
+      if (pending) { receipt = reconcile(state, pending); pending = undefined; cancelAck() }
+    } else if (name === 'move' && state && !state.reload) {
+      const n = moveOf((data as { move_number?: number }).move_number)
+      if (pending && n === pending.number && same(pending.vertex, fromOgs((data as { move: string }).move)) && reconcile(state, pending) === 'confirmed') {
+        pending = undefined; cancelAck(); receipt = 'confirmed'
+      } else if (pending && n >= pending.number) state = { ...state, reload: true }
+      if (Number.isSafeInteger(n) && !state.reload && n > confirmedNumber) {
+        confirmedNumber = n
+        // OGS can send either the next clock or the echo first.
+        const next = turn(state) === 1 ? state.players.black.id : state.players.white.id
+        if (state.clock?.current_player !== next) state = { ...state, clock: undefined }
+      }
+    }
     removal(name, data)
     sync()
     // without a state, a move means handicap placement went on: fetch the game again until it is complete
     if (name === 'gamedata') asked = false
     // an error (a refused move, kept on the board by the optimistic play) also takes the server's version
-    else if (!asked && (state?.reload || (!state && name === 'move') || name === 'error')) { asked = true; join() }
-    onEvent(ev, state)
+    else if (!asked && (state?.reload || (!state && name === 'move') || name === 'error')) {
+      asked = true; syncing = true; cancelAck(); stopWait(); join()
+    }
+    emit(ev)
   }] as const)
   for (const [e, h] of handlers) ee.on(e, h)
   followed.add(id)
   if (s.connected) join() // otherwise the connect handler sends it
   return () => {
+    if (left) return
     left = true
-    stopWait()
+    stopWait(); cancelAck()
+    s.off('disconnect', interrupted)
     for (const [e, h] of handlers) ee.off(e, h)
-    followed.delete(id)
-    if (socket === s) s.send('game/disconnect', { game_id: id })
+    if (inputs.get(id) !== input) return
+    inputs.delete(id); followed.delete(id)
+    if (socket === s && s.connected) s.send('game/disconnect', { game_id: id })
   }
 }
 
-export const move = (id: number, v: Vertex | null) => live().send('game/move', { game_id: id, move: toOgs(v) })
-export const resign = (id: number) => live().send('game/resign', { game_id: id })
-export const cancelGame = (id: number) => live().send('game/cancel', { game_id: id })
+export function move(id: number, v: Vertex | null) {
+  const input = inputs.get(id)
+  if (!input) throw fail('ogs_offline')
+  input.move(v)
+}
+export function refreshGame(id: number) { inputs.get(id)?.refresh() }
+function command(id: number, name: string, data: object) {
+  if (!inputs.get(id)?.ready()) throw fail('ogs_offline')
+  sendOnce(live(), name, data)
+}
+export const resign = (id: number) => command(id, 'game/resign', { game_id: id })
+export const cancelGame = (id: number) => command(id, 'game/cancel', { game_id: id })
 /** Undo: request with moveNumber(s), accept or cancel with s.undo.move. */
-export const requestUndo = (id: number, move: number) => live().send('game/undo/request', { game_id: id, move_number: move })
-export const acceptUndo = (id: number, move: number) => live().send('game/undo/accept', { game_id: id, move_number: move })
-export const cancelUndo = (id: number, move: number) => live().send('game/undo/cancel', { game_id: id, move_number: move })
-export const pauseGame = (id: number) => live().send('game/pause', { game_id: id })
-export const resumeGame = (id: number) => live().send('game/resume', { game_id: id })
+export const requestUndo = (id: number, move: number) => command(id, 'game/undo/request', { game_id: id, move_number: move })
+export const acceptUndo = (id: number, move: number) => command(id, 'game/undo/accept', { game_id: id, move_number: move })
+export const cancelUndo = (id: number, move: number) => command(id, 'game/undo/cancel', { game_id: id, move_number: move })
+export const pauseGame = (id: number) => command(id, 'game/pause', { game_id: id })
+export const resumeGame = (id: number) => command(id, 'game/resume', { game_id: id })
 export const setRemoved = (id: number, stones: Vertex[], removed: boolean) =>
-  live().send('game/removed_stones/set', { game_id: id, removed, stones: stonesString(stones) })
+  command(id, 'game/removed_stones/set', { game_id: id, removed, stones: stonesString(stones) })
 export const acceptRemoved = (id: number, stones: Vertex[]) =>
-  live().send('game/removed_stones/accept', { game_id: id, stones: stonesString(stones), strict_seki_mode: false })
+  command(id, 'game/removed_stones/accept', { game_id: id, stones: stonesString(stones), strict_seki_mode: false })
 
 /** Automatch: `started` resolves with the new game's id; nothing resolves after cancel(). */
 export function findMatch(size: BoardSize, speed: Speed): { cancel(): void; started: Promise<number> } {
@@ -746,7 +856,7 @@ export async function challenge(playerId: number, body: unknown): Promise<{ chal
 }
 /** Live challenges: OGS drops them without a keepalive every second. Returns stop(). */
 export function keepAlive(challengeId: number, gameId: number): () => void {
-  const send = () => { if (socket) socket.send('challenge/keepalive', { challenge_id: challengeId, game_id: gameId }) }
+  const send = () => { if (socket?.connected) socket.send('challenge/keepalive', { challenge_id: challengeId, game_id: gameId }) }
   send()
   const t = setInterval(send, 1000)
   timers.add(t)
@@ -786,7 +896,8 @@ export async function gameInfo(id: number): Promise<{ id: number; ended: boolean
     throw ['403', '404'].includes(httpStatus(e) ?? '') ? fail('ogs_no_game', String(id)) : e
   })
   const ids = [g.players?.black.id ?? g.black, g.players?.white.id ?? g.white]
-  return { id: g.id, ended: !!g.ended, mine: !!me && ids.includes(me.id) }
+  if (g.id !== id) throw fail('ogs_no_game', String(id))
+  return { id: g.id, ended: typeof g.ended === 'string' && Number.isFinite(Date.parse(g.ended)), mine: !!me && ids.includes(me.id) }
 }
 
 // --- REST, kept to a few calls (OGS caps requests per app).
@@ -810,7 +921,7 @@ export async function history(page: number): Promise<{ rows: GameRow[]; more: bo
   const { id } = await mine()
   // not players/{id}/game_history/, which leaves bot games out without the official bot_game filter
   const r = await json<{ results: GameRestRow[]; next?: string | null }>(`/api/v1/me/games/?ended__isnull=false&ordering=-ended&page_size=20&page=${page}`)
-  return { rows: r.results.map(g => gameRow(g, id)), more: !!r.next }
+  return { rows: r.results.filter(g => !!g.ended && (g.players.black.id === id || g.players.white.id === id)).map(g => gameRow(g, id)), more: !!r.next }
 }
 
 /** My rating over time, as ranking floats for rankLabel. */
