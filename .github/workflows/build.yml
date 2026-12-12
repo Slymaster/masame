@@ -74,7 +74,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf rpm rpm2cpio cpio \
+            libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf rpm libarchive-tools \
             ninja-build cmake zlib1g-dev libeigen3-dev ocl-icd-opencl-dev opencl-headers
 
       - run: pnpm install --frozen-lockfile
@@ -223,19 +223,23 @@ jobs:
           [ "${#debs[@]}" = 1 ] && [ "${#rpms[@]}" = 1 ] || { echo "::error::expected one DEB and one RPM"; exit 1; }
           deb=${debs[0]}
           rpm_file=${rpms[0]}
-          [ "$(dpkg-deb -f "$deb" Architecture)" = amd64 ]
-          [ "$(rpm -qp --queryformat '%{ARCH}' "$rpm_file")" = x86_64 ]
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
-          dpkg-deb --fsys-tarfile "$deb" | tar --extract --to-stdout --no-anchored --file=- usr/bin/masame > "$tmp/deb"
-          rpm2cpio "$rpm_file" | cpio --quiet --extract --to-stdout '*usr/bin/masame' > "$tmp/rpm"
+          # Avoid a truncated pipe when a reader stops after the executable.
+          echo "Reading the executable from $(basename "$deb")"
+          bsdtar -xOf "$deb" 'data.tar.*' > "$tmp/data.tar"
+          bsdtar -xOf "$tmp/data.tar" '*usr/bin/masame' > "$tmp/deb"
+          echo "Reading the executable from $(basename "$rpm_file")"
+          bsdtar -xOf "$rpm_file" '*usr/bin/masame' > "$tmp/rpm"
           python3 -I - "$tmp" <<'PY'
           from pathlib import Path
           import re, sys
           root = Path(sys.argv[1])
           deb, rpm = [(root / name).read_bytes() for name in ("deb", "rpm")]
-          if not all(binary.startswith(b"\x7fELF") for binary in (deb, rpm)):
-              sys.exit("Missing Masame ELF in Linux package")
+          # ELF64, little endian, EM_X86_64. Inspect the payload rather than inferring it from a filename.
+          for ext, binary in (("deb", deb), ("rpm", rpm)):
+              if not binary.startswith(b"\x7fELF\x02\x01") or binary[18:20] != b"\x3e\x00":
+                  sys.exit(f"Missing x86_64 Masame ELF in {ext} package")
           if not any(rpm.startswith(b"__TAURI_BUNDLE_TYPE_VAR_RPM", m.start())
                      for m in re.finditer(b"__TAURI_BUNDLE_TYPE_VAR_DEB", deb)):
               sys.exit("Tauri did not mark the DEB and RPM executables distinctly")

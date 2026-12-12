@@ -61,7 +61,9 @@ impl Package {
             Self::Deb | Self::Rpm => {
                 let ext = self.system_format().unwrap();
                 let entry = &manifest["platforms"][format!("linux-{arch}-{ext}")];
-                path.ends_with(&format!(".{ext}")) && entry["url"] == url && entry["signature"] == signature
+                path.ends_with(&format!(".{ext}"))
+                    && entry["url"] == url
+                    && entry["signature"] == signature
             }
         }
     }
@@ -91,7 +93,9 @@ impl Package {
         if self.system_format().is_some() {
             return linux::install(self, &bytes);
         }
-        update.install(bytes).map_err(|e| Failure::with("update_failed", e))
+        update
+            .install(bytes)
+            .map_err(|e| Failure::with("update_failed", e))
     }
 }
 
@@ -185,25 +189,42 @@ pub(crate) mod linux {
         let mut file = sealed(b"original bytes").unwrap();
         assert!(file.write_all(b"replacement").is_err());
         assert!(file.set_len(0).is_err());
-        assert_eq!(std::fs::read(package_path(&file)).unwrap(), b"original bytes");
+        assert_eq!(
+            std::fs::read(package_path(&file)).unwrap(),
+            b"original bytes"
+        );
     }
 
     #[test]
     #[ignore = "requires Linux packages built by the desktop CI job"]
     fn packaged_update_inputs() {
-        for (kind, var, tool, flag) in [
-            (Package::Deb, "MASAME_TEST_DEB", "/usr/bin/dpkg-deb", "--info"),
-            (Package::Rpm, "MASAME_TEST_RPM", "/usr/bin/rpm", "-qp"),
+        // The Ubuntu builder has the wrong package database for an RPM. Check
+        // format, architecture and the transaction path without installing or
+        // trying to satisfy distribution-specific dependencies on this host.
+        for (kind, var, flags) in [
+            (
+                Package::Deb,
+                "MASAME_TEST_DEB",
+                &["--no-act", "--force-not-root", "--force-depends"][..],
+            ),
+            (Package::Rpm, "MASAME_TEST_RPM", &["--test", "--nodeps"][..]),
         ] {
             let bytes = std::fs::read(std::env::var_os(var).unwrap()).unwrap();
             kind.validate(&bytes).unwrap();
             let file = sealed(&bytes).unwrap();
-            assert!(Command::new(tool)
-                .arg(flag)
+            let (program, action) = manager(kind).unwrap();
+            let result = Command::new(program)
+                .args(flags)
+                .arg(action)
                 .arg(package_path(&file))
-                .status()
-                .unwrap()
-                .success());
+                .stdin(Stdio::null())
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success(),
+                "{program} dry run failed: {}",
+                String::from_utf8_lossy(&result.stderr)
+            );
         }
     }
 }
@@ -235,7 +256,12 @@ mod tests {
         assert!(!Package::linux(None).matches(&legacy, app, "old", "x86_64"));
         assert!(!Package::AppImage.matches(&v, deb, "deb", "x86_64"));
         assert!(!Package::Deb.matches(&v, rpm, "rpm", "x86_64"));
-        assert!(Package::Native.matches(&Value::Null, "https://example.org/setup.exe", "signed", "x86_64"));
+        assert!(Package::Native.matches(
+            &Value::Null,
+            "https://example.org/setup.exe",
+            "signed",
+            "x86_64"
+        ));
     }
 
     #[test]
@@ -247,9 +273,14 @@ mod tests {
         assert!(Package::Rpm.validate(&rpm).is_ok());
         assert!(Package::Rpm.validate(deb).is_err());
         assert!(Package::Deb.validate(&rpm).is_err());
-        assert!(Package::AppImage.validate(b"\x7fELF\x02\x01\x01\x00AI\x02").is_ok());
+        assert!(Package::AppImage
+            .validate(b"\x7fELF\x02\x01\x01\x00AI\x02")
+            .is_ok());
         assert!(Package::AppImage.validate(deb).is_err());
-        assert_eq!(manager(Package::Deb).unwrap(), ("/usr/bin/dpkg", "--install"));
+        assert_eq!(
+            manager(Package::Deb).unwrap(),
+            ("/usr/bin/dpkg", "--install")
+        );
         assert_eq!(manager(Package::Rpm).unwrap(), ("/usr/bin/rpm", "-U"));
         assert!(manager(Package::AppImage).is_err());
         assert!(manager(Package::Unknown).is_err());
