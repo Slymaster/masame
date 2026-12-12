@@ -19,6 +19,15 @@ on:
       - src-tauri/Cargo.toml
       - src-tauri/Cargo.lock
       - src-tauri/src/**
+      - src-tauri/capabilities/**
+      - src-tauri/resources/**
+      - src/**
+      - public/**
+      - index.html
+      - package.json
+      - pnpm-lock.yaml
+      - tsconfig*.json
+      - vite.config.*
       - scripts/build-katago-android.sh
   pull_request:
     paths: *android-paths

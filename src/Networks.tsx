@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { call, inTauri, type NetEntry, type NetState, type Progress } from './katago'
-import { failureText, pick, t } from './i18n'
+import { failureText, lang, pick, t } from './i18n'
 import { Sheet } from './Sheet'
 
 interface Props { nets: NetState | null; progress: Record<string, Progress>; onClose: () => void; onChanged: () => void; opener: HTMLElement | null }
@@ -40,6 +40,14 @@ export function Networks({ nets, progress, onClose, onChanged, opener }: Props) 
 
 function Row({ e, top, nets, p, onChanged }: { e: NetEntry; top: number; nets: NetState | null; p?: Progress; onChanged: () => void }) {
   const [err, setErr] = useState<string | null>(null)
+  const [check, setCheck] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle')
+  const fr = lang === 'fr'
+  const verify = async () => {
+    setCheck('checking'); setErr(null)
+    try { await call('network_verify', { name: e.name }); setCheck('valid') }
+    catch (e) { setCheck('invalid'); setErr(failureText(e)) }
+  }
+  useEffect(() => { setCheck('idle'); setErr(null) }, [e.name, p?.state])
   const inst = nets?.installed.find(i => i.name === e.name)
   const human = e.name === nets?.human
   const busy = p ? p.state === 'downloading' || p.state === 'verifying' : !!nets?.downloading.includes(e.name)
@@ -52,6 +60,8 @@ function Row({ e, top, nets, p, onChanged }: { e: NetEntry; top: number; nets: N
   if (p?.state === 'verifying') status = t.verifying
   else if (busy && p) status = t.progress(pct(p.received, p.total), t.mb(p.received), t.mb(p.total))
   else if (busy) status = t.downloadingNow
+  else if (check === 'checking') status = t.verifying
+  else if (check === 'valid') status = fr ? 'Intégrité vérifiée' : 'Integrity verified'
   else if (inst?.complete) status = t.installed
   else if (inst) status = t.interruptedAt(pct(inst.bytes, e.bytes))
   else status = '' // the size is on the details line
@@ -61,7 +71,7 @@ function Row({ e, top, nets, p, onChanged }: { e: NetEntry; top: number; nets: N
     <div className={`net${inst?.complete ? ' on' : ''}`}>
       <div className="net-head">
         <span className="net-name">{pick(t.labels, e.key) ?? e.key}</span>
-        <span className={`net-status${message ? ' err' : ''}`}>{message ? t.error : status}</span>
+        <span role="status" className={`net-status${message ? ' err' : ''}`}>{message ? t.error : status}</span>
       </div>
       <div className="net-tech" title={e.name}>{e.name}</div>
       {pick(t.notes, e.key) && <div className="net-meta">{pick(t.notes, e.key)}</div>}
@@ -85,9 +95,12 @@ function Row({ e, top, nets, p, onChanged }: { e: NetEntry; top: number; nets: N
                 {t.useForAnalysis}
               </label>
             )}
-            <button className="link" onClick={() => act('network_delete')}>{t.remove}</button>
+            {check === 'invalid'
+              ? <button className="link accent" onClick={() => act('network_download')}>{fr ? 'Réparer' : 'Repair'} · {t.mb(e.bytes)}</button>
+              : <button className="link" disabled={check === 'checking'} onClick={verify}>{fr ? 'Vérifier' : 'Verify'}</button>}
+            <button className="link" disabled={check === 'checking'} onClick={() => act('network_delete')}>{t.remove}</button>
           </>
-          : <button className="link accent" onClick={() => act('network_download')}>{inst ? t.resume : t.download}</button>}
+          : <button className="link accent" onClick={() => act('network_download')}>{inst ? (fr ? 'Reprendre ou réparer' : 'Resume or repair') : t.download}</button>}
       </div>
     </div>
   )

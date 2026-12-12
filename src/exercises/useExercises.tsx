@@ -5,19 +5,19 @@ import type { Board3DState } from '../board3d/Board3D'
 import type { Mark } from '../board/BoardView'
 import { askFirst } from '../files'
 import type { Game, Sign, Vertex } from '../game'
-import { failureText, pick, t } from '../i18n'
+import { failureText, lang, pick, t } from '../i18n'
 import { Icon } from '../Icon'
 import { note as journal } from '../journal'
 import { review, type Rating } from '../joseki/fsrs'
 import { record } from '../joseki/store'
 import { gtp, type Analysis } from '../katago'
 import * as library from '../library'
-import { boxOf, ldVerdict, mean, PLIES, reached } from '../tsumego/mine'
+import { assessChain, boxOf, ldVerdict, PLIES } from '../tsumego/mine'
 import { findYose, libraryGames, YOSE_N, YOSE_QUERY } from '../tsumego/yose'
 import { rankName } from '../rank'
 import { REPLY, type Moment } from '../review'
 import { deckStep, HAND } from '../today/ritual'
-import { addReview, counts, emptyDeck, gapOf, lineOf, load, mv, nextExercise, positionOf, save, sessionKeys, verdictOf, weakest, type Exercise, type Only, type StoredDeck } from './deck'
+import { addReview, counts, emptyDeck, gapOf, lineOf, load, mv, hand as draw, positionOf, save, sessionKeys, verdictOf, weakest, type Exercise, type Only, type StoredDeck } from './deck'
 
 const REPLAY_MS = 650
 const PHASES = ['opening', 'middle', 'endgame'] as const
@@ -26,7 +26,7 @@ export const phaseLine = (ps: (number | null)[]) => ps.flatMap((x, i) => (x === 
 type Link = [string, string, () => void]
 type Line = (Vertex | null)[]
 // ok: a tsumego's status reached after KataGo's reply (null until checked)
-interface Run { k: string; tried: Vertex | null; gap: number | null; ok: boolean | null; shown: Line; more: Line; line: 'better' | 'punish' | 'reply' | null; error: unknown }
+interface Run { uncertain?: boolean; k: string; tried: Vertex | null; gap: number | null; ok: boolean | null; shown: Line; more: Line; line: 'better' | 'punish' | 'reply' | null; error: unknown }
 /** What the trainer shows: one kind of card from the deck (`only`), or a session's cards in order (`keys`; yose ones in `yose`,
  *  found while `gen` counts them); `then` is offered once the session is over. */
 interface Session { only: Only; keys: string[] | null; yose: Record<string, Exercise> | null; gen: number | null; then: Link | null; error?: unknown; empty?: boolean }
@@ -57,17 +57,18 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
   const pos = useMemo(() => x && run && after(x, run.shown), [x, run?.shown]) // eslint-disable-line react-hooks/exhaustive-deps
   const gen = useRef(0) // the yose search under way: a new session or closing cancels it
 
+  const skipped = useRef(new Set<string>())
   const next = (s = session) => {
     let k: string | null
     if (s.keys) { k = s.keys[0] ?? null; setSession({ ...s, keys: s.keys.slice(1) }) }
-    else k = nextExercise(store.p, Date.now(), weakest(store.p.games), s.only) // leaning toward your weakest phase
+    else k = draw(store.p, Date.now(), Infinity, weakest(store.p.games), s.only).find(id => !skipped.current.has(id)) ?? null // leaning toward your weakest phase
     setRun(k === null ? null : fresh(k)); setSay(null)
   }
   /** Opens the trainer on a deck or a session, its first card at once. */
   const start = (s: Partial<Session>) => {
     if (blocked) return
     const n = { ...DECK, ...s }
-    gen.current++; setSession(n); setOpen(true)
+    skipped.current.clear(); gen.current++; setSession(n); setOpen(true)
     if (canAnalyze) next(n); else setRun(null)
   }
   useEffect(() => { if (open && !run && canAnalyze && session.gen === null) next() }, [open, canAnalyze]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,18 +108,27 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
   }
   // a tsumego: KataGo answers the try with its best line (PLIES moves, replayed), then the chain's ownership says alive or dead
   useEffect(() => {
-    if (!open || !run || !x || x.kind !== 'ld' || !run.tried || run.gap !== null || run.error) return
+    if (!open || !run || !x || x.kind !== 'ld' || run.uncertain || !run.tried || run.gap !== null || run.error) return
     const { k, tried } = run, chain = lineOf(x.chain!) as Vertex[], owner = positionOf(x).board.get(chain[0]) as Sign
     let live = true
     setThinking(true)
     ask(after(x, [tried])).then(async a => {
-      const line = a.pv.slice(0, PLIES), end = await ask(after(x, [tried, ...line]), { ...REPLY, includeOwnership: true })
       if (!live) return
-      const ok = !!end.ownership && reached(x.sign === owner, mean(end.ownership, chain, owner, x.size))
+      const abstain = () => {
+        skipped.current.add(k)
+        setRun(r => r?.k === k ? { ...r, uncertain: true } : r)
+      }
+      const line = a.pv.slice(0, PLIES), replay = after(x, [tried, ...line])
+      if (!x.history || !line.length || replay.cursor !== positionOf(x).cursor + line.length + 1
+        || !Number.isFinite(a.scoreLead)) return abstain()
+      const end = await ask(replay, { ...REPLY, includeOwnership: true })
+      if (!live) return
+      const ok = assessChain(x, chain, owner, end.ownership)
+      if (ok === null) return abstain()
       grade(k, x, gapOf(x, tried, a.scoreLead)!, { ok, more: line, line: 'reply' })
     }).catch(e => live && setRun(r => r && { ...r, error: e })).finally(() => live && setThinking(false))
     return () => { live = false; setThinking(false) }
-  }, [open, x, run?.k, run?.tried, run?.gap, run?.error]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, x, run?.k, run?.tried, run?.gap, run?.error, run?.uncertain]) // eslint-disable-line react-hooks/exhaustive-deps
   // any other try but the better move and the game's mistake (graded in play) asks KataGo
   useEffect(() => {
     if (!open || !run || !x || x.kind === 'ld' || !run.tried || run.gap !== null || run.error) return
@@ -128,7 +138,7 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
     ask(after(x, [tried])).then(a => { if (live) grade(k, x, gapOf(x, tried, a.scoreLead)!) },
       e => live && setRun(r => r && { ...r, error: e })).finally(() => live && setThinking(false))
     return () => { live = false; setThinking(false) }
-  }, [open, x, run?.k, run?.tried, run?.gap, run?.error]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, x, run?.k, run?.tried, run?.gap, run?.error, run?.uncertain]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // a replayed line, one stone at a time
   useEffect(() => {
@@ -196,6 +206,7 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
     : session.only === 'ld' ? Object.values(store.p.items).some(x => x.kind === 'ld') ? t.tsDone : t.tsEmpty
     : Object.keys(store.p.items).length ? t.exDone : t.exEmpty
   const note = say ?? (!run || !x ? !canAnalyze ? t.exNeedsNet : nothing
+    : run.uncertain ? lang === 'fr' ? 'Lecture incertaine ou historique incomplet. Aucune note, votre calendrier reste intact.' : 'Uncertain reading or incomplete history. No grade or schedule change.'
     : run.error ? t.answerFailed(failureText(run.error))
     : !run.tried ? ld ? t.tsAsk(x.sign, live) : yose ? t.yoAsk(x.sign) : t.exAsk(x.sign, played ? gtp(played, x.size) : null, x.loss)
     : run.gap === null || run.line === 'reply' && replaying ? t.exChecking
@@ -204,6 +215,7 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
     : graded)
   const nextLink: Link = ['next', ld ? t.tsNext : t.exNext, () => next()]
   const links: Link[] = !run || !x ? session.then && !session.keys?.length && session.gen === null ? [session.then] : []
+    : run.uncertain ? [nextLink]
     : run.error ? [['retry', t.retry, () => setRun({ ...run, error: null })], nextLink] : run.gap === null || replaying && run.line === 'reply' ? [] : [
       ...run.line === 'better' && (replaying || ld || yose) || ld && verdict === 'found' ? [] : [['better', ld ? t.tsSeeAnswer : t.seeBetter, () => show('better')] as Link],
       ...!punish.length || run.line === 'punish' && replaying ? [] : [['punish', t.seePunishment, () => show('punish')] as Link],

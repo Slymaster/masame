@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { isItem } from '../exercises/deck'
+import { historyAt, positionOf, isItem } from '../exercises/deck'
 import type { Game, Sign, Vertex } from '../game'
 import { today } from '../joseki/store'
 import { loadSgf } from '../sgf'
 import {
-  admit, boxOf, canMine, chains, detect, emptyMined, ldKey, ldVerdict, loadMined, markDone, mineGame, PER_DAY, problemsAt, reached,
+  assessChain, admit, boxOf, canMine, chains, detect, emptyMined, ldKey, ldVerdict, loadMined, markDone, mineGame, PER_DAY, problemsAt, reached,
   samples, saveMined, statusOf,
 } from './mine'
 
@@ -54,12 +54,12 @@ describe('detection', () => {
 })
 
 describe('the status check and verdicts', () => {
-  it('reads alive, dead, seki and unclear', () => {
-    expect([0.9, -0.9, 0.1, -0.15, 0.35, -0.4].map(statusOf)).toEqual(['alive', 'dead', 'seki', 'seki', 'unclear', 'unclear'])
+  it('never infers seki from mean ownership', () => {
+    expect([0.9, -0.9, 0.1, -0.15, 0.35, -0.4].map(statusOf)).toEqual(['alive', 'dead', 'unclear', 'unclear', 'unclear', 'unclear'])
   })
-  it('saving counts seki, killing needs dead', () => {
+  it('abstains on neutral ownership for both goals', () => {
     expect([reached(true, 0.8), reached(true, 0), reached(true, -0.8), reached(false, -0.8), reached(false, 0), reached(false, 0.8)])
-      .toEqual([true, true, false, true, false, false])
+      .toEqual([true, null, false, true, null, false])
   })
   it('found, almost, missed', () => {
     expect([ldVerdict(true, 0.4), ldVerdict(true, 1), ldVerdict(true, 5), ldVerdict(false, 0)]).toEqual(['found', 'short', 'short', 'missed'])
@@ -76,6 +76,21 @@ describe('a problem', () => {
     expect(kill).toMatchObject({ sign: -1, better: 'cc', best: -4, loss: 12 })
     expect(isItem(save) && isItem(kill)).toBe(true)
     expect(ldKey(save)).toBe(ldKey(kill)) // position and chain
+  })
+  it('abstains on a missing, invalid or mixed map and on older diagrams without history', () => {
+    const [diagram] = problemsAt(p, b, w, NOW, () => 0.1)
+    const card = { ...diagram, history: { b: diagram.b, w: '', moves: '' } }
+    expect(assessChain(diagram, B3, 1, b.ownership)).toBeNull()
+    for (const o of [null, [], own(N, B3, NaN), own(N, B3, 0.1), own(N, B3.slice(0, 2), 1)])
+      expect(assessChain(card, B3, 1, o)).toBeNull()
+    expect(assessChain(card, B3, 1, b.ownership)).toBe(true)
+    expect(assessChain(card, B3, 1, w.ownership)).toBe(false)
+  })
+  it('keeps the immediate ko ban when an exercise is reopened', () => {
+    const game = loadSgf('(;SZ[9];B[ba];W[ca];B[ab];W[db];B[bc];W[cc];B[ii];W[bb];B[cb])')
+    const [card] = problemsAt(p, b, w, NOW, () => 0.9)
+    const restored = positionOf({ ...card, history: historyAt(game, game.cursor) })
+    expect(restored.play([1, 1])).toBe('ko')
   })
   it('needs a local answer', () => {
     expect(problemsAt(p, { ...b, pv: [[8, 8]] }, w, NOW, () => 0.1)).toEqual([])

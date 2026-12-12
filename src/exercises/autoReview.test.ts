@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Game, type Sign, type Vertex } from '../game'
 import type { Analysis } from '../katago'
 import { loadSgf, saveSgf } from '../sgf'
-import { CAP, eligible, enqueue, posOf, ranksOf, loadQueue, MAX_FAILS, newAuto, nextJob, QUEUE_KEY, RETRY_MS, reviewed, runJob, saveQueue, type Job } from './autoReview'
+import { RECENT, pruneJobs, CAP, eligible, enqueue, posOf, ranksOf, loadQueue, MAX_FAILS, newAuto, nextJob, QUEUE_KEY, RETRY_MS, reviewed, runJob, saveQueue, type Job } from './autoReview'
 import { addReview, emptyDeck, recordKey, reviewKey } from './deck'
 import { PROFILES } from '../rank'
 
@@ -182,4 +182,17 @@ describe('a background run', () => {
     expect(got).toEqual([null]) // reported without a reading: nothing to store
     expect(asked.length).toBe(61 + 2) // the scan and the deep pair, no rank query
   })
+})
+
+it('bounds long sessions without discarding an interrupted analysis', () => {
+  const a = newAuto([{ k: 'paused' } as Job])
+  const positions = posOf(a, 'paused')
+  a.fails.set('paused', 1)
+  for (let i = 0; i < 500; i++) { posOf(a, String(i)); ranksOf(a, String(i)) }
+  expect(a.pos.size).toBe(RECENT + 1)
+  expect(a.ranks.size).toBe(RECENT)
+  expect(a.pos.get('paused')).toBe(positions)
+  a.queue = []; pruneJobs(a)
+  expect(a.pos.size).toBe(RECENT)
+  expect(a.fails.size).toBe(0)
 })

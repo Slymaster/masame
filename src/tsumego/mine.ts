@@ -6,10 +6,10 @@ import { Game, type Move, type Sign, type Vertex } from '../game'
 import { rulesKey } from '../rules'
 import { today } from '../joseki/store'
 import { hash64 } from '../joseki/sym'
-import { isItem, type Exercise } from '../exercises/deck'
+import { historyAt, isItem, type Exercise } from '../exercises/deck'
 import { readV1, writeV1 } from '../store'
 
-export const MIN_STONES = 3, STATUS = 0.5, CONFIRM = 0.7, SEKI = 0.2, MARGIN = 2, LOCAL = 11, PER_DAY = 5, EVERY = 15, FROM = 30, TAIL = 20
+export const MIN_STONES = 3, STATUS = 0.5, CONFIRM = 0.7, MARGIN = 2, LOCAL = 11, PER_DAY = 5, EVERY = 15, FROM = 30, TAIL = 20
 /** The detection query: both sides to play, ownership, bounded in time on any hardware. */
 export const MINE_QUERY = { maxVisits: 150, includeOwnership: true, analysisPVLen: 7, overrideSettings: { maxTime: 2 } }
 /** A candidate's confirmation: 150 visits let in borderline statuses (and a shallow answer), so the pair is read again
@@ -75,11 +75,20 @@ export function detect(signMap: SignMap, ownB: number[], ownW: number[], status 
   return kept
 }
 
-/** The chain after a line: alive, dead, seki (no one's), or still unclear, from its owner's mean ownership. */
-export const statusOf = (m: number): 'alive' | 'dead' | 'seki' | 'unclear' =>
-  m >= STATUS ? 'alive' : m <= -STATUS ? 'dead' : Math.abs(m) <= SEKI ? 'seki' : 'unclear'
-/** The goal is reached: to save, alive or seki; to kill, dead. */
-export const reached = (live: boolean, m: number) => (live ? ['alive', 'seki'].includes(statusOf(m)) : statusOf(m) === 'dead')
+/** Near-zero ownership may reflect uncertainty, a ko, or mutual life. It cannot prove seki. */
+export const statusOf = (m: number) => !Number.isFinite(m) || Math.abs(m) > 1 ? 'unclear'
+  : m >= STATUS ? 'alive' : m <= -STATUS ? 'dead' : 'unclear'
+export function reached(live: boolean, m: number): boolean | null {
+  const status = statusOf(m)
+  return status === 'unclear' ? null : live === (status === 'alive')
+}
+/** Only grade a replayable card with a coherent, decisive map over the entire target. */
+export function assessChain(x: Exercise, stones: Vertex[], owner: Sign, own: number[] | null): boolean | null {
+  if (!x.history || !owner || !stones.length || !own || own.length !== x.size ** 2
+    || !own.every(v => Number.isFinite(v) && Math.abs(v) <= 1)) return null
+  const values = stones.map(([a, b]) => reached(x.sign === owner, own[b * x.size + a] * owner))
+  return values.every(v => v === values[0]) ? values[0] : null
+}
 /** Found: the status and within a point of the best; almost: the status, further; missed: no status. */
 export const ldVerdict = (ok: boolean, gap: number): 'found' | 'short' | 'missed' => (!ok ? 'missed' : gap < 1 ? 'found' : 'short')
 
@@ -113,10 +122,10 @@ export const chainIds = (x: Exercise) => { const b = new Set(x.b.match(/../g)); 
 /** The problems of one sampled position from its two reads; the side asked is drawn by `random` (save or kill). */
 export function problemsAt(p: { signMap: SignMap; size: number; komi: number; rules?: string; n: number; vs: string },
   b: { scoreLead: number; pv: (Vertex | null)[]; ownership: number[] | null }, w: { scoreLead: number; pv: (Vertex | null)[]; ownership: number[] | null },
-  now: number, random: () => number, status = STATUS): Exercise[] {
+  now: number, random: () => number, status = STATUS, side?: Sign): Exercise[] {
   if (!b.ownership || !w.ownership) return []
   return detect(p.signMap, b.ownership, w.ownership, status).flatMap(f => {
-    const sign = (random() < 0.5 ? f.owner : -f.owner) as Sign, first = sign === 1 ? b : w, other = sign === 1 ? w : b
+    const sign = side ?? (random() < 0.5 ? f.owner : -f.owner) as Sign, first = sign === 1 ? b : w, other = sign === 1 ? w : b
     // the answer must be local: a best move elsewhere (tenuki, miai) makes it no tsumego
     return first.pv[0] && inBox(first.pv[0], f.box) ? [cardOf(p, f, sign, first, other, now)] : []
   })
@@ -158,13 +167,17 @@ export async function mineGame(game: Game, moments: number[], end: number, vs: s
     if (!live()) return null
     const signMap = game.boards[i].signMap
     const p = { signMap, size, komi, rules, n: game.moveNumber(i) + 1, vs }
-    const pair = (deep: boolean) => Promise.all([ask(positionAt(signMap, size, komi, 1, rules), deep), ask(positionAt(signMap, size, komi, -1, rules), deep)])
+    const history = historyAt(game, i), actual = game.branch(i)
+    if (!history) continue
+    // Only the real side is ever asked of the player. The other diagram is a counterfactual detector.
+    const read = (s: Sign, deep: boolean) => ask(actual.toPlay === s ? actual : positionAt(signMap, size, komi, s, rules), deep)
+    const pair = (deep: boolean) => Promise.all([read(1, deep), read(-1, deep)])
     const [b, w] = await pair(false)
-    const shallow = new Set(problemsAt(p, b, w, now, random).filter(x => !isMet(x)).map(ldKey))
+    const shallow = new Set(problemsAt(p, b, w, now, random, STATUS, actual.toPlay).filter(x => !isMet(x)).map(ldKey))
     if (!shallow.size) continue
     if (!live()) return null
     const [db, dw] = await pair(true)
-    for (const x of problemsAt(p, db, dw, now, random, CONFIRM)) if (shallow.has(ldKey(x)) && !isMet(x)) { out.push(x); chainIds(x).forEach(id => met.add(id)) }
+    for (const x of problemsAt(p, db, dw, now, random, CONFIRM, actual.toPlay)) if (shallow.has(ldKey(x)) && !isMet(x) && !actual.ended) { out.push({ ...x, history }); chainIds(x).forEach(id => met.add(id)) }
   }
   return live() ? out : null
 }

@@ -7,7 +7,7 @@ import { inTauri, type Analysis } from '../katago'
 import type { Reading } from '../rank'
 import type { Moment } from '../review'
 import * as library from '../library'
-import { enqueue, posOf, loadQueue, ranksOf, newAuto, nextJob, RETRY_MS, reviewed, runJob, saveQueue, type Auto, type Job, type JobFlags } from './autoReview'
+import { pruneJobs, enqueue, posOf, loadQueue, ranksOf, newAuto, nextJob, RETRY_MS, reviewed, runJob, saveQueue, type Auto, type Job, type JobFlags } from './autoReview'
 import { reviewKey } from './deck'
 
 export function useAutoReview({ free, ask, scanRun, add, done, human, myRank }: {
@@ -27,7 +27,7 @@ export function useAutoReview({ free, ask, scanRun, add, done, human, myRank }: 
   const current = useRef<Job | null>(null)
   const freeRef = useRef(free), latest = useRef({ ask, add, done, human, myRank })
   freeRef.current = free; latest.current = { ask, add, done, human, myRank }
-  const changed = () => { saveQueue(a.current.queue); bump() }
+  const changed = () => { pruneJobs(a.current); saveQueue(a.current.queue); bump() }
 
   useEffect(() => {
     if (!inTauri()) return

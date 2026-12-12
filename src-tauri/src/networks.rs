@@ -12,7 +12,7 @@ use tokio::io::AsyncWriteExt;
 
 use crate::failure::{Failure, Res};
 
-pub const USER_AGENT: &str = "Masame/0.9"; // Cloudflare rejects some default user agents
+pub const USER_AGENT: &str = "Masame/1.0"; // Cloudflare rejects some default user agents
 const API: &str = "https://katagotraining.org/api/networks/";
 const MEDIA_HOST: &str = "media.katagotraining.org";
 const PAGES: u32 = 3;
@@ -226,6 +226,37 @@ fn part(dir: &Path, name: &str) -> PathBuf { dir.join(format!("{name}{}.part", e
 #[serde(rename_all = "camelCase")]
 pub struct Installed { pub name: String, pub bytes: u64, pub complete: bool }
 
+/// Cheap discovery never hashes models on the UI thread. A truncated preset cannot be selected.
+pub fn usable(dir: &Path, name: &str) -> bool {
+    valid_name(name) && std::fs::symlink_metadata(file(dir, name)).is_ok_and(|m|
+        m.is_file() && m.len() > 0 && preset(name).is_none_or(|p| p.bytes == m.len()))
+}
+
+pub fn verify(path: &Path, bytes: u64, digest: &str) -> Res<()> {
+    let meta = std::fs::symlink_metadata(path).map_err(|e| Failure::with("file_missing", e))?;
+    if !meta.is_file() || meta.len() != bytes { return Err(Failure::new("size_mismatch")) }
+    if !sha256_file(path).map_err(|e| Failure::with("file_missing", e))?.eq_ignore_ascii_case(digest) {
+        return Err(Failure::new("hash_mismatch"))
+    }
+    Ok(())
+}
+
+/// Hash once per file revision before starting a pinned model. The manual check always bypasses this cache.
+pub fn verify_pinned(path: &Path) -> Res<()> {
+    use std::sync::{Mutex, OnceLock};
+    static VERIFIED: OnceLock<Mutex<std::collections::HashMap<PathBuf, std::time::SystemTime>>> = OnceLock::new();
+    let Some(p) = PRESETS.iter().find(|p| path.ends_with(format!("{}{}", p.name, ext(p.name)))) else { return Ok(()) };
+    let meta = std::fs::symlink_metadata(path).map_err(|e| Failure::with("file_missing", e))?;
+    if !meta.is_file() || meta.len() != p.bytes { return Err(Failure::new("size_mismatch")) }
+    let Ok(time) = meta.modified() else { return verify(path, p.bytes, p.sha256) };
+    let mut cache = VERIFIED.get_or_init(Default::default).lock().unwrap();
+    if cache.get(path) != Some(&time) {
+        verify(path, p.bytes, p.sha256)?;
+        cache.insert(path.to_owned(), time);
+    }
+    Ok(())
+}
+
 /// Installed nets and partial downloads (`complete: false`) in the models directory.
 pub fn installed(dir: &Path) -> Vec<Installed> {
     let Ok(rd) = std::fs::read_dir(dir) else { return vec![] };
@@ -233,7 +264,7 @@ pub fn installed(dir: &Path) -> Vec<Installed> {
         let f = e.file_name().into_string().ok()?;
         let (f, complete) = match f.strip_suffix(".part") { Some(n) => (n, false), None => (f.as_str(), true) };
         let name = f.strip_suffix(".bin.gz").or_else(|| f.strip_suffix(".txt.gz"))?;
-        (valid_name(name) && f.ends_with(ext(name))).then(|| Installed { name: name.into(), bytes: e.metadata().map_or(0, |m| m.len()), complete })
+        (valid_name(name) && f.ends_with(ext(name))).then(|| Installed { name: name.into(), bytes: e.metadata().map_or(0, |m| m.len()), complete: complete && usable(dir, name) })
     }).collect();
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
@@ -406,7 +437,7 @@ mod tests {
             std::fs::write(dir.join(f), "x").unwrap();
         }
         let inst: Vec<_> = installed(&dir).into_iter().map(|i| (i.name, i.complete)).collect();
-        assert_eq!(inst, [(COMPACT.to_string(), true), (FAST.to_string(), false)], "a .txt.gz under another name, or the text net as .bin.gz, is ignored");
+        assert_eq!(inst, [(COMPACT.to_string(), false), (FAST.to_string(), false)], "a .txt.gz under another name, or the text net as .bin.gz, is ignored");
         remove(&dir, COMPACT).unwrap();
         assert!(!file(&dir, COMPACT).exists());
         std::fs::remove_dir_all(&dir).unwrap();
@@ -427,6 +458,15 @@ mod tests {
         assert!(file(&dir, "n").exists() && !part(&dir, "n").exists());
         let inst = installed(&dir);
         assert_eq!((inst.len(), inst[0].complete, inst[0].bytes), (1, true, 3));
+        assert!(verify(&file(&dir, "n"), 3, abc).is_ok());
+        std::fs::write(file(&dir, "n"), "abd").unwrap();
+        assert_eq!(verify(&file(&dir, "n"), 3, abc).unwrap_err().code, "hash_mismatch");
+        std::fs::write(part(&dir, "n"), "bad").unwrap();
+        assert!(finish(&dir, "n", 3, abc).is_err());
+        assert_eq!(std::fs::read(file(&dir, "n")).unwrap(), b"abd", "a failed repair preserves the previous model");
+        std::fs::write(part(&dir, "n"), "abc").unwrap();
+        finish(&dir, "n", 3, abc).unwrap();
+        assert!(verify(&file(&dir, "n"), 3, abc).is_ok());
         remove(&dir, "n").unwrap();
         assert!(installed(&dir).is_empty());
         assert!(remove(&dir, "../n").is_err());

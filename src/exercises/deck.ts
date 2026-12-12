@@ -23,6 +23,7 @@ export interface Exercise {
   // a tsumego ('ld', src/tsumego/mine.ts): the whole position set up (moves ''), `sign` saves or kills the chain;
   // a yose position ('yose', never stored): `played` is the second biggest move, `loss` what it gives up
   kind?: 'ld' | 'yose'
+  history?: { b: string; w: string; moves: string } // pre-1.0 mined cards retained just the diagram
   chain?: string // the chain at stake
   n?: number // the move number the position was taken at
 }
@@ -54,9 +55,17 @@ export const keyOf = (x: Exercise) => hash64(`${x.size}|${x.komi}|${x.b}|${x.w}|
 export const mv = (x: Exercise) => x.n ?? x.moves.length / 2 + 1
 
 /** The position before the mistake; its moves alternate and end with the opponent's, which sets who started. */
+export function historyAt(g: Game, at: number) {
+  const moves = g.moves.slice(0, at).filter(m => !m.setup)
+  // An edit of the setup or an explicit change of turn cannot be represented with alternating moves.
+  if (g.nodes.slice(1, at + 1).some(n => n.stones) || moves.some((m, i) => i && m.sign === moves[i - 1].sign)
+    || (moves.length && moves.at(-1)!.sign === g.branch(at).toPlay)) return undefined
+  return { b: codes(g.info.setup.black), w: codes(g.info.setup.white), moves: real(moves) }
+}
 export function positionOf(x: Exercise): Game {
-  const moves = lineOf(x.moves), firstSign = (moves.length % 2 ? -x.sign : x.sign) as Sign
-  return Game.fromRecord({ size: x.size, komi: x.komi, rules: x.rules, setup: { black: lineOf(x.b) as Vertex[], white: lineOf(x.w) as Vertex[] }, firstSign },
+  const h = x.history ?? x
+  const moves = lineOf(h.moves), firstSign = (moves.length % 2 ? -x.sign : x.sign) as Sign
+  return Game.fromRecord({ size: x.size, komi: x.komi, rules: x.rules, setup: { black: lineOf(h.b) as Vertex[], white: lineOf(h.w) as Vertex[] }, firstSign },
     moves.map((vertex, i) => ({ sign: (i % 2 ? -firstSign : firstSign) as Sign, vertex })))
 }
 
@@ -156,7 +165,9 @@ export const isItem = (x: unknown) => obj(x) && num(x.t) && num(x.komi) && num(x
   && Number.isInteger(x.size) && (x.size as number) >= 2 && (x.size as number) <= 19 && (x.sign === 1 || x.sign === -1)
   && ['b', 'w', 'moves', 'better', 'punish', 'played'].every(k => fits(x[k], x.size as number)) && (x.played as string).length === 2
   && [x.b, x.w].every(s => !lineOf(s as string).includes(null)) // setup stones are never passes
-  && (x.kind === undefined || x.kind === 'ld' && fits(x.chain, x.size as number) && !!(x.chain as string) && Number.isInteger(x.n) && (x.n as number) > 0)
+  && (x.history === undefined || obj(x.history) && [x.history.b, x.history.w, x.history.moves].every(s => fits(s, x.size as number))
+    && [x.history.b, x.history.w].every(s => !lineOf(s as string).includes(null)))
+  && (x.kind === undefined || x.kind === 'ld' && fits(x.chain, x.size as number) && !!(x.chain as string) && !lineOf(x.chain as string).includes(null) && Number.isInteger(x.n) && (x.n as number) > 0)
 const isGame = (g: unknown) => obj(g) && typeof g.k === 'string' && num(g.t) && Array.isArray(g.loss) && g.loss.length === 3 && g.loss.every(num) && (g.d === undefined || num(g.d))
 
 export function load(st: Storage = localStorage): StoredDeck {

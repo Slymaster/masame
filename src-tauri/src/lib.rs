@@ -63,7 +63,7 @@ fn write_setting(app: &AppHandle, key: &str, value: Value) -> Res<()> {
 /// Active analysis net: the saved choice if installed and listed here, else the default, else any installed listed net.
 fn active_network(app: &AppHandle) -> Option<String> {
     let dir = models_dir(app).ok()?;
-    let ok = |n: &str| networks::valid_name(n) && n != networks::HUMAN && networks::listed(n) && networks::file(&dir, n).is_file();
+    let ok = |n: &str| networks::valid_name(n) && n != networks::HUMAN && networks::listed(n) && networks::usable(&dir, n);
     let saved = read_settings(app)["activeNetwork"].as_str().map(String::from);
     saved.filter(|n| ok(n))
         .or_else(|| ok(networks::DEFAULT_NETWORK).then(|| networks::DEFAULT_NETWORK.into()))
@@ -255,7 +255,7 @@ fn engine_spec(app: &AppHandle) -> Res<Spec> {
         Some(p) => p,
         None => networks::file(&models, &active_network(app).ok_or(Failure::new("no_analysis_net"))?),
     };
-    let human = Some(networks::file(&models, networks::HUMAN)).filter(|p| p.is_file());
+    let human = networks::usable(&models, networks::HUMAN).then(|| networks::file(&models, networks::HUMAN));
     Ok(Spec { bin, config, model, human, cwd: data_dir(app)?, overrides })
 }
 
@@ -264,7 +264,13 @@ fn ensure_engine(app: &AppHandle, s: &App) -> Res<()> {
     #[cfg(target_os = "ios")]
     if CRASHED_AT_START.swap(false, Ordering::SeqCst) { return s.engine.fail(Failure::new("engine_crashed_at_start")) }
     match engine_spec(app) {
-        Ok(spec) => s.engine.ensure(spec),
+        Ok(spec) => {
+            if env_path("BADUK_KATAGO_MODEL").is_none() {
+                networks::verify_pinned(&spec.model)?;
+            }
+            if let Some(p) = &spec.human { networks::verify_pinned(p)?; }
+            s.engine.ensure(spec)
+        },
         Err(e) => { s.engine.stop(); Err(e) } // e.g. the last analysis net was deleted
     }
 }
@@ -300,6 +306,17 @@ fn networks_state(app: AppHandle, s: State<'_, App>) -> Res<Value> {
         "downloading": downloading,
         "human": networks::HUMAN,
     }))
+}
+
+/// Explicit verification also covers a current, unpinned catalogue entry. Never take a digest from JS.
+#[tauri::command]
+async fn network_verify(app: AppHandle, s: State<'_, App>, name: String) -> Res<()> {
+    let dir = models_dir(&app)?;
+    let entry = s.catalog.lock().unwrap().iter().find(|e| e.name == name).cloned()
+        .or_else(|| networks::catalog(&[]).into_iter().find(|e| e.name == name))
+        .ok_or(Failure::new("unknown_network"))?;
+    tauri::async_runtime::spawn_blocking(move || networks::verify(&networks::file(&dir, &entry.name), entry.bytes, &entry.sha256))
+        .await.map_err(|e| Failure::with("file_missing", e))?
 }
 
 #[tauri::command]
@@ -359,7 +376,8 @@ fn network_delete(app: AppHandle, s: State<'_, App>, name: String) -> Res<()> {
 
 #[tauri::command]
 async fn network_set_active(app: AppHandle, s: State<'_, App>, name: String) -> Res<()> {
-    if !networks::valid_name(&name) || !networks::file(&models_dir(&app)?, &name).is_file() { return Err(Failure::new("not_installed")) }
+    if !networks::valid_name(&name) || !networks::usable(&models_dir(&app)?, &name) { return Err(Failure::new("not_installed")) }
+    networks::verify_pinned(&networks::file(&models_dir(&app)?, &name))?;
     write_setting(&app, "activeNetwork", json!(name))?;
     if s.engine.running_spec().is_some() { ensure_engine(&app, &s)? } // restart on the new net
     Ok(())
@@ -663,7 +681,7 @@ pub fn run() {
             let _ = payload;
         })
         .invoke_handler(tauri::generate_handler![
-            networks_catalog, networks_state, network_download, network_cancel, network_delete, network_set_active,
+            networks_catalog, networks_state, network_verify, network_download, network_cancel, network_delete, network_set_active,
             engine_status, engine_start, engine_stop, engine_analyze, engine_log_tail, open_link, set_language, set_menu_enabled, take_opened,
             #[cfg(desktop)] update_check, #[cfg(desktop)] update_install, #[cfg(desktop)] print_page,
             ogs::ogs_login, ogs::ogs_login_cancel, ogs::ogs_token, ogs::ogs_logout, ogs::ogs_rating_history,

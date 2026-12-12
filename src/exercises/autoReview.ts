@@ -48,15 +48,30 @@ export function reviewed(a: Auto, k: string, id?: string) {
   if (!a.queue.some(j => j.k === k)) { a.read.delete(k); a.ranks.delete(k) }
 }
 
+// The live position arrays can be several MB per game. An evicted foreground review can be read again.
+// Never evict partial background work (jobs share arrays with the foreground).
+export const RECENT = 4
+function touch<T>(a: Auto, cache: Map<string, T>, key: string, make: () => T): T {
+  const value = cache.get(key) ?? make()
+  cache.delete(key); cache.set(key, value)
+  const pinned = new Set(a.queue.map(j => j.k))
+  let left = RECENT
+  for (const k of [...cache.keys()].reverse()) if (!pinned.has(k) && --left < 0) cache.delete(k)
+  return value
+}
+export function pruneJobs(a: Auto) {
+  const pinned = new Set(a.queue.map(j => j.k))
+  for (const cache of [a.read, a.fails]) for (const k of cache.keys()) if (!pinned.has(k)) cache.delete(k)
+  for (const cache of [a.pos, a.ranks]) {
+    let left = RECENT
+    for (const k of [...cache.keys()].reverse()) if (!pinned.has(k) && --left < 0) cache.delete(k)
+  }
+}
 export function posOf(a: Auto, k: string) {
-  let l = a.pos.get(k)
-  if (!l) a.pos.set(k, l = [])
-  return l
+  return touch(a, a.pos, k, () => [])
 }
 export function ranksOf(a: Auto, k: string) {
-  let r = a.ranks.get(k)
-  if (!r) a.ranks.set(k, r = new Map())
-  return r
+  return touch(a, a.ranks, k, () => new Map())
 }
 
 /**
