@@ -50,7 +50,8 @@ import { ambiances, autoDecor } from './board3d/auto'
 import { isMac, isMobile, shortcut } from './platform'
 import { useFullscreen, useWindowTheme } from './window'
 import { getVersion, onBackButtonPress } from '@tauri-apps/api/app'
-import { checkDue, updateSettings, type UpdateInfo } from './update'
+import { checkDue, updateSettings, type UpdateInfo, type UpdateStatus } from './update'
+import { UpdatePanel } from './UpdatePanel'
 import { fromOf, gradeTry, leadsOf, lessonBoard, levelsOf, momentAt, readGame, REPLY, reviewEnd, verdict, type Moment, type Step } from './review'
 import { accuracy, CATS, classify, decidedLoss, NOTABLE, parseRank, shownLoss, tally, type Cat, type Judged, type Levels, type Pos } from './classify'
 import { catColor } from './cats'
@@ -369,13 +370,18 @@ export function App() {
 
   // Updates: a silent check at launch (at most daily, unless turned off), a manual one, install on click only.
   const [version, setVersion] = useState('')
-  const [upd, setUpd] = useState<{ s: 'idle' | 'checking' | 'latest' } | ({ s: 'available' | 'installing' } & UpdateInfo)
-    | ({ s: 'downloading'; pct: number | null } & UpdateInfo) | { s: 'error'; error: unknown; retry?: UpdateInfo }>({ s: 'idle' })
-  const checkUpdate = (silent: boolean) => {
-    if (!silent) setUpd({ s: 'checking' })
-    call<UpdateInfo | null>('update_check').then(
-      u => { if (u) setUpd({ s: 'available', ...u }); else if (!silent) setUpd({ s: 'latest' }) },
-      e => { if (!silent) setUpd({ s: 'error', error: e }) })
+  const [upd, setUpd] = useState<UpdateStatus>({ s: 'idle' })
+  const updating = useRef(false)
+  const checkUpdate = async (silent: boolean) => {
+    if (updating.current) return
+    updating.current = true
+    setUpd({ s: 'checking' })
+    try {
+      const info = await call<UpdateInfo | null>('update_check')
+      setUpd(info ? { s: 'available', ...info } : { s: silent ? 'idle' : 'latest' })
+    } catch (error) {
+      setUpd(silent ? { s: 'idle' } : { s: 'error', error })
+    } finally { updating.current = false }
   }
   const launchCheck = useRef(false)
   useEffect(() => {
@@ -394,12 +400,18 @@ export function App() {
     ]
     return () => { subs.forEach(s => s.then(off => off())) }
   }, [])
-  const installUpdate = async ({ version, install }: UpdateInfo) => {
-    if (!install) return void call('open_link', { which: 'releases' }).catch(() => {})
-    if (!(await canLeave())) return
-    setUpd({ s: 'downloading', version, install, pct: null })
-    // on success the app restarts; on failure Rust keeps the update, so it can be installed again
-    call('update_install').catch(e => setUpd({ s: 'error', error: e, retry: { version, install } }))
+  const installUpdate = async ({ version, install, systemPackage }: UpdateInfo) => {
+    if (!install || updating.current) return
+    updating.current = true
+    const info = { version, install, systemPackage }
+    try {
+      if (!(await canLeave())) return
+      abandon() // no pending live challenge or matchmaking during a restart
+      setUpd({ s: 'downloading', ...info, pct: null })
+      await call('update_install') // success restarts the app
+    } catch (error) {
+      setUpd({ s: 'error', error, retry: info })
+    } finally { updating.current = false }
   }
 
   const changed = () => { setNote(null); setBotError(null); rerender() }
@@ -1472,7 +1484,6 @@ export function App() {
     : engine.state === 'warming' ? t.engineWarming
     : !canAnalyze ? t.noAnalysisNet
     : `${engine.state === 'ready' ? t.engineReady : t.engineIdle} · ${pick(t.labels, nets?.activeKey ?? '') ?? nets?.active}`
-  const app = version ? `Masame ${version}` : 'Masame'
   // A promised ClipboardItem first: WebKit refuses a clipboard write made after an await, outside the click; older
   // WebKitGTK lacks it, and may accept the plain write.
   const copyDiagnostics = async () => {
@@ -1483,16 +1494,6 @@ export function App() {
       setDiag(d => d.diagnosticsCopied)
     } catch { setDiag(d => d.diagnosticsFailed) }
   }
-  const releases = () => { call('open_link', { which: 'releases' }).catch(() => {}) }
-  const retry = upd.s === 'error' ? upd.retry : undefined // a failed install: Rust kept the update
-  const [updLine, updActions]: [string, [string, () => void][]] = upd.s === 'checking' ? [`${app} · ${t.checking}`, []]
-    : upd.s === 'latest' ? [t.upToDate(app), []]
-    : upd.s === 'available' ? [t.updateAvailable(upd.version), [[upd.install ? t.install : t.download, () => installUpdate(upd)]]]
-    : upd.s === 'downloading' ? [t.updateDownloading(upd.pct), []]
-    : upd.s === 'installing' ? [t.updateInstalling, []]
-    : upd.s === 'error' ? [failureText(upd.error), retry ? [[t.install, () => installUpdate(retry)], [t.download, releases]] : [[t.download, releases]]]
-    : [app, [[t.checkUpdates, () => checkUpdate(false)]]]
-
   const playing = review ? !!review.branch : !game.ended && !result && (!online || online.phase === 'play') // whose turn it is means something
   const floor = review?.branch ? from : 0
   const re = outcome?.re ?? recorded ?? '' // "B+R", "W+4.5", "0"; a game opened with its result reads it
@@ -1827,6 +1828,8 @@ export function App() {
 
       {(sheet === 'settings' || sheet === 'atelier') && (
         <Sheet title={t.settings} onClose={closeSheet} opener={opener.current} focus={netsFromSettings.current ? '[data-nets]' : undefined}>
+          {inTauri() && !isMobile && <UpdatePanel version={version} status={upd} check={() => checkUpdate(false)} install={installUpdate}
+            automatic={settings.autoUpdate} toggle={() => set('autoUpdate', !settings.autoUpdate)} />}
           <section>
             <div className="lab"><span>{t.boardSection}</span><span /></div>
             <Switch label={t.coords} k="C" on={coords} toggle={toggleCoords} />
@@ -1926,18 +1929,6 @@ export function App() {
               <button className="link" onClick={copyDiagnostics}>{t.copyDiagnostics}</button>
               {diag && <> · {diag(t)}</>}
             </p>}
-            {inTauri() && !isMobile && <>
-              <div className="row" style={{ cursor: 'default' }}><span>{t.updates}</span></div>
-              <p className={`engine${upd.s === 'error' ? ' err' : ''}`} aria-live="polite">
-                {updLine}{updActions.map(([label, act]) => <span key={label}> · <button className="link" onClick={act}>{label}</button></span>)}
-              </p>
-              {upd.s === 'downloading' && (
-                <div className="bar" role="progressbar" aria-label={t.updateDownloading(null)} aria-valuenow={upd.pct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
-                  <i style={{ width: `${upd.pct ?? 0}%` }} />
-                </div>
-              )}
-              <Switch label={t.autoUpdate} on={settings.autoUpdate} toggle={() => set('autoUpdate', !settings.autoUpdate)} />
-            </>}
             {ogs.me && !ogs.isGuest() && <p className="engine">
               {t.settingsOgs(ogs.me.username)} · <button className="link" onClick={async () => { if (await signOut()) ogs.logout().catch(e => setNote(d => failureText(e, d))) }}>{t.ogsSignOut}</button>
             </p>}

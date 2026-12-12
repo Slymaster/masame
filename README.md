@@ -185,7 +185,8 @@ OGS doesn't allow engine help during a game, so while an OGS game is going on, L
 
 - No telemetry, no analytics, no Masame account.
 - Network requests go to katagotraining.org (the network catalogue and the network downloads) and to GitHub for updates (github.com and its file servers). If you sign in to OGS, Masame connects to online-go.com as soon as it starts, so you appear online there while it's open. To propose dead stones when OGS's own proposal fails, it may send the final position to ai.online-go.com (OGS's scorer). Watching games without an account uses an anonymous OGS connection.
-- At most once a day, Masame asks GitHub whether a new version exists (you can turn this off in Settings). An update is downloaded only when you click Install, and is checked against Masame's signing key before it is installed.
+- On desktop, use **Settings → Updates** to check for a new version or turn off the daily check on GitHub. **Install and restart** downloads the matching package and verifies its signature and version. You can retry in Masame if the update fails. Only the manual download link opens GitHub.
+- The 1.0 branch supports this flow on macOS, Windows (NSIS) and Linux (AppImage, `.deb`, `.rpm`). If you have the 0.9.0 `.deb` or `.rpm`, install the first new package of the same format manually when released. Subsequent updates use the system package manager. This requires the standard installation in `/usr/bin/masame`, `pkexec` and a graphical authentication agent. Masame never asks for your password.
 - Your games stay on your machine. The library is a folder in the app's data folder (`games/`, next to `models/`), and nothing in it is sent anywhere. SGF files you export are saved where you choose.
 - The full privacy policy, for the desktop and the phones: [PRIVACY.md](PRIVACY.md).
 

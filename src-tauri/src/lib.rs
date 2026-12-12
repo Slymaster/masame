@@ -1,4 +1,6 @@
 mod backend;
+#[cfg(desktop)]
+mod desktop_update;
 mod engine;
 mod failure;
 #[cfg(any(windows, test))]
@@ -35,7 +37,7 @@ struct App {
     catalog: Mutex<Vec<Entry>>,
     downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
     #[cfg(desktop)]
-    update: Mutex<Option<Update>>, // the newer release update_check found, for update_install
+    update: tokio::sync::Mutex<Option<Update>>, // one check or installation at a time
     ogs: ogs::Ogs,
     #[cfg(engine_variants)]
     failed_variants: Mutex<Vec<&'static str>>, // engine builds that failed to start in this session
@@ -428,13 +430,6 @@ fn open_link(app: AppHandle, which: String) -> Res<()> {
     open_url(&app, url)
 }
 
-/// Whether this build can replace itself: everywhere but Linux, where only the AppImage can (a .deb or .rpm belongs to
-/// the package manager). The bundle type is the marker Tauri's bundler patches into the binary, not the environment.
-#[cfg(desktop)]
-fn installable() -> bool {
-    !cfg!(target_os = "linux") || matches!(tauri::utils::platform::bundle_type(), Some(tauri::utils::config::BundleType::AppImage))
-}
-
 /// The updater for the fixed endpoint in tauri.conf.json.
 #[cfg(desktop)]
 fn updater<R: tauri::Runtime>(app: &AppHandle<R>) -> tauri_plugin_updater::Result<tauri_plugin_updater::Updater> {
@@ -452,47 +447,62 @@ fn updater<R: tauri::Runtime>(app: &AppHandle<R>) -> tauri_plugin_updater::Resul
 #[cfg(desktop)]
 #[tauri::command]
 async fn update_check(app: AppHandle, s: State<'_, App>) -> Res<Option<Value>> {
+    let mut cached = s.update.try_lock().map_err(|_| Failure::new("update_busy"))?;
+    *cached = None;
     let fail = |e: tauri_plugin_updater::Error| Failure::with("update_check", e);
-    let update = updater(&app).map_err(fail)?.check().await.map_err(fail)?;
-    let reply = update.as_ref().map(|u| json!({ "version": u.version, "install": installable() }));
-    *s.update.lock().unwrap() = update;
-    Ok(reply)
+    let Some(update) = updater(&app).map_err(fail)?.check().await.map_err(fail)? else { return Ok(None) };
+    let package = desktop_update::Package::running();
+    let install = package.accepts(&update);
+    let reply = json!({ "version": update.version, "install": install, "systemPackage": package.system_format() });
+    if install { *cached = Some(update) }
+    Ok(Some(reply))
 }
 
-/// Downloads the checked update (verified against the public key in tauri.conf.json), stops KataGo (on Windows the
-/// installer replaces katago.exe and its DLLs), installs and restarts. On Windows `install` exits the app itself.
+/// Only the update selected from the configured endpoint can be installed. The
+/// WebView never supplies a package path, command, download URL or signature.
 #[cfg(desktop)]
 #[tauri::command]
 async fn update_install(app: AppHandle, s: State<'_, App>) -> Res<()> {
-    if !installable() { return Err(Failure::with("update_failed", "not installable")) }
-    // Taken out while it runs, so a second click finds nothing; put back if it fails, for another try.
-    let update = s.update.lock().unwrap().take().ok_or(Failure::with("update_failed", "no update checked"))?;
-    let r: Result<(), String> = async {
-        let (mut got, mut last) = (0u64, Instant::now());
-        let bytes = update.download(|n, total| {
-            got += n as u64;
-            if Some(got) == total || last.elapsed().as_millis() >= 120 {
-                last = Instant::now();
-                let _ = app.emit("update-progress", json!({ "received": got, "total": total }));
-            }
-        }, || {}).await.map_err(|e| e.to_string())?;
-        let _ = app.emit("update-installing", ()); // downloaded and verified (also when the size was unknown)
-        flush_library(&app).await.map_err(|_| "library flush failed".to_owned())?;
-        s.engine.prepare_update().await.map_err(|e| format!("{e:?}"))?;
+    let mut cached = s.update.try_lock().map_err(|_| Failure::new("update_busy"))?;
+    let update = cached.as_ref().ok_or_else(|| Failure::new("update_format"))?;
+    let package = desktop_update::Package::running();
+    if !package.accepts(update) { return Err(Failure::new("update_format")) }
+    #[cfg(target_os = "linux")]
+    desktop_update::linux::preflight(&app, package)?;
+
+    // A failed/interrupted download leaves the engine running and the update available for retry.
+    let (mut got, mut last) = (0u64, Instant::now());
+    let bytes = update.download(|n, total| {
+        got += n as u64;
+        if Some(got) == total || last.elapsed().as_millis() >= 120 {
+            last = Instant::now();
+            let _ = app.emit("update-progress", json!({ "received": got, "total": total }));
+        }
+    }, || {}).await.map_err(|e| Failure::with("update_failed", e))?;
+    package.validate(&bytes)?;
+
+    // From here on, a simultaneous window close must not interrupt the installer.
+    let closing = &app.state::<FlushState>().closing;
+    if closing.swap(true, Ordering::SeqCst) { return Err(Failure::new("update_busy")) }
+    let _ = app.emit("update-installing", ());
+    let result: Res<()> = async {
+        flush_library(&app).await.map_err(|_| Failure::new("update_save"))?;
+        s.engine.prepare_update().await?;
         #[cfg(windows)]
         startup::record("update verified; engine exited; handing installer over");
         let u = update.clone();
-        tauri::async_runtime::spawn_blocking(move || u.install(bytes)).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
+        tauri::async_runtime::spawn_blocking(move || package.install(u, bytes))
+            .await.map_err(|e| Failure::with("update_failed", e))?
     }.await;
-    match r {
-        Ok(()) => { app.request_restart(); Ok(()) }
+    match result {
+        Ok(()) => { *cached = None; app.request_restart(); Ok(()) }
         Err(e) => {
-            let _ = app.emit("library-resume", ());
             s.engine.cancel_update();
+            closing.store(false, Ordering::SeqCst);
+            let _ = app.emit("library-resume", ());
             #[cfg(windows)]
             startup::record("update failed; installation not completed");
-            *s.update.lock().unwrap() = Some(update);
-            Err(Failure::with("update_failed", e))
+            Err(e)
         }
     }
 }
@@ -787,7 +797,12 @@ pub fn run() {
             }
             #[cfg(desktop)]
             RunEvent::ExitRequested { code: None, api, .. } => { api.prevent_exit(); quit(app) }
-            RunEvent::Exit => app.state::<App>().engine.kill(),
+            RunEvent::Exit => {
+                app.state::<App>().engine.kill();
+                // Tauri may spawn the replacement process before the old process exits.
+                #[cfg(desktop)]
+                if let Some(lease) = app.try_state::<std::fs::File>() { let _ = lease.unlock(); }
+            }
             #[cfg(target_os = "macos")]
             RunEvent::Opened { urls } => queue_opened(app, urls.iter().filter_map(url_file).collect()),
             _ => {}

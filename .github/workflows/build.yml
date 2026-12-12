@@ -74,7 +74,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf \
+            libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf rpm rpm2cpio cpio minisign \
             ninja-build cmake zlib1g-dev libeigen3-dev ocl-icd-opencl-dev opencl-headers
 
       - run: pnpm install --frozen-lockfile
@@ -122,7 +122,7 @@ jobs:
         working-directory: src-tauri
         run: cargo test --locked ${{ env.TARGET_ARGS }}
 
-      # Tags only: updater packages (.app.tar.gz, setup.exe, AppImage) signed with the key; without it the build fails.
+      # Tags only: updater packages (.app.tar.gz, setup.exe, AppImage, deb, rpm) signed with the key.
       # macOS tag builds use the next step instead: Tauri reads APPLE_* variables even when empty, so ad-hoc builds
       # must not have them at all.
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
@@ -211,6 +211,56 @@ jobs:
             mv "$f" "${f/Masame.app/Masame_${{ matrix.target == 'x86_64-apple-darwin' && 'x64' || 'aarch64' }}.app}"
           done
 
+      # Tauri patches the same ELF at bundle time. Constants for several formats can coexist:
+      # look for the actual DEB/RPM change at the same byte offset in the two executables.
+      - name: Verify Linux package formats and Tauri bundle markers
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          debs=("$GITHUB_WORKSPACE/$BUNDLE"/deb/*.deb)
+          rpms=("$GITHUB_WORKSPACE/$BUNDLE"/rpm/*.rpm)
+          [ "${#debs[@]}" = 1 ] && [ "${#rpms[@]}" = 1 ] || { echo "::error::expected one DEB and one RPM"; exit 1; }
+          deb=${debs[0]}
+          rpm_file=${rpms[0]}
+          [ "$(dpkg-deb -f "$deb" Architecture)" = amd64 ]
+          [ "$(rpm -qp --queryformat '%{ARCH}' "$rpm_file")" = x86_64 ]
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          dpkg-deb --fsys-tarfile "$deb" | tar --extract --to-stdout --no-anchored --file=- usr/bin/masame > "$tmp/deb"
+          rpm2cpio "$rpm_file" | cpio --quiet --extract --to-stdout '*usr/bin/masame' > "$tmp/rpm"
+          python3 -I - "$tmp" <<'PY'
+          from pathlib import Path
+          import re, sys
+          root = Path(sys.argv[1])
+          deb, rpm = [(root / name).read_bytes() for name in ("deb", "rpm")]
+          if not all(binary.startswith(b"\x7fELF") for binary in (deb, rpm)):
+              sys.exit("Missing Masame ELF in Linux package")
+          if not any(rpm.startswith(b"__TAURI_BUNDLE_TYPE_VAR_RPM", m.start())
+                     for m in re.finditer(b"__TAURI_BUNDLE_TYPE_VAR_DEB", deb)):
+              sys.exit("Tauri did not mark the DEB and RPM executables distinctly")
+          PY
+          echo "MASAME_TEST_DEB=$deb" >> "$GITHUB_ENV"
+          echo "MASAME_TEST_RPM=$rpm_file" >> "$GITHUB_ENV"
+
+      - name: Check sealed Linux update inputs and rehearse signatures without publishing
+        if: runner.os == 'Linux' && !startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored packaged_update_inputs | tee "$RUNNER_TEMP/masame-packages.log"
+          # cargo also exits successfully when a test filter accidentally matches nothing.
+          grep -Eq '^test .*packaged_update_inputs \.\.\. ok$' "$RUNNER_TEMP/masame-packages.log"
+          python3 -B scripts/test_updater_manifest.py "$BUNDLE"
+
+      # The frozen CLI's signer binds the trusted comment to the app version.
+      # Do not overwrite any signature Tauri already emitted during bundling.
+      - name: Sign missing Linux updater packages (tags only)
+        if: startsWith(github.ref, 'refs/tags/v') && runner.os == 'Linux'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: python3 -I scripts/updater_manifest.py sign-linux "$BUNDLE"
+
       # The AppImage bundles Ubuntu's WebKitGTK, GTK, GLib...: list them with their packages, versions and licences.
       - name: List the AppImage's bundled libraries (Linux)
         if: runner.os == 'Linux'
@@ -251,11 +301,14 @@ jobs:
             src-tauri/target/release/bundle/appimage/*.AppImage.sig
             src-tauri/target/release/bundle/appimage/linux-appimage-libraries.txt
             src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/deb/*.deb.sig
             src-tauri/target/release/bundle/rpm/*.rpm
+            src-tauri/target/release/bundle/rpm/*.rpm.sig
           if-no-files-found: error
           retention-days: 7
 
-  # Separate job so only this one, which runs no project code beyond reading files, can write to the repository.
+  # Only this job can write to the repository. The verifier reads the packages as data,
+  # without executing them. Only the final draft command receives the GitHub token.
   release:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
@@ -295,34 +348,7 @@ jobs:
       # version (the signature's trusted comment, which the app also checks). Tauri stores the minisign public key and
       # each .sig as base64 of the whole minisign file; latest.json carries the .sig content as is.
       - name: Verify the updater signatures and write latest.json
-        working-directory: dist-release
-        run: |
-          shopt -s nullglob
-          jq -r .plugins.updater.pubkey ../src-tauri/tauri.conf.json | base64 -d > "$RUNNER_TEMP/updater.pub"
-          platforms='{}'
-          for entry in 'darwin-aarch64 *_aarch64.app.tar.gz' 'darwin-x86_64 *_x64.app.tar.gz' 'windows-x86_64 *-setup.exe' 'linux-x86_64 *.AppImage'; do
-            target=${entry%% *}
-            # shellcheck disable=SC2206 # the glob is the point
-            files=(${entry#* })
-            if [ ${#files[@]} -ne 1 ] || [ ! -f "${files[0]}.sig" ]; then
-              echo "::error::$target: expected one ${entry#* } with its .sig, found ${#files[@]} package(s)"
-              exit 1
-            fi
-            file=${files[0]}
-            base64 -d "$file.sig" > "$RUNNER_TEMP/$file.minisig"
-            comment=$(minisign -V -Q -p "$RUNNER_TEMP/updater.pub" -m "$file" -x "$RUNNER_TEMP/$file.minisig")
-            if ! tr '\t' '\n' <<< "$comment" | grep -qxF "version:$VERSION"; then
-              echo "::error::$file is not signed for version $VERSION (trusted comment: $comment)"
-              exit 1
-            fi
-            platforms=$(jq -c --arg t "$target" --arg sig "$(cat "$file.sig")" \
-              --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$file" \
-              '.[$t] = {signature: $sig, url: $url}' <<< "$platforms")
-          done
-          jq -n --arg version "$VERSION" --arg pub_date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson platforms "$platforms" \
-            --arg notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
-            '{version: $version, notes: $notes, pub_date: $pub_date, platforms: $platforms}' > latest.json
-          cat latest.json
+        run: python3 -I scripts/updater_manifest.py verify dist-release
 
       - name: Write checksums
         working-directory: dist-release

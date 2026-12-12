@@ -30,6 +30,10 @@ tokio = { version = "1", features = ["process", "io-util", "sync", "fs", "macros
 tauri-plugin-updater = { version = "~2.13", default-features = false, features = ["rustls-tls"] }
 tauri-plugin-notification = "2"
 
+# Keep signed packages immutable while Linux displays its own authentication dialog.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
 # TLS: rustls everywhere but iOS, where Apple's TLS keeps the app on the OS's encryption only (export compliance).
 [target.'cfg(not(target_os = "ios"))'.dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }

@@ -47,3 +47,5 @@ jobs:
           python tests/joseki_ritual_ui.py "$url"
           python tests/ogs_safety_ui.py "$url"
           python tests/ogs_safety_ui.py "$url" --webkit
+          python tests/updates_ui.py "$url"
+          python tests/updates_ui.py "$url" --webkit
