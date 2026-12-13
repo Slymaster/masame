@@ -12,7 +12,7 @@
 //
 // Window theme, full screen and native menu changes are local. take_opened defaults to null.
 // Other unlisted commands reject with { code: 'unmocked', detail: <command> }. From the console:
-// window.__badukMock.emit('network-progress', {...}) fires an event (update-progress: { received, total }, then update-installing);
+// window.__badukMock.emit('network-progress', {...}) fires an event (update-progress: { received, total }, then update-verifying, update-installing);
 // window.__badukMock.calls lists every invoke.
 
 type Reply = { ok?: unknown; err?: { code: string; detail?: string }; delay?: number }

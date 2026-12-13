@@ -25,7 +25,7 @@ export function Sheet({ title, onClose, onEscape, opener, focus, preview, headin
       }
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || ref.current?.querySelector('dialog[open]')) return
+      if (e.isComposing || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') { e.stopPropagation(); close.current(); return }
       // The phone's bottom navigation remains accessible while a sheet is open.
       const box = ref.current

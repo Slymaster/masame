@@ -253,6 +253,7 @@ class UpdateServer(http.server.ThreadingHTTPServer):
     def __init__(self, package, signature):
         self.package, self.signature, self.mode = package, signature, "good"
         self.downloads = []
+        self.stalled, self.release_stall = threading.Event(), threading.Event()
         super().__init__(("127.0.0.1", 0), UpdateHandler)
 
     @property
@@ -275,12 +276,19 @@ class UpdateHandler(http.server.BaseHTTPRequestHandler):
             server.downloads.append(server.mode)
             if server.mode == "signature":
                 body = body[:-1] + bytes([body[-1] ^ 1])
-            elif server.mode == "interrupted":
+            elif server.mode in ("interrupted", "cancel"):
+                stall = server.mode == "cancel"
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body[:4096])
                 self.wfile.flush()
+                if stall:
+                    # The user must be able to cancel without waiting for the server to finish.
+                    server.stalled.set()
+                    server.release_stall.wait(timeout=60)
+                    self.close_connection = True
+                    return
                 self.close_connection = True
                 self.connection.shutdown(socket.SHUT_RDWR)
                 return
@@ -557,6 +565,39 @@ def restart_diagnostics(exe, data, evidence):
     copy_logs(data, evidence, "restart-diagnostic")
 
 
+def cancel_download(app, server, evidence):
+    """Real Settings controls in the installed WebView, while the native request is pending."""
+    server.mode = "cancel"
+    install = ".update-panel .btn.accent"
+    cancel = "dialog.update-modal[open] button:enabled"
+    def visible(selector):
+        return app.js("return !!document.querySelector(arguments[0])?.getClientRects().length", selector)
+    app.click(".doors button:last-child")
+    eventually(lambda: visible(install) or visible(".update-panel .link"))
+    if not visible(install):
+        app.click(".update-panel .link")
+    eventually(lambda: visible(install))
+    try:
+        app.click(install)
+        assert server.stalled.wait(timeout=20), "Installed app did not start the package download"
+        eventually(lambda: visible(cancel), timeout=10)
+        shot = app.command("GET", "/screenshot")
+        (evidence / "update-downloading.png").write_bytes(base64.b64decode(shot))
+        app.click(cancel)
+        eventually(lambda: not visible("dialog.update-modal[open]") and visible(install), timeout=10)
+        # A network error also offers a retry. Require the distinct cancellation outcome.
+        assert app.js("return document.querySelector('.update-panel .engine')?.textContent") in (
+            "Installation cancelled.", "Installation annulée.")
+        assert not visible(".update-panel .engine.err")
+        assert app.js("return document.activeElement.matches(arguments[0])", install)
+        shot = app.command("GET", "/screenshot")
+        (evidence / "update-cancelled.png").write_bytes(base64.b64decode(shot))
+    finally:
+        server.release_stall.set()
+    app.click(".sheet .close")
+    eventually(lambda: not visible(".update-panel"))
+
+
 def updater_cases(temp, driver, evidence):
     data = Path(os.environ["LOCALAPPDATA"]) / TEST_ID
     assert not data.exists(), "Refusing to use an existing updater test profile"
@@ -592,6 +633,10 @@ def updater_cases(temp, driver, evidence):
                 app.js("localStorage.setItem('masame-ci-persist','survives-update')")
                 real_analysis(app, evidence, "updater-analysis-before")
                 pid = engine_pid(engine_path)
+                cancel_download(app, server, evidence)
+                assert digest(exe) == original and engine_pid(engine_path) == pid
+                assert app.invoke("engine_status")["value"]["state"] == "ready"
+                app.interactive(VERSION_A, expected_marker="survives-update")
                 rejections = []
                 for mode in ("signature", "interrupted"):
                     server.mode = mode
@@ -632,8 +677,9 @@ def updater_cases(temp, driver, evidence):
                 app.interactive(VERSION_B, expected_marker="survives-update")
                 real_analysis(app, evidence, "updater-analysis-after")
             assert model.stat().st_size == COMPACT_BYTES and digest(model) == COMPACT_SHA256
-            assert server.downloads == ["signature", "interrupted", "good"], server.downloads
+            assert server.downloads == ["cancel", "signature", "interrupted", "good"], server.downloads
             (evidence / "updater.json").write_text(json.dumps({"from": VERSION_A, "to": VERSION_B,
+                "cancelled_in_settings": True, "same_engine_after_cancel": True,
                 "invalid_signature_rejected": True, "interruption_rejected": True, "automatic_restart": restart_error is None,
                 "old_engine_exited_before_installation": True, "real_cpu_analysis_before_and_after": True,
                 "model_sha256": COMPACT_SHA256, "model_bytes": COMPACT_BYTES,

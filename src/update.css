@@ -1,0 +1,32 @@
+.update-panel h3 { font: italic 500 23px/1.15 var(--f-title); margin-bottom: 5px; overflow-wrap: anywhere }
+.update-panel .opts > div:empty { display: none }
+.update-panel .engine { font: 500 14px/1.45 var(--f-ui) }
+.update-panel .row { margin-top: 10px; gap: 12px }
+.update-panel .quiet { text-wrap: pretty }
+.update-panel .link { min-height: 30px; align-self: flex-start; text-align: start; color: var(--accent) }
+.update-panel .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.update-modal {
+  margin: auto; width: min(35em, 94vw); max-height: 94vh; padding: clamp(18px, 4vw, 2.1em); container-type: inline-size;
+  color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: 18px;
+  box-shadow: 0 24px 80px var(--shadow); font: 400 calc(15px * var(--ui-scale, 1))/1.5 var(--f-ui); font-variant-numeric: tabular-nums;
+}
+.update-modal:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.update-modal::backdrop { background: rgba(20, 15, 8, .50) }
+.update-modal h2 { display: flex; gap: 6px; align-items: center; font: italic 500 2.1em/1.05 var(--f-title); overflow-wrap: anywhere }
+.update-modal ol { display: flex; align-items: center; justify-content: space-between; gap: .5em; margin: 1.4em 0; padding: .85em 0; border-block: 1px solid var(--rule) }
+.update-modal li { list-style: none; display: flex; align-items: center; gap: .45em; overflow-wrap: anywhere; font-size: .85em; color: var(--muted) }
+.update-modal li span { display: grid; place-items: center; width: 1.85em; height: 1.85em; border-radius: 50%; border: 1px solid var(--rule-2); flex: none }
+.update-modal li[aria-current] { color: var(--ink); font-weight: 650 }
+.update-modal li[aria-current] span { color: var(--sheet); background: var(--accent); border: none }
+.update-modal li.done span { border-color: var(--accent); color: var(--accent) }
+.update-current { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 550 }
+.update-current strong { color: var(--accent); font-weight: 650 }
+.update-modal .bar { height: 4px; border-radius: 2px }
+.update-size { min-height: 27px; text-align: right; padding-top: 5px; font-size: .85em; color: var(--muted) }
+.update-modal .quiet { margin-top: .7em; font-size: .9em; text-wrap: pretty }
+.update-modal [role=alert] { margin-top: 8px; color: var(--accent) }
+.update-modal .btn { display: block; margin: 1.4em auto 0; font-size: .93em; white-space: normal }
+@container (max-width: 27em) {
+  .update-modal ol { flex-direction: column; align-items: flex-start }
+  .update-modal .seal { display: grid }
+}

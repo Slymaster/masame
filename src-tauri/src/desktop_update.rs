@@ -5,6 +5,31 @@ use serde_json::Value;
 use tauri::utils::config::BundleType;
 use tauri_plugin_updater::Update;
 
+/// The update mutex serialises attempts. Keep a separate, very short lock so a cancel
+/// command never has to wait for the network. Only the download is cancellable.
+#[derive(Default)]
+pub(crate) struct Transfer(std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>);
+
+impl Transfer {
+    pub fn cancel(&self) -> bool {
+        self.0.lock().unwrap().take().is_some_and(|stop| stop.send(()).is_ok())
+    }
+
+    pub async fn run<T>(&self, fetch: impl std::future::Future<Output = Res<T>>) -> Res<T> {
+        let (stop, mut stopped) = tokio::sync::oneshot::channel();
+        *self.0.lock().unwrap() = Some(stop);
+        let cancelled = || Failure::new("update_cancelled");
+        let result = tokio::select! {
+            biased;
+            _ = &mut stopped => Err(cancelled()),
+            result = fetch => result,
+        };
+        // A cancellation accepted in the very same poll as the last chunk must also win.
+        // Once we disarm the sender, the installer is outside the reach of this command.
+        if self.0.lock().unwrap().take().is_none() { Err(cancelled()) } else { result }
+    }
+}
+
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Package {
     Native,
@@ -233,6 +258,41 @@ pub(crate) mod linux {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[tokio::test]
+    async fn cancel_releases_a_stalled_transfer_and_allows_a_fresh_attempt() {
+        let task = Transfer::default();
+        assert!(!task.cancel());
+        let download = task.run(std::future::pending::<Res<()>>());
+        tokio::pin!(download);
+        assert!(futures_util::poll!(&mut download).is_pending());
+        assert!(task.cancel());
+        assert!(!task.cancel());
+        assert_eq!(download.await, Err(Failure::new("update_cancelled")));
+        assert_eq!(task.run(async { Ok(42) }).await, Ok(42));
+        assert!(!task.cancel());
+    }
+
+    #[tokio::test]
+    async fn accepted_cancellation_beats_simultaneous_completion() {
+        let task = Transfer::default();
+        let result = task.run(async {
+            assert!(task.cancel());
+            Ok(vec![1, 2, 3])
+        }).await;
+        assert_eq!(result, Err(Failure::new("update_cancelled")));
+        assert!(!task.cancel());
+    }
+
+    #[tokio::test]
+    async fn failures_do_not_arm_a_late_cancel_or_cancel_the_next_attempt() {
+        let task = Transfer::default();
+        let failure = Err::<(), _>(Failure::new("update_failed"));
+        assert_eq!(task.run(async { failure.clone() }).await, failure);
+        assert!(!task.cancel());
+        assert_eq!(task.run(async { Ok(()) }).await, Ok(()));
+        assert!(!task.cancel());
+    }
 
     #[test]
     fn linux_requires_the_installed_package_and_the_correct_signed_entry() {

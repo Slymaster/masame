@@ -75,6 +75,20 @@ class LoopbackUpdaterTests(unittest.TestCase):
         })
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
 
+    def test_cancel_fixture_keeps_a_response_open_without_blocking_the_next_request(self):
+        self.server.mode = "cancel"
+        try:
+            with urllib.request.urlopen(self.server.base + "/package.exe", timeout=5) as response:
+                self.assertTrue(self.server.stalled.wait(timeout=3))
+                self.assertEqual(response.read(4096), self.package.read_bytes()[:4096])
+                self.assertGreater(int(response.headers["Content-Length"]), 4096)
+                self.server.mode = "good"
+                with urllib.request.urlopen(self.server.base + "/package.exe", timeout=5) as retry:
+                    self.assertEqual(retry.read(), self.package.read_bytes())
+        finally:
+            self.server.release_stall.set()
+        self.assertEqual(self.server.downloads, ["cancel", "good"])
+
     def test_valid_package_is_identical_and_tampered_package_has_same_size(self):
         with urllib.request.urlopen(self.server.base + "/package.exe") as response:
             self.assertEqual(response.read(), self.package.read_bytes())

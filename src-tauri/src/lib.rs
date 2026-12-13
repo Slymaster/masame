@@ -38,6 +38,8 @@ struct App {
     downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
     #[cfg(desktop)]
     update: tokio::sync::Mutex<Option<Update>>, // one check or installation at a time
+    #[cfg(desktop)]
+    update_transfer: desktop_update::Transfer,
     ogs: ogs::Ogs,
     #[cfg(engine_variants)]
     failed_variants: Mutex<Vec<&'static str>>, // engine builds that failed to start in this session
@@ -458,6 +460,10 @@ async fn update_check(app: AppHandle, s: State<'_, App>) -> Res<Option<Value>> {
     Ok(Some(reply))
 }
 
+#[cfg(desktop)]
+#[tauri::command]
+fn update_cancel(s: State<'_, App>) -> bool { s.update_transfer.cancel() }
+
 /// Only the update selected from the configured endpoint can be installed. The
 /// WebView never supplies a package path, command, download URL or signature.
 #[cfg(desktop)]
@@ -471,14 +477,18 @@ async fn update_install(app: AppHandle, s: State<'_, App>) -> Res<()> {
     desktop_update::linux::preflight(&app, package)?;
 
     // A failed/interrupted download leaves the engine running and the update available for retry.
-    let (mut got, mut last) = (0u64, Instant::now());
-    let bytes = update.download(|n, total| {
-        got += n as u64;
-        if Some(got) == total || last.elapsed().as_millis() >= 120 {
-            last = Instant::now();
-            let _ = app.emit("update-progress", json!({ "received": got, "total": total }));
-        }
-    }, || {}).await.map_err(|e| Failure::with("update_failed", e))?;
+    let bytes = s.update_transfer.run(async {
+        // Announce the start only after cancellation is armed, even before the first byte arrives.
+        let _ = app.emit("update-progress", json!({ "received": 0, "total": null }));
+        let (mut got, mut last) = (0u64, Instant::now());
+        update.download(|n, total| {
+            got += n as u64;
+            if Some(got) == total || last.elapsed().as_millis() >= 120 {
+                last = Instant::now();
+                let _ = app.emit("update-progress", json!({ "received": got, "total": total }));
+            }
+        }, || { let _ = app.emit("update-verifying", ()); }).await.map_err(|e| Failure::with("update_failed", e))
+    }).await?;
     package.validate(&bytes)?;
 
     // From here on, a simultaneous window close must not interrupt the installer.
@@ -744,6 +754,8 @@ pub fn run() {
                 engine, http: networks::client(), catalog: Default::default(), downloads: Default::default(), ogs: Default::default(),
                 #[cfg(desktop)]
                 update: Default::default(),
+                #[cfg(desktop)]
+                update_transfer: Default::default(),
                 #[cfg(engine_variants)]
                 failed_variants: Default::default(),
             });
@@ -765,7 +777,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             networks_presets, networks_catalog, networks_state, network_verify, network_download, network_cancel, network_delete, network_set_active,
             engine_status, engine_start, engine_stop, engine_analyze, engine_log_tail, open_link, set_language, set_menu_enabled, take_opened,
-            #[cfg(desktop)] update_check, #[cfg(desktop)] update_install, #[cfg(desktop)] print_page,
+            #[cfg(desktop)] update_check, #[cfg(desktop)] update_install, #[cfg(desktop)] update_cancel, #[cfg(desktop)] print_page,
             ogs::ogs_login, ogs::ogs_login_cancel, ogs::ogs_token, ogs::ogs_logout, ogs::ogs_rating_history, ogs::ogs_assistance,
             library::library_list, library::library_read, library::library_write, library::library_delete,
             #[cfg(desktop)] hand::hand_bytes,

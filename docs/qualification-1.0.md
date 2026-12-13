@@ -93,6 +93,15 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Sur un profil neuf, ouvrir Progrès puis Choisir un exercice. Le focus revient sur la première activité visible. Une file vide n’affiche aucune coche et n’attribue aucune journée de rituel à elle seule. Vérifier les liens vers les réseaux et la bibliothèque depuis un exercice vide. Fermer le panneau avec Échap et retrouver le bouton d’origine.
 - Dans un mois sans partie, faire deux essais de lecture le même jour. Le journal distingue les deux essais et la lettre indique un jour de pratique. Vérifier l’image exportée et le passage à un mois vide. Les résultats futurs et les activités inconnues ne comptent pas.
 
+### Mettre à jour depuis les Réglages
+
+- Sur un profil isolé, vérifier la version installée puis la version proposée. Couper la recherche quotidienne et relancer. Une recherche à la demande doit rester possible. Une recherche, même positive, ne déclenche aucun téléchargement du paquet.
+- Lancer le téléchargement signé. Avec et sans taille connue, vérifier l’annonce du transfert, le volume reçu et, uniquement si la taille est connue, la progression en pourcentage. À 100 %, l’application attend encore le signal de vérification du moteur de mise à jour.
+- Interrompre le débit côté serveur et annuler au clavier puis à la souris. Le dialogue ne doit disparaître qu’après confirmation du résultat. Vérifier le retour du focus sur « Installer et redémarrer », le maintien de l’ancienne version, des parties et du processus KataGo. Réessayer sans nouvelle recherche.
+- Pendant la vérification de la signature ou l’installation, Échap ne ferme ni le dialogue ni les réglages. Les raccourcis et le dépôt d’un SGF ne doivent pas lancer de partie pendant la mise à jour. Contrôler les deux thèmes, la fenêtre minimale, le zoom à 150 % et la réduction des mouvements.
+- Simuler une signature invalide, une coupure et, sous Linux, un refus d’autorisation. Aucune redirection automatique vers GitHub. Le lien manuel est réservé aux formats indisponibles ou aux échecs d’installation et ne s’affiche pas après une annulation.
+- Essayer la mise à jour complète, vérifier le numéro après redémarrage, la conservation des données et une analyse réelle. Le banc Windows utilise deux installateurs NSIS isolés et un serveur local. Il doit conserver les captures du téléchargement et de l’annulation ainsi que les résultats de la remise en route. Vérifier séparément chaque format Linux installé et les versions de distribution signées avant diffusion.
+
 ### Régler la lumière en 3D
 
 - Dans **Atelier → Ambiance**, garder le décor Atelier et faire glisser le ciel sans lâcher. L’image et l’heure doivent suivre le pointeur. Relâcher pour retenir le choix, ou presser Échap pendant le geste pour fermer sans le conserver. La partie et sa pendule restent indépendantes de ce réglage.

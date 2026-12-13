@@ -58,8 +58,8 @@ import { validMinute } from './board3d/daylight'
 import { isMac, isMobile, shortcut } from './platform'
 import { useFullscreen, useWindowTheme } from './window'
 import { getVersion, onBackButtonPress } from '@tauri-apps/api/app'
-import { checkDue, updateSettings, type UpdateInfo, type UpdateStatus } from './update'
-import { UpdatePanel } from './UpdatePanel'
+import { checkDue, inUpdate, updateProgress, updateSettings, type UpdateInfo, type UpdateStatus } from './update'
+import { UpdatePanel, UpdateProgress } from './UpdatePanel'
 import { fromOf, gradeTry, leadsOf, lessonBoard, levelsOf, momentAt, readGame, REPLY, reviewEnd, verdict, type Moment, type Step } from './review'
 import { accuracy, classify, decidedLoss, NOTABLE, parseRank, shownLoss, tally, type Cat, type Judged, type Levels, type Pos } from './classify'
 import { catColor } from './cats'
@@ -429,9 +429,9 @@ export function App() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const subs = [
-      on<{ received: number; total: number | null }>('update-progress', p => setUpd(u => u.s !== 'downloading' ? u
-        : { ...u, pct: p.total ? Math.min(100, Math.floor(p.received / p.total * 100)) : null })),
-      on('update-installing', () => setUpd(u => u.s === 'downloading' ? { ...u, s: 'installing' } : u)),
+      on<{ received: number; total: number | null }>('update-progress', p => setUpd(u => updateProgress(u, p))),
+      on('update-verifying', () => setUpd(u => updateProgress(u, 'verifying'))),
+      on('update-installing', () => setUpd(u => updateProgress(u, 'installing'))),
     ]
     return () => { subs.forEach(s => s.then(off => off())) }
   }, [])
@@ -1323,6 +1323,7 @@ export function App() {
   // Files from outside: dropped on the window, or handed over by the OS (double-click, Open with); a sheet closes first
   const openFrom = useRef((_: () => Promise<string | null>) => {})
   openFrom.current = async read => {
+    if (inUpdate(upd)) return
     setSheet(null)
     try { // read and checked before open() abandons anything: a stray file mustn't cancel an OGS search or challenge
       const text = await read()
@@ -1342,7 +1343,7 @@ export function App() {
       document.documentElement.toggleAttribute('data-drop', n > 0) // the frame
       if (n > 0) document.body.dataset.drop = t.dropHint; else delete document.body.dataset.drop // the veil and its caption
     }
-    const enter = (e: DragEvent) => { if (files(e)) hint(depth + 1) }
+    const enter = (e: DragEvent) => { if (files(e) && !document.querySelector('dialog.update-modal[open]')) hint(depth + 1) }
     const leave = (e: DragEvent) => { if (files(e)) hint(Math.max(0, depth - 1)) }
     const over = (e: DragEvent) => { if (files(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy' } }
     const drop = (e: DragEvent) => {
@@ -2074,6 +2075,7 @@ export function App() {
         ranks={([1, -1] as const).map(c => exportGame.root.data[c === 1 ? 'BR' : 'WR']?.[0] || (!ws.open && bot?.sign === c ? bot.rank : '')) as [string, string]}
         source={exportGame.root.data.EV?.[0] || (ws.open ? 'Masame' : online ? `online-go.com/game/${online.id}` : bot ? t.kifuVsAi : 'Masame')} />}
       {cl.sheet}
+      {!isMobile && inUpdate(upd) && <UpdateProgress phase={upd} />}
       {sheet === 'nets' && <Networks nets={nets} progress={progress} onClose={closeNets} onChanged={refreshNets} opener={opener.current}
         scanError={scanError} damaged={damaged} checkedModel={checkedModel}
         game={netsFrom.current === 'game' || netsFrom.current === 'welcome' ? { size: nextSize, configure: setupGame } : undefined} />}
