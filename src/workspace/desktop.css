@@ -66,6 +66,7 @@
   .desktop ~ .sheet-back { --sheet-pad: 30px; --header-pad: 32px }
   .desktop ~ .sheet-back .sheet {
     padding: 0 var(--sheet-pad) 30px; gap: 20px; width: min(456px, 100%); overscroll-behavior: contain;
+    overflow-x: hidden; /* WebKitGTK can include the sticky header’s negative gutter in the scroll area. */
     scroll-padding-block: 100px 16px; scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent;
     border-left: 1px solid var(--rule); box-shadow: -12px 0 42px var(--shadow);
   }

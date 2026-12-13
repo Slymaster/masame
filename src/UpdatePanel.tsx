@@ -1,3 +1,4 @@
+import { Seal } from './Seal'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ProgressBar } from './ProgressBar'
 import { failureText, t } from './i18n'
@@ -74,7 +75,7 @@ export function UpdateProgress({ phase }: { phase: UpdatePhase }) {
         e.stopPropagation()
         if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) void stop() }
       }}>
-      <h2><span className="seal" aria-hidden="true">柾</span> Masame {phase.version}</h2>
+      <h2><Seal /> Masame {phase.version}</h2>
       <ol>{t.updateSteps.map((title, i) => (
         <li key={i} aria-current={i === step ? 'step' : undefined} className={i < step ? 'done' : undefined}>
           <span aria-hidden="true">{i < step ? '✓' : i + 1}</span>{title}

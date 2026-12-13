@@ -81,6 +81,7 @@ def compare(browser):
     fits(page, ".folio details, .folio details td")
     page.locator(".compare-together").click()
     dialog = page.locator("dialog.parallel")
+    expect(dialog.locator(".seal svg")).to_be_visible()
     expect(dialog.locator("canvas")).to_have_count(2)
     expect(dialog.locator("footer label")).to_contain_text("(3)")  # includes the capture on D4
     for width, height in [(820, 606), (900, 640), (1280, 720), (2560, 1080)]:
@@ -327,7 +328,7 @@ def study_marks(browser):
     assert original == board(page)
     tabs.first.click()
     page.wait_for_function("window.__badukState.diagram?.points.length===1 && !window.__badukState.drawing")
-    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='analyze')")
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
     finish(page, errors)
 
 
@@ -1230,6 +1231,9 @@ def player_cards(browser):
         page.set_viewport_size({"width": width, "height": height})
         players = page.locator(".paired .pc")
         expect(players).to_have_count(2)
+        # The Linux runner has no Japanese system font. Decorative marks must not become missing-glyph boxes.
+        expect(page.locator(".brand .seal svg")).to_be_visible()
+        expect(players.locator("svg.wm")).to_have_count(2)
         fits(page, ".paired .pc, .paired .lbl, .paired .state")
         assert players.evaluate_all("""cards => cards.every(card => {
           const name = card.querySelector('.nm'), cap = card.querySelector('.cap').getBoundingClientRect()

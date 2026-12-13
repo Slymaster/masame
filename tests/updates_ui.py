@@ -50,6 +50,7 @@ def exercise(browser):
     page.keyboard.press("Escape")
     assert not calls(page, "update_cancel")
     expect(dialog).to_be_visible()
+    expect(dialog.locator(".seal svg")).to_be_visible()
     expect(bar).to_be_visible()
     assert bar.get_attribute("aria-valuenow") is None
     page.evaluate("window.__badukMock.emit('update-progress', {received: 5000000, total: 10000000})")

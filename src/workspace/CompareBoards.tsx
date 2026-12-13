@@ -1,3 +1,4 @@
+import { Seal } from '../Seal'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BoardView } from '../board/BoardView'
@@ -129,7 +130,7 @@ export function CompareBoards({ candidates, surface, proof, close }: {
     onCancel={e => { e.preventDefault(); if (pin) release(); else close() }} onKeyDown={e => { if (e.key !== 'F11') e.stopPropagation() }}>
     <div className="parallel-layout">
       <header>
-        <span className="seal" aria-hidden="true">柾</span>
+        <Seal />
         <div><h2>{title}</h2>
           <p>{t.move(game.moveNumber())} · {fr ? `${t.color(game.toPlay)} au trait` : `${t.color(game.toPlay)} to play`}</p>
         </div>

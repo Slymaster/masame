@@ -1,5 +1,7 @@
 // "Carte postale": the board as drawn, cropped to its frame, on a linen mount signed like a print (seal + Masame), as a PNG.
 
+import { sealArt } from './sealArt'
+
 export type Rect = { x: number; y: number; w: number; h: number }
 
 /** The frame (CSS px of a W×H canvas) clamped to the canvas, in device pixels at ratio r; null if nothing is left. */
@@ -31,8 +33,9 @@ function seal(x: CanvasRenderingContext2D, cx: number, cy: number, s: number, de
   x.save()
   x.translate(cx, cy); x.rotate(deg * Math.PI / 180)
   x.fillStyle = '#8A2F22'; x.beginPath(); x.roundRect(-s / 2, -s / 2, s, s, s * 0.16); x.fill()
-  x.fillStyle = '#F9F4EB'; x.font = `${s * 0.6}px 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif`
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('柾', 0, s * 0.03)
+  x.fillStyle = '#F9F4EB'
+  x.scale(s / 48, s / 48); x.translate(-16, -16)
+  for (const stroke of sealArt) x.fill(new Path2D(stroke))
   x.restore()
 }
 

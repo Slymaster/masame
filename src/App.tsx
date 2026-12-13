@@ -1,3 +1,4 @@
+import { Seal, Watermark } from './Seal'
 import { ProgressBar } from './ProgressBar'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { Help, Shortcuts } from './workspace/Help'
@@ -1817,7 +1818,7 @@ export function App() {
         <aside className={`card${panelHidden ? ' off' : ''}`} inert={previewing}>
           <header className={isMobile ? "brand" : "brand desk-brand"}>
             {!panelHidden && <>
-              <span className="seal" aria-hidden="true">柾</span>
+              <Seal />
               <h1>Masame</h1>
               {!isMobile && <button className="icon find-trigger" aria-label={findLabel} title={findLabel}
                 aria-haspopup="dialog" aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
@@ -1923,7 +1924,7 @@ export function App() {
                         : sub && <div className="sub">{sub}</div>}
                     </div>
                     <span className="cap" role="img" aria-label={t.captures(n)}>{n}</span>
-                    <span className="wm" aria-hidden="true">{c === 1 ? '黒' : '白'}</span>
+                    <Watermark black={c === 1} />
                   </div>
                 )
               })}
