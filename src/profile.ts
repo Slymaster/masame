@@ -68,7 +68,9 @@ export function checkStores(stores: Stores) {
       if (k === 'masame.practicePlan' && (![0, 3, 10, 25].includes(v.minutes) || !Number.isInteger(v.days) || v.days < 0 || v.days > 7)) invalid()
       if (k === 'masame.studio' && ![v.stones, v.ambient].every(n => Number.isInteger(n) && n >= 0 && n <= 100)) invalid()
       if (k === 'masame.studyDraft') {
-        restore(v.source); restore(v.work)
+        const source = restore(v.source)
+        if (v.start !== undefined && (!Number.isInteger(v.start) || v.start < 0 || v.start > source.moves.length)) invalid()
+        restore(v.work)
       }
     } else {
       if (!record(v) || v.v !== 1) invalid()

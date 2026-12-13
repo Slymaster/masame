@@ -162,6 +162,21 @@ export class Game {
 
   goTo(i: number) { this.cursor = Math.max(0, Math.min(this.moves.length, i)) }
 
+  /** Follow child indices rather than a move number. Siblings may play the same point.
+   * Validate the whole prefix before changing the selected line, then follow any new continuation. */
+  goToPath(path: readonly number[], cursor: number) {
+    if (!Number.isInteger(cursor) || cursor < 0 || cursor > path.length) return false
+    const prefix = [this.root]
+    for (const k of path) {
+      const child = Number.isInteger(k) && k >= 0 && prefix[prefix.length - 1].children[k]
+      if (!child) return false
+      prefix.push(child)
+    }
+    this.setLine(prefix)
+    this.cursor = cursor
+    return true
+  }
+
   /** The next (step 1) or previous sibling at the fork, wrapping; the cursor on its first move. */
   switchVariation(step: number) {
     const f = this.fork

@@ -15,25 +15,36 @@ export function sameOrigin(a: Snapshot, b: Snapshot) {
 /** Persist sibling indices all the way to the leaf, even when the cursor precedes a fork. */
 export function restore(s: Snapshot) {
   const g = loadSgf(s.sgf)
-  if (protectedSource(g) !== null || !Number.isInteger(s.cursor) || s.cursor < 0 || !Array.isArray(s.path)) throw Error('Invalid study')
-  for (const [i, k] of s.path.entries()) {
-    if (!Number.isInteger(k) || k < 0 || !g.nodes[i]?.children[k]) throw Error('Invalid path')
-    if (k) { g.goTo(i + 1); g.switchVariation(k) }
-  }
-  if (s.path.length !== g.moves.length || s.cursor > g.moves.length) throw Error('Invalid cursor')
-  g.goTo(s.cursor)
+  if (protectedSource(g) !== null || !Array.isArray(s.path) || !g.goToPath(s.path, s.cursor) ||
+    s.path.length !== g.moves.length) throw Error('Invalid study')
   return g
 }
 
 export class Study {
   readonly origin: Snapshot
+  readonly start: number
+  readonly startNumber: number
   game: Game
   private past: Snapshot[] = []
   private future: Snapshot[] = []
-  constructor(source: Game, work?: Snapshot) {
+  constructor(source: Game, work?: Snapshot, start = source.cursor) {
     this.origin = snapshot(source)
+    // A review may start the study at an earlier decision on the source line.
+    this.start = Number.isInteger(start) && start >= 0 && start <= source.moves.length ? start : source.cursor
+    this.startNumber = source.moveNumber(this.start)
     this.game = restore(work ?? this.origin)
+    if (!work) this.game.goTo(this.start)
   }
+  get atStart() {
+    if (this.game.cursor !== this.start) return false
+    const { nodes } = this.game
+    for (let i = 0; i < this.start; i++) {
+      if (nodes[i].children[this.origin.path[i]] !== nodes[i + 1]) return false
+    }
+    return true
+  }
+  /** Navigation only. Preserve the draft tree, comments and both edit stacks. */
+  returnToStart() { return this.game.goToPath(this.origin.path, this.start) }
   get canUndo() { return !!this.past.length }
   get canRedo() { return !!this.future.length }
   private record(before: Snapshot) {
@@ -66,13 +77,15 @@ export class Study {
     try {
       const current = readPortable(localStorage, DRAFT)
       if (current && JSON.parse(current)?.v !== 1) return false
-      return writePortable(localStorage, DRAFT, JSON.stringify({ v: 1, source: this.origin, work: snapshot(this.game) }))
+      return writePortable(localStorage, DRAFT, JSON.stringify({
+        v: 1, source: this.origin, work: snapshot(this.game), start: this.start !== this.origin.cursor ? this.start : undefined,
+      }))
     } catch { return false }
   }
   static resume() {
     try {
       const j = JSON.parse(readPortable(localStorage, DRAFT) ?? 'null')
-      return j?.v === 1 ? new Study(restore(j.source), j.work) : null
+      return j?.v === 1 ? new Study(restore(j.source), j.work, j.start) : null
     } catch { return null }
   }
 }

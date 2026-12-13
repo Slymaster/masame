@@ -220,6 +220,13 @@
 .desktop .tl .jump-field { min-width: 0; width: 76px; height: 30px; box-sizing: border-box; font: 600 13px/1.4 var(--f-ui); color: var(--ink); background: var(--seg-on); padding: 0 5px; text-align: right; border-radius: 5px; border: 1px solid var(--accent) }
 .desktop .tl :is(.jump-field, input[type=range], .jump):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
 .desktop .study-turn { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px }
+.study-turn .to-start {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px; margin-block: -5px;
+  color: var(--accent); font: 600 12px/1.2 var(--f-ui); font-variant-numeric: tabular-nums;
+  cursor: pointer; white-space: nowrap; border: 0; border-radius: 5px; background: transparent;
+}
+.study-turn .to-start:hover { background: var(--hover) }
+.study-turn .to-start svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 .study-turn i { display: block; width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 1px 2px var(--shadow), inset 0 0 0 1px var(--rule-2) }
 .study-turn i.black { background: var(--stone-b) }
 .study-turn i.white { background: var(--stone-w) }

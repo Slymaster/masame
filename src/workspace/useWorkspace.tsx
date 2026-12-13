@@ -1,5 +1,6 @@
 import type { Surface } from './CompareBoards'
 import { MoveTrack } from '../Timeline'
+import { Icon } from '../Icon'
 import { VariationMap } from './VariationMap'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import type { Game, Vertex } from '../game'
@@ -39,7 +40,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const [msg, say] = useState('')
   const [busy, setBusy] = useState(false)
   const [, draw] = useReducer(x => x + 1, 0)
-  const editing = useRef<object | null>(null)
+  const folio = useRef<HTMLElement>(null), editing = useRef<object | null>(null)
   const generation = useRef(0), bound = useRef<Game | null>(null)
   const cancel = () => {
     generation.current++; setBusy(false); setCandidates(null); setProof(null); setPreview(null); setMoves([null, null]); say(''); fail('')
@@ -54,8 +55,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     if (target === 'guide') setGuide(new FirstSteps(progress()))
     else if (!doc || !mode && (bound.current !== source || !sameOrigin(doc.origin, snapshot(source))) || at !== undefined) {
       const draft = Study.resume()
-      const fresh = new Study(source)
-      if (at !== undefined) fresh.game.goTo(at)
+      const fresh = new Study(source, undefined, at)
       const matching = draft && sameOrigin(draft.origin, fresh.origin) && at === undefined
       setDoc(matching ? draft : fresh)
       setPending(matching ? null : draft)
@@ -155,9 +155,19 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     const v = moves[index]
     if (v) setPreview({ index, game: g.branch(g.cursor, reply === undefined ? [v] : [v, reply]) })
   }
-  const body = <section className="folio">
+  const startTitle = frEn('Revenir au point de départ', 'Return to the starting position') + ' · ' + t.move(doc.startNumber)
+  const returnToStart = () => {
+    edit(s => {
+      if (!s.returnToStart()) say(frEn('Position de départ introuvable.', 'Starting position unavailable.'))
+    })
+    folio.current?.querySelector<HTMLInputElement>('.tl input[type=range]')?.focus({ preventScroll: true })
+  }
+  const body = <section className="folio" ref={folio}>
     <div className="study-turn"><i aria-hidden="true" className={g.toPlay === 1 ? 'black' : 'white'} />
       {frEn(`${t.color(g.toPlay)} au trait`, `${t.color(g.toPlay)} to play`)}
+      {!pending && !doc.atStart && <button className="to-start" title={startTitle} aria-label={startTitle} onClick={returnToStart}>
+        <Icon name="arrow-back-up" />{frEn('Départ', 'Start')} · {doc.startNumber}
+      </button>}
       {g.lastMove && <span>{t.color(g.lastMove.sign)} · {g.lastMove.vertex ? gtp(g.lastMove.vertex, g.info.size) : t.pass}</span>}
     </div>
     {pending ? <>

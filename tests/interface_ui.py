@@ -143,6 +143,49 @@ def offline(browser):
     finish(page, errors)
 
 
+def study_return(browser):
+    page, errors = launch(browser, network=False, lang="fr")
+    initial = board(page)
+    tabs = page.locator(".workspaces button")
+    timeline = page.locator(".folio .tl input[type=range]")
+    jump = page.get_by_role("button", name="Revenir au point de départ · Coup 6")
+    tabs.nth(2).click()
+    expect(jump).to_have_count(0)
+    point(page, 3, 4)
+    point(page, 4, 3)
+    page.locator(".explore-actions button").first.click()
+    expect(timeline).to_have_value("7")
+    captured = board(page)
+    assert captured[5][3] == 0
+    note = page.locator(".folio textarea")
+    note.fill("D5 prend la pierre en D4.")
+    note.press("Escape")
+    tabs.first.click()
+    assert board(page) == initial
+    tabs.nth(2).click()
+    assert board(page) == captured
+    fits(page, ".folio, .study-turn, .to-start")
+    jump.press("Enter")
+    expect(timeline).to_be_focused()
+    expect(timeline).to_have_value("6")
+    expect(jump).to_have_count(0)
+    assert board(page) == initial
+    tabs.nth(1).click()
+    timeline.press("ArrowRight")
+    expect(note).to_have_value("D5 prend la pierre en D4.")
+    expect(jump).to_be_visible()
+    assert board(page) == captured
+    page.reload()
+    expect(tabs.nth(1)).to_be_visible()
+    page.wait_for_function("window.__badukState.signMap.some(row => row.some(Boolean))")
+    tabs.nth(1).click()
+    expect(note).to_have_value("D5 prend la pierre en D4.")
+    jump.click()
+    assert board(page) == initial
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
 def study(browser):
     page, errors = launch(browser, record=BRANCHES, lang="fr")
     original = board(page)
@@ -529,7 +572,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, practice_log, workshop, library, keep_file, first_steps, player_cards, new_and_mobile]
+            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, study_return, panels, practice_log, workshop, library, keep_file, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

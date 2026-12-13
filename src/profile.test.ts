@@ -124,6 +124,10 @@ describe('portable profile', () => {
     }
     replaceStores(st, all)
     expect(portableStores(st)).toEqual(all)
+    for (const start of [-1, 0.5, 2, '1']) {
+      const bad = JSON.stringify({ v: 1, source: snap, work: snap, start })
+      expect(() => replaceStores(st, { 'masame.studyDraft': bad })).toThrow()
+    }
     for (const key of ['source', 'work']) {
       const bad = JSON.stringify({ v: 1, source: snap, work: snap, [key]: { ...snap, path: [50] } })
       expect(() => replaceStores(st, { 'masame.studyDraft': bad })).toThrow()
