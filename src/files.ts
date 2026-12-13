@@ -29,10 +29,10 @@ export async function openSgfFile(): Promise<string | null> {
 }
 
 /** Returns false if the user cancelled. `ext` 'json' saves other data (joseki progress) through the same dialog. */
-export async function saveSgfFile(text: string, defaultName: string, ext: 'sgf' | 'json' = 'sgf'): Promise<boolean> {
+export async function saveSgfFile(text: string, defaultName: string, ext: 'sgf' | 'json' = 'sgf', title = ext === 'sgf' ? t.saveTitle : t.exportTitle): Promise<boolean> {
   if (isTauri()) {
     const [{ save }, { writeTextFile }] = await Promise.all([import('@tauri-apps/plugin-dialog'), import('@tauri-apps/plugin-fs')])
-    const path = await save({ title: ext === 'sgf' ? t.saveTitle : t.exportTitle, filters: ext === 'sgf' ? filters() : [{ name: 'JSON', extensions: ['json'] }], defaultPath: defaultName })
+    const path = await save({ title, filters: ext === 'sgf' ? filters() : [{ name: 'JSON', extensions: ['json'] }], defaultPath: defaultName })
     if (!path) return false
     await writeTextFile(path, text)
     return true

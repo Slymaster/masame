@@ -10,7 +10,7 @@ const presets = {
   stonescoring: 'stone-scoring', ancientarea: 'stone-scoring', ancientterritory: 'ancient-territory',
 } as const
 
-function preset(raw?: string) {
+export function preset(raw?: string) {
   const key = raw?.trim().toLowerCase().replace(/\s+rules$/, '').replace(/[ _-]/g, '') ?? ''
   return Object.hasOwn(presets, key) ? presets[key as keyof typeof presets] : undefined
 }

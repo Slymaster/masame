@@ -100,7 +100,7 @@ export function useCounting({ open, setOpen, blocked, canAnalyze, light, setThin
   const close = () => setOpen(false)
   const now = Date.now(), fig = recent(store)
   const available = !!entries?.some(countable)
-  const none = { open, toggle, close, play: () => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null, info: null as { size: number; komi: number } | null,
+  const none = { open, toggle, close, origin: null as Game | 'example' | null, play: () => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null, info: null as { size: number; komi: number } | null,
     available, today: countedToday(store, now), median: fig.median, n: fig.n }
   if (!open) return none
   const acts = <button className="act" onClick={close} title="Esc"><Icon name="arrow-back-up" />{t.backToGame}</button>
@@ -123,7 +123,7 @@ export function useCounting({ open, setOpen, blocked, canAnalyze, light, setThin
     const props = { attempt: example, totals, change: setExample }
     const body = <ExamplePanel {...props} resume={run !== 'none'} />
     const controls = <>{acts}<CountAction {...props} /></>
-    return { ...none, board, play, body, acts: controls, keys, note: isMobile ? touchHint(example) : null,
+    return { ...none, origin: 'example' as const, board, play, body, acts: controls, keys, note: isMobile ? touchHint(example) : null,
       info: { size: signMap.length, komi, rules: 'Japanese' } }
   }
 
@@ -169,6 +169,6 @@ export function useCounting({ open, setOpen, blocked, canAnalyze, light, setThin
       {run && run !== 'loading' && !r?.lighting && <button className="link count-open" onClick={() => setExample(startExample())}>{t.countExamples.open}</button>}
     </section>
   )
-  return { ...none, board, note, links, body, acts, keys, info: r?.game.info ?? null } // the meta line reads the position's board and komi
+  return { ...none, origin: r?.game ?? null, board, note, links, body, acts, keys, info: r?.game.info ?? null } // the meta line reads the position's board and komi
 }
 

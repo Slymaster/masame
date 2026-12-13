@@ -1091,6 +1091,114 @@ def guided_counts_3d(browser):
     guided_counts(browser, mode="3d")
 
 
+def share_position(browser, mode="2d"):
+    collection = ("(;SZ[13]KM[7.5]RU[Chinese]PB[Sora]PW[Yuki]C[Private];B[dd];W[dc];B[cc]TR[dd])"
+                  "(;SZ[9]GN[Second game];W[ee])")
+    page, errors = launch(browser, mode=mode, record=collection, lang="fr", network=False, strict=True,
+                          platform="Win32", commands={
+        "plugin:dialog|save": [{"ok": None}, {"ok": "diagram.sgf"}, {"ok": "archive.sgf"}],
+        "plugin:fs|write_text_file": {"ok": None}})
+    if mode == "3d":
+        page.wait_for_function("""document.querySelector('canvas[data-r="3d"]')?.style.opacity === '1'""", timeout=90000)
+    original = board(page)
+    share = page.get_by_role("button", name="Partager", exact=True)
+    modal = page.get_by_role("dialog", name="Partager")
+    diagram = modal.get_by_role("button", name="Position seule (SGF)", exact=True)
+    writes = "window.__badukMock.calls.filter(c=>c.cmd==='plugin:fs|write_text_file')"
+    share.click()
+    expect(modal.locator(".share-board")).to_contain_text("13×13 · Trait à Blanc")
+    expect(modal.locator(".share-board circle[data-point]")).to_have_count(3)
+    expect(modal.locator("#share-sgf")).to_contain_text("2 parties")
+    fits(page, ".share-list, .share-source, .share-list button")
+    # Cancelling a native save dialog keeps the sheet, no file and no success message.
+    diagram.click()
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='plugin:dialog|save')")
+    assert page.evaluate(writes + ".length") == 0
+    expect(modal.get_by_role("status")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(share).to_be_focused()
+    page.keyboard.press("d")
+    page.locator(".activity-list .collection button").first.click()
+    expect(page.locator(".count-example")).to_be_visible()
+    example = board(page)
+    share.click()
+    expect(modal.locator(".share-board .share-source")).to_contain_text("9×9")
+    expect(modal.locator(".share-record .share-source")).to_contain_text("Partie en arrière-plan")
+    expect(modal.locator(".share-record .share-source")).to_contain_text("13×13")
+    expect(modal.locator(".share-board circle[data-point]")).to_have_count(sum(bool(c) for r in example for c in r))
+    diagram.click()
+    expect(modal.get_by_role("status")).to_have_text("Position enregistrée.")
+    text = page.evaluate("new TextDecoder().decode(" + writes + "[0].args)")
+    assert "SZ[9]" in text and "KM[0]" in text and "RU[japanese]" in text
+    assert not any(item in text for item in ("Sora", "Yuki", "Private", "TR[", "Second game", "SZ[13]"))
+    assert page.evaluate("""async text=>{
+        const {loadSgf}=await import('/src/sgf.ts')
+        const g=loadSgf(text)
+        return g.moves.length===0 && JSON.stringify(g.board.signMap)===JSON.stringify(window.__badukState.signMap)
+    }""", text)
+    # The shortcut shown in this modal still saves the complete game, with its collection tail.
+    page.keyboard.press("Control+s")
+    expect(modal).to_have_count(0)
+    page.wait_for_function(writes + ".length===2")
+    full = page.evaluate("new TextDecoder().decode(" + writes + "[1].args)")
+    assert all(item in full for item in ("Sora", "Yuki", "Private", "TR[dd]", "Second game", "SZ[13]"))
+    assert board(page) == example
+    page.locator(".acts button").first.click()
+    expect(page.locator(".count-example")).to_have_count(0)
+    assert board(page) == original
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
+def share_position_3d(browser):
+    share_position(browser, mode="3d")
+
+
+def share_draft(browser):
+    page, errors = launch(browser, network=False, strict=True, commands={
+        "plugin:dialog|save": {"ok": "draft.sgf"}, "plugin:fs|write_text_file": {"ok": None}})
+    previous = seed_draft(page)
+    page.locator(".workspaces button").nth(1).click()
+    expect(page.locator(".saved-study")).to_be_visible()
+    share = page.get_by_role("button", name="Share", exact=True)
+    share.click()
+    expect(page.locator(".share-board .share-source")).to_contain_text("9×9")
+    expect(page.locator(".share-record .share-source")).to_contain_text("13×13")
+    expect(page.locator(".share-record .lib-diagram image")).to_have_count(1)
+    page.get_by_role("button", name="Export draft (SGF)").click()
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='plugin:fs|write_text_file')")
+    text = page.evaluate("new TextDecoder().decode(window.__badukMock.calls.find(c=>c.cmd==='plugin:fs|write_text_file').args)")
+    assert "SZ[13]" in text and "TR[dd]" in text and "Premier commentaire" in text
+    share.click()
+    page.locator(".share-record button").nth(1).click()
+    expect(page.locator(".kifu-head")).to_contain_text("13×13")
+    expect(page.locator(".kifu-sheet img").first).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".saved-study")).to_be_visible()
+    assert page.evaluate("localStorage.getItem('masame.studyDraft')") == previous
+    assert len(board(page)) == 9
+    finish(page, errors)
+
+
+def share_touch(browser):
+    page, errors = launch(browser, mobile=True, strict=True, network=False, commands={
+        "plugin:dialog|save": {"ok": "touch.sgf"}, "plugin:fs|write_text_file": {"ok": None}})
+    page.set_viewport_size({"width": 320, "height": 568})
+    page.add_style_tag(content=":root{--safe-t:24px!important;--safe-b:24px!important}")
+    page.get_by_role("button", name="Share", exact=True).tap()
+    expect(page.locator(".share-board")).to_be_visible()
+    fits(page, ".sheet, .share-list, .share-list button")
+    assert page.locator(".share-list button").evaluate_all("""buttons=>buttons.every(b=>{
+        const r=b.getBoundingClientRect()
+        return r.height>=44 && r.bottom<=document.querySelector('.doors').getBoundingClientRect().top
+    })""")
+    page.get_by_role("button", name="Position only (SGF)").tap()
+    expect(page.locator(".share-board [role=status]")).to_have_text("Position saved.")
+    page.get_by_role("button", name="Close", exact=True).tap()
+    expect(page.locator(".share-board")).to_have_count(0)
+    finish(page, errors)
+
+
 def mobile_counts(browser):
     # The dock stays active over sheets. A row seen through a translucent bar can
     # otherwise open a different tab when tapped by coordinates or accessibility.
@@ -2050,7 +2158,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, panel_position_3d, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, panel_position_3d, sky, guided_counts_3d, share_position_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, share_position, share_draft, share_touch, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

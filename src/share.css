@@ -1,0 +1,46 @@
+/* A postcard follows the visible board. The record below can be a completely different game. */
+.share-list { flex: none; min-width: 0; margin-inline: -10px; padding-inline: 10px }
+.share-source { display: flex; gap: 19px; align-items: center; padding-bottom: 10px }
+.share-source .lib-diagram { width: 96px; flex: none }
+.share-source h3 {
+  font: italic 500 29px/1.12 var(--f-title);
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+.share-source p, .share-list .share-row small {
+  display: block; margin-top: 4px; font: 500 13px/1.42 var(--f-ui); color: var(--muted);
+  text-wrap: pretty; overflow-wrap: anywhere;
+}
+.share-source p { font-variant-numeric: tabular-nums }
+.share-record { padding-top: 19px; position: relative }
+.share-record::before { content: ""; position: absolute; inset: 0 10px auto; border-top: 1px solid var(--rule) }
+.share-record .share-source { padding-bottom: 4px }
+.share-list .share-row { font: 600 15px/1.4 var(--f-ui); border-radius: 0; align-items: center; gap: 10px; min-height: 46px }
+.share-list .share-row > span { flex: 1; min-width: 0 }
+.share-list .share-row > svg {
+  width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linejoin: round; stroke-linecap: round; color: var(--accent);
+}
+.share-list .share-row kbd { font-variant-numeric: tabular-nums; white-space: nowrap }
+.share-list .share-row kbd + svg { display: none }
+@media (max-height: 780px), (max-width: 700px) {
+  .sheet:has(.share-board) { gap: 15px }
+  .share-source .lib-diagram { width: 78px }
+  .share-source h3 { font-size: 25px }
+  .share-list .share-row { padding-block: 9px; font-size: 14px }
+  .share-source { padding-bottom: 7px; gap: 14px }
+  .share-record { padding-top: 14px }
+}
+@media (max-height: 640px) {
+  .share-source .lib-diagram { width: 64px }
+  .share-list .share-source h3 { font-size: 23px }
+  .share-list .share-row { padding-block: 7px }
+  .share-record { padding-top: 11px }
+}
+
+@media (max-width: 700px) and (max-height: 620px) {
+  .sheet:has(.share-board) { padding-top: calc(var(--safe-t) + 11px); gap: 11px }
+  .share-source .lib-diagram { width: 58px }
+  .share-list .share-row { padding-block: 6px; min-height: 44px }
+  .share-list .share-row small { font-size: 12.5px; line-height: 1.35 }
+  .share-list .share-photo small { display: none }
+}

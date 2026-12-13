@@ -178,6 +178,17 @@ export const fr: Dict = {
   // les quatre portes (en-tête), Partager et Atelier sur la ligne méta, et leurs feuilles
   doors: { play: 'Jouer', learn: 'Apprendre', games: 'Mes parties', settings: 'Réglages' },
   share: 'Partager', shareSave: 'Enregistrer la partie (SGF)', sharePostcard: 'Carte postale (PNG)', shareKifu: 'Kifu (imprimer ou PDF)', shareLink: 'Copier le lien OGS',
+  sharing: {
+    saveDraft: 'Exporter le brouillon (SGF)', board: 'Goban affiché', setup: 'Position seule (SGF)', setupTitle: 'Enregistrer cette position', saved: 'Position enregistrée.',
+    turn: (s: number) => `Trait à ${color(s)}`,
+    plain: 'Pierres, trait, komi et règles reconnues. Sans noms, notes, historique ni prisonniers.',
+    photo: 'Une image du goban dans son décor actuel.',
+    file: 'Partie complète', study: 'Étude', draft: 'Brouillon précédent', lesson: 'Leçon', background: 'Partie en arrière-plan',
+    moves: (n: number) => f.plural(n, 'coup', 'coups'),
+    collection: (n: number) => `Le SGF contient les ${f.num(n)} parties avec leurs noms, notes et variantes. Le kifu montre la première.`,
+    contents: 'Le SGF complet conserve les noms, les notes et les variantes.', kifu: 'Diagrammes numérotés de la branche choisie.',
+    protected: 'Tant que la partie en ligne est protégée, le SGF garde sa provenance.',
+  },
   shareCopied: (url: string) => `Lien copié : ${url}`, shareCopyFailed: 'Impossible de copier le lien.',
   // position editor and kifu (flux D)
   edOpen: 'Depuis une position…', edTitle: 'Position', edTool: 'Outil', edErase: 'Effacer', edToPlay: 'Trait', edClear: 'Vider',

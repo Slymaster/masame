@@ -182,6 +182,14 @@ Ces racines vides ne valident pas les dépendances d’une distribution. Le dém
 - Choisir une phase puis **Comparer**. Les coups A et B partent de la position juste avant le coup affiché. Échap retrouve le coup dans la partie. Dans **Moments clés**, vérifier les intersections et les pertes de la lecture approfondie. Leur calcul diffère de celui de la courbe. Ouvrir une leçon puis revenir au bilan. Déplier **Précision** et vérifier le passage au coup suivant d’une catégorie.
 - Rouvrir avec une revue locale compatible, sans nouvelle analyse pour tracer la courbe. Vérifier l’ancienne vue sur téléphone et l’absence de bilan pour un SGF en ligne protégé. Contrôler en 2D et 3D, en français et en anglais, à 900 × 640 avec agrandissement maximal.
 
+### Distinguer le goban affiché du fichier complet
+
+Ouvrir une collection SGF de deux parties avec des noms, une variante, un commentaire et un repère. Reculer de deux coups. Dans **Partager**, vérifier la taille, la position et le trait. Annuler le premier enregistrement. Aucun message de réussite ne doit apparaître. Enregistrer ensuite **Position seule (SGF)** et la rouvrir dans un profil d’essai. Vérifier chaque intersection et le trait. Le diagramme contient un seul nœud de placement, sans historique, sans prisonniers, sans variante et sans métadonnées personnelles. Les règles libres inconnues sont omises.
+
+Depuis une partie sur 13 × 13, ouvrir **Compter** et choisir un exemple sur 9 × 9. Dans la feuille de partage sur ordinateur, la vignette et la carte postale doivent suivre le 9 × 9. L’enregistrement du document complet avec ⌘S ou Ctrl+S conserve le 13 × 13 et les autres parties de la collection. Refaire l’essai en 2D et en 3D. Vérifier que le kifu et le SGF désignent le même brouillon lorsqu’un choix de reprise est en attente.
+
+Sur une partie OGS en cours, une copie marquée et une copie d’origine incertaine, vérifier l’absence de l’option **Position seule**. La copie SGF complète garde sa provenance. Vérifier l’accès au partage hors ligne et l’absence de requête au moteur lors de l’export.
+
 ### Vérifier le comptage guidé
 
 Sur ordinateur, ouvrir un SGF 9 × 9 avec règles chinoises et komi 7,5. Les livres de joseki et de fuseki ainsi que leurs leçons doivent indiquer 19 × 19, komi 6,5 et règles japonaises. En revenant à la partie, retrouver le SGF intact et sa légende.

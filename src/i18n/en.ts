@@ -178,6 +178,17 @@ export const en = {
   // the four doors (header), the meta row's Share and Atelier, and their sheets
   doors: { play: 'Play', learn: 'Learn', games: 'My games', settings: 'Settings' },
   share: 'Share', shareSave: 'Save the game (SGF)', sharePostcard: 'Postcard (PNG)', shareKifu: 'Kifu (print or PDF)', shareLink: 'Copy the OGS link',
+  sharing: {
+    saveDraft: 'Export draft (SGF)', board: 'Board on screen', setup: 'Position only (SGF)', setupTitle: 'Save this position', saved: 'Position saved.',
+    turn: (s: number) => `${color(s)} to play`,
+    plain: 'Stones, turn, komi and known rules. No names, notes, move history or prisoners.',
+    photo: 'An image of the board in its current style.',
+    file: 'Game record', study: 'Study', draft: 'Previous draft', lesson: 'Lesson', background: 'Game in the background',
+    moves: (n: number) => f.plural(n, 'move', 'moves'),
+    collection: (n: number) => `The SGF includes ${f.num(n)} games with names, notes and variations. The kifu shows the first.`,
+    contents: 'The full SGF keeps names, notes and variations.', kifu: 'Numbered diagrams of the selected line.',
+    protected: 'While an online game is protected, its SGF keeps its origin.',
+  },
   shareCopied: (url: string) => `Link copied: ${url}`, shareCopyFailed: 'Couldn’t copy the link.',
   // position editor and kifu (flux D)
   edOpen: 'From a position…', edTitle: 'Position', edTool: 'Tool', edErase: 'Erase', edToPlay: 'To play', edClear: 'Clear',

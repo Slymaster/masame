@@ -15,6 +15,13 @@ describe('local destinations', () => {
     expect(ids('download offline')).toEqual(['models'])
     expect(ids('3D fixe')).toEqual(['fixed'])
   })
+  it('locates the sharing sheet for an isolated SGF in both languages', () => {
+    const share = vi.fn()
+    for (const query of ['position seule', 'sans noms', 'position only', 'without names']) {
+      expect(findDestinations(query, { share }, null, true).map(r => r.id)).toEqual(['share'])
+    }
+    expect(share).not.toHaveBeenCalled()
+  })
   it('locates the panel on either side without changing any preference', () => {
     const layout = vi.fn()
     for (const query of ['panneau à gauche', 'côté droit', 'right panel', 'left side', 'disposition']) {

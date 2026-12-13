@@ -103,10 +103,10 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   }
   const variation = (d: number) => { if (doc?.game.fork) edit(s => s.game.switchVariation(d)) }
   const step = (redo = false) => edit(s => s.step(redo))
+  const target = choosing ? pending.game : g
   const save = async () => {
-    if (!open || !g) return
+    if (!open || !target) return
     const id = generation.current
-    const target = choosing ? pending.game : g
     const name = choosing ? 'Masame-draft.sgf' : isGuide ? 'Masame-9x9.sgf' : 'Masame-study.sgf'
     try { if (await saveSgfFile(saveSgf(target), name) && generation.current === id) say(t.saved) }
     catch (e) { if (generation.current === id) say(t.saveFailed(failureText(e))) }
@@ -169,7 +169,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     edit(s => { const r = s.play(v); ok = r === 'ok'; if (!ok) say(pick(t.refused, r) ?? '') })
     return ok
   }
-  const none = { open: false, navigable: false, document: null, start, close, play: unavailable, step, save, browse, busy: false,
+  const none = { open: false, navigable: false, document: null, archive: null, displayed: null, choosing: false, start, close, play: unavailable, step, save, browse, busy: false,
     board: null, keys: null, info: null, note: null, body: null, acts: null, links: [] as [string, string, () => void][] }
   if (!open || !g) return none
   const displayed = isGuide ? guide!.displayed : preview?.game ?? g
@@ -185,7 +185,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     arrowleft: isGuide ? noop : () => browse(-1), arrowright: isGuide ? noop : () => browse(1),
     arrowup: isGuide ? noop : () => variation(-1), arrowdown: isGuide ? noop : () => variation(1),
     home: isGuide ? noop : () => browse(-g.cursor), end: isGuide ? noop : () => browse(g.moves.length), ' ': undefined }
-  const common = { ...none, open: true, navigable: !choosing && !busy, document: g, play, busy, board, info: g.info, keys, note: msg }
+  const common = { ...none, open: true, navigable: !choosing && !busy, document: g, archive: target, displayed, choosing, play, busy, board, info: g.info, keys, note: msg }
   const back = <button className="act" onClick={close}>{returning
     ? returning.lesson ? frEn('Retour à la leçon', 'Back to the lesson') : t.toReport
     : t.backToGame}</button>

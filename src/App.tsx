@@ -81,7 +81,6 @@ import { canGuess, useClassics } from './classics/useClassics'
 import { LearnSheet, OgsRating, RankProgress, storeTab, WhereLost, type DeckRow, type ProgressSection } from './LearnSheet'
 import { GamesSheet, named } from './GamesSheet'
 import { canOpenAt } from './workspace/preview'
-import { ShareSheet } from './ShareSheet'
 import { menuEnabled } from './menu'
 import * as library from './library'
 import { isLocal, local, noteRank, noteReview, practiseAfterResignation, resignedOpponent, resumeEntry, unfinished, useCurrentGame, type Bot } from './current'
@@ -94,6 +93,7 @@ import { useEditor } from './editor/useEditor'
 import { Kifu } from './KifuPage'
 import type { Actions as Destinations, Line as SearchLine } from './workspace/finder'
 
+const ShareSheet = lazy(() => import('./ShareSheet'))
 const QuickFind = lazy(() => import('./workspace/QuickFind'))
 
 // free analysis: a near-instant read, then one that sharpens it
@@ -858,7 +858,7 @@ export function App() {
     ed.close(); resize(g.info.size); start(done ? g : local(g), null) // by two: a local game, kept from its first move
     if (done) positions.current.add(g)
   }
-  const exportGame = ws.document ?? game
+  const exportGame = ws.archive ?? game
   const saveCurrentGame = async () => {
     if (bot) game.info[bot.sign === 1 ? 'playerBlack' : 'playerWhite'] = botName(bot) // the SGF keeps the language it was saved in
     if (!await saveSgfFile(saveSgf(game), t.fileName(game.info.size))) return false
@@ -1518,6 +1518,10 @@ export function App() {
   const board = shown.board, toPlay = shown.toPlay, last = shown.lastMove
   const shownOwn = settings.territory && own?.game === game && !assistanceBlocked ? own : null
   const ghost = mt.stopped && !tr.open && last?.vertex ? { v: last.vertex, sign: last.sign } : null // the stopped move, in half-tone
+  // The share preview must follow the same position as the renderer, including a
+  // borrowed training board, a provisional move or a variation in the review.
+  const visibleStones = tr.board?.signMap ?? (pvMarks ? game.boards[judgedAt].signMap
+    : ghost ? board.signMap.map((r, y) => r.map((c, x) => (x === ghost.v[0] && y === ghost.v[1] ? 0 : c))) : board.signMap)
   const engineWait = engine.state === 'tuning' ? t.tuningCaption
     : (thinking || reading || an) && engine.state === 'starting' ? t.engineStarting
     : (thinking || reading || an) && engine.state === 'warming' ? t.engineWarming : null
@@ -1794,7 +1798,6 @@ export function App() {
           // while the engine starts (OpenCL tuning loads the GPU) a slow verdict is not the hardware's: this session only
           onFallback={r => { if (r === 'context-lost' || (r === 'slow' && (engineBusy || reading))) setSession2d(true); else set('renderer', '2d'); setNote(d => d.fellBack) }}
           state={{
-            signMap: ghost ? board.signMap.map((r, y) => r.map((c, x) => (x === ghost.v[0] && y === ghost.v[1] ? 0 : c))) : board.signMap,
             last: ghost || markedAt(recordMarks, last?.vertex) ? null : last?.vertex ?? null, pending: ghost, toPlay, coords, sound,
             diagram: recordMarks,
             interactive: removal ? !onlineInputLocked : countingNow ? !result : review ? lessonPlayable : !game.ended && !locked && humanTurn,
@@ -1806,8 +1809,8 @@ export function App() {
             captures: { black: board.getCaptures(1), white: board.getCaptures(-1) }, // the 3D lids: prisoners taken by each
             lastCat: jm?.cat,
             // KataGo's line from the position before the judged move, in numbered ghost stones; the played move crossed
-            ...(pvMarks && { signMap: game.boards[judgedAt].signMap, last: null, marks: pvMarks }),
-            ...tr.board,
+            ...(pvMarks && { last: null, marks: pvMarks }),
+            ...tr.board, signMap: visibleStones,
             ...(cands && { marks: cands.flatMap(c => c.v ? [{ v: c.v, label: c.label, tone: tone(c.loss) }] : []) }),
             ...((silent || previewing) && { interactive: false, frameOnly: true }),
             ...(silent && { coords: false, last: null, marks: null, diagram: undefined, drawing: undefined, ownership: null, counting: null, pending: null, lastCat: null }),
@@ -2161,10 +2164,19 @@ export function App() {
           }} onImport={() => { closeSheet(); open() }}
           onImportOgs={id => { closeSheet(); importGame(id) }} />
       )}
-      {sheet === 'share' && (
+      {sheet === 'share' && <Suspense fallback={null}>
         <ShareSheet onClose={closeSheet} opener={opener.current} onSave={() => { closeSheet(); save() }} onPostcard={() => { closeSheet(); postcard() }}
-          onKifu={() => setSheet('kifu')} ogsId={ws.open ? undefined : online?.id} />
-      )}
+          onKifu={() => setSheet('kifu')} ogsId={ws.open ? undefined : online?.id}
+          record={exportGame} kind={ws.choosing ? 'draft' : ws.open ? panel === 'guide' ? 'lesson' : 'study'
+            : tr.open || review?.branch ? 'background' : 'file'}
+          position={{
+            stones: visibleStones,
+            turn: tr.board?.toPlay ?? (pvMarks ? game.moves[judgedAt].sign : toPlay),
+            komi: boardInfo.komi, rules: boardInfo.rules,
+            origin: ws.open ? ws.displayed : ct.open ? ct.origin : tr.open || ghost ? null : shown,
+            blocked: assistanceBlocked || onlineInputLocked || protectedSource(exportGame) !== null,
+          }} />
+      </Suspense>}
 
       {sheet === 'kifu' && <Kifu game={exportGame} onClose={closeSheet}
         ranks={([1, -1] as const).map(c => exportGame.root.data[c === 1 ? 'BR' : 'WR']?.[0] || (!ws.open && bot?.sign === c ? bot.rank : '')) as [string, string]}

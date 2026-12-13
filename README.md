@@ -112,7 +112,8 @@ The board takes the window; beside it, one floating card holds the game. Its hea
 - **Every move weighed.** After a review, each move gets a verdict from Brilliant to Blunder, judged by the winning chances it gives away at each player's level, as chess.com does for chess. The game report gives each player's accuracy; a seal on the board, a band on the track, KataGo's line and Retry take you to the moves that mattered. For your games, OGS games, SGF files and the Classics.
 - **Replay from memory.** The board empties and you replay the game, both sides, move by move; after a second miss the move is shown. Your score joins the game in My games.
 - **Guess the moves.** The Classics' mode, on any game of your library.
-- **Share.** One small sheet: save the game as SGF, make a postcard, print a kifu, or copy the OGS link.
+- **Share.** Check which board and record you’re about to save. A postcard shows the position on screen. The full SGF keeps names, comments, variations and other games in the file. The kifu follows the selected line. You can also copy the link to an online game.
+- **Position only (SGF).** Show someone a move without revealing the continuation. The diagram keeps stones, the turn, komi and recognized rules. It omits names, notes, ko history and prisoners. Keep the full record to resume or score a game. This option is unavailable for live OGS games and protected copies.
 - **Kifu.** The record as books print it, a numbered diagram per hundred moves, to print or save as PDF through the system dialog, or as a PNG.
 - **Postcard.** The position as a PNG, a print of the 3D board signed with Masame's seal, ready for Reddit or Discord.
 - **Import.** Open an SGF from My games, drop it on the window, or double-click it.

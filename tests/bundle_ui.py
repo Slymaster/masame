@@ -97,7 +97,7 @@ def exercise(browser, url, online):
     prepare(page, online)
     page.goto(url)
     page.wait_for_function("window.checks.calls.includes('ogs_token') && document.querySelector('.doors')")
-    assert count("QuickFind") == 0
+    assert count("QuickFind") == 0 and count("ShareSheet") == 0
     if online:
         page.wait_for_function("window.checks.commands.includes('automatch/list')")
         assert count("goban-engine") == 1
@@ -108,8 +108,17 @@ def exercise(browser, url, online):
         expect(page.locator(".workspaces button").nth(2)).to_be_disabled()
         page.keyboard.press("a")
         assert not page.evaluate("window.checks.calls.includes('engine_analyze')")
+        page.get_by_role("button", name="Share", exact=True).click()
+        expect(page.locator(".share-board")).to_be_visible()
+        expect(page.locator("#share-setup")).to_have_count(0)
+        expect(page.locator("#share-sgf")).to_contain_text("keeps its origin")
+        expect(page.locator(".share-record")).to_contain_text("Copy the OGS link")
         assert page.evaluate("window.checks.sockets") == 1
     else:
+        page.get_by_role("button", name="Share", exact=True).click()
+        expect(page.locator(".share-board")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(page.locator(".share-board")).to_have_count(0)
         page.locator(".find-trigger").click()
         field = page.locator(".quick-find input")
         field.fill("workshop")
@@ -118,6 +127,7 @@ def exercise(browser, url, online):
         assert count("QuickFind") == 1
         assert count("goban-engine") == 0
         assert page.evaluate("window.checks.sockets===0 && window.checks.rest===0")
+    assert count("ShareSheet") == 1
     assert not remote and not errors, (remote, errors)
     page.close()
 

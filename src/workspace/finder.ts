@@ -20,7 +20,7 @@ const index = [
   ['game', 'play', 'plus', 'Préparer une partie', 'Set up a game', 'nouvelle jouer deux adversaire ia ogs handicap new play ai opponent online taille komi'],
   ['guide', 'learn', 'book', 'Premiers gestes', 'First steps', 'règles apprendre débutant leçons initiation capture rules tutorial beginner lessons 9x9'],
   ['journal', 'learn', 'calendar', 'Mes progrès', 'My progress', 'journal niveau bilan mois statistiques progression statistics month rank'],
-  ['share', 'play', 'share', 'Partager la partie', 'Share the game', 'exporter sauvegarder enregistrer kifu imprimer carte postale export print pdf sgf image png save'],
+  ['share', 'play', 'share', 'Partager la partie', 'Share the game', 'exporter sauvegarder enregistrer kifu imprimer carte postale position seule sans noms export print pdf sgf image png save position only without names'],
   ['flat', 'view', 'square', 'Goban 2D', '2D board', 'vue dessus top plat flat léger'],
   ['fixed', 'view', 'cube', '3D fixe', 'Fixed 3D', 'caméra étude camera study immobiliser lock'],
   ['reset', 'view', 'target', 'Recentrer la caméra', 'Recentre the camera', 'cadrage position recentrer reset center recentre view', 'R'],
