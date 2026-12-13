@@ -24,7 +24,14 @@ const copy = {
     replace: 'La sauvegarde remplacera tout ton profil, y compris ta progression et tes réglages.',
     recover: 'Tu pourras revenir à l’état actuel avec « Profil précédent ».',
     cancel: 'Annuler', accept: 'Restaurer et rouvrir', applying: 'Restauration du profil…',
-    blocked: 'Termine la partie en ligne ou l’analyse et enregistre les changements avant de restaurer un profil.',
+    online: 'Tu ne peux pas restaurer un profil pendant une partie en ligne ou une connexion en cours.',
+    timed: 'Termine la partie chronométrée avant de restaurer un profil.',
+    analysis: 'Attends la fin du calcul ou quitte l’analyse avant de restaurer un profil.',
+    unsaved: 'Enregistre les derniers coups de la partie en SGF avant de restaurer un profil.',
+    leave: 'Reviens à la partie et enregistre son SGF avant de restaurer un profil.',
+    saveGame: 'Enregistrer la partie en SGF…', saving: 'Enregistrement de la partie…',
+    sgfDone: 'Partie enregistrée. Tu peux maintenant ouvrir une sauvegarde.',
+    sgfFail: 'Échec de l’enregistrement du SGF. Vérifie le dossier choisi et l’espace disponible.',
     save: 'Enregistrement non confirmé. Garde Masame ouvert et vérifie l’espace disponible.', retry: 'Réessayer',
     reverted: 'La restauration a échoué. Le profil précédent a été rétabli.', recovered: 'Profil restauré.',
     backup: 'La copie automatique du profil a échoué.', close: 'Fermer',
@@ -42,7 +49,14 @@ const copy = {
     replace: 'The backup will replace your entire profile, including your progress and settings.',
     recover: 'Use “Previous profile” to return to the current state.',
     cancel: 'Cancel', accept: 'Restore and reopen', applying: 'Restoring profile…',
-    blocked: 'Finish online play or analysis and save pending changes before restoring a profile.',
+    online: 'You cannot restore a profile while playing online or connecting to a game.',
+    timed: 'Finish the timed game before restoring a profile.',
+    analysis: 'Wait for the engine or leave the analysis before restoring a profile.',
+    unsaved: 'Save your latest moves as an SGF file before restoring a profile.',
+    leave: 'Return to the game and save its SGF before restoring a profile.',
+    saveGame: 'Save game as SGF…', saving: 'Saving your game…',
+    sgfDone: 'Game saved. You can now open a backup.',
+    sgfFail: 'Could not save the SGF. Check the selected folder and available disk space.',
     save: 'Could not confirm the save. Keep Masame open and check free disk space.', retry: 'Try again',
     reverted: 'Could not restore. Your previous profile was recovered.', recovered: 'Profile restored.',
     backup: 'The automatic profile backup failed.', close: 'Close',
@@ -74,13 +88,24 @@ function Inventory({ check }: { check: Check }) {
   </>
 }
 
-export function ProfilePanel({ disabled = false, expanded = false }: { disabled?: boolean; expanded?: boolean }) {
+interface ProfilePanelProps {
+  expanded?: boolean
+  blockedBy?: 'online' | 'timed' | 'analysis'
+  unsaved: boolean
+  saveGame?: () => Promise<boolean>
+}
+
+export function ProfilePanel({ blockedBy, unsaved, saveGame, expanded = false }: ProfilePanelProps) {
   const d = copy[lang] ?? copy.en
+  const disabled = !!blockedBy || unsaved
+  const reason = blockedBy ? d[blockedBy] : saveGame ? d.unsaved : d.leave
   const [backups, setBackups] = useState<Backups>({ daily: false, previous: false })
-  const [status, setStatus] = useState(''), [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+  const [task, setTask] = useState<'export' | 'sgf' | ProfileSource | null>(null)
+  const busy = !!task
   const [check, setCheck] = useState<Check | null>(null), [applying, setApplying] = useState(false)
   const modal = useRef<HTMLDialogElement>(null), cancel = useRef<HTMLButtonElement>(null)
-  const opener = useRef<HTMLButtonElement | null>(null)
+  const opener = useRef<HTMLButtonElement | null>(null), openFile = useRef<HTMLButtonElement>(null)
   const blocked = useRef(disabled)
   blocked.current = disabled
   const response = useRef<((restore: boolean) => void) | null>(null)
@@ -98,18 +123,24 @@ export function ProfilePanel({ disabled = false, expanded = false }: { disabled?
       cancel.current?.focus({ preventScroll: true })
     }
     if (!busy && opener.current) {
-      opener.current.focus({ preventScroll: true })
+      const button = opener.current.isConnected ? opener.current : openFile.current
+      button?.focus({ preventScroll: true })
       opener.current = null
     }
   }, [check, busy])
   if (!inTauri()) return null
-  const run = async (source: 'export' | ProfileSource, button: HTMLButtonElement) => {
-    if (busy || (source !== 'export' && disabled)) return
+  const run = async (source: NonNullable<typeof task>, button: HTMLButtonElement) => {
+    if (busy) return
+    if (source === 'sgf') {
+      if (blockedBy || !unsaved || !saveGame) return
+    } else if (source !== 'export' && disabled) return
     opener.current = button
-    setBusy(true); setStatus('')
+    setTask(source); setStatus('')
     modal.current?.showModal()
     try {
-      if (source === 'export') {
+      if (source === 'sgf') {
+        if (await saveGame?.()) setStatus(d.sgfDone)
+      } else if (source === 'export') {
         if (await exportProfile(d.export)) setStatus(d.ok)
       } else {
         await flushWrites()
@@ -135,8 +166,10 @@ export function ProfilePanel({ disabled = false, expanded = false }: { disabled?
           if (!applied) await cancelPreview()
         }
       }
-    } catch (e) { setStatus((e as { code?: string })?.code === 'library_too_big' ? d.big : d.fail) }
-    finally { modal.current?.close(); setCheck(null); setApplying(false); setBusy(false) }
+    } catch (e) {
+      setStatus(source === 'sgf' ? d.sgfFail : (e as { code?: string })?.code === 'library_too_big' ? d.big : d.fail)
+    }
+    finally { modal.current?.close(); setCheck(null); setApplying(false); setTask(null) }
   }
   return <details className="profile-panel" open={expanded || undefined} onToggle={e => {
     if (e.currentTarget.open) profileStatus().then(setBackups, () => {})
@@ -145,11 +178,13 @@ export function ProfilePanel({ disabled = false, expanded = false }: { disabled?
     <p className="quiet">{d.info}</p>
     <div className="profile-actions">
       <button className="btn" disabled={busy} onClick={e => run('export', e.currentTarget)}>{d.export}</button>
-      <button className="btn" disabled={busy || disabled} onClick={e => run('file', e.currentTarget)}>{d.import}</button>
+      <button className="btn" ref={openFile} disabled={busy || disabled} onClick={e => run('file', e.currentTarget)}>{d.import}</button>
       {backups.daily && <button className="btn" disabled={busy || disabled} onClick={e => run('daily', e.currentTarget)}>{d.daily}</button>}
       {backups.previous && <button className="btn" disabled={busy || disabled} onClick={e => run('previous', e.currentTarget)}>{d.previous}</button>}
     </div>
-    <p className="quiet">{disabled ? d.blocked : d.detail}</p>
+    <p className="quiet">{disabled ? reason : d.detail}</p>
+    {unsaved && !blockedBy && saveGame && <button className="link profile-save" disabled={busy}
+      onClick={e => run('sgf', e.currentTarget)}>{d.saveGame}</button>}
     {status && <p className="say" role="status">{status}</p>}
     {/* Outside the zoomed side sheet so the viewport and text scale apply exactly once. */}
     {createPortal(<dialog ref={modal} className="profile-modal" aria-label={check ? d.question : d.title}
@@ -168,12 +203,12 @@ export function ProfilePanel({ disabled = false, expanded = false }: { disabled?
       }}>
       {check ? <>
         <Inventory check={check} />
-        {disabled && <p className="profile-missing">{d.blocked}</p>}
+        {disabled && <p className="profile-missing">{reason}</p>}
         <div className="profile-confirm">
           <button className="btn" ref={cancel} onClick={() => decide(false)}>{d.cancel}</button>
           <button className="btn" disabled={disabled} onClick={() => decide(true)}>{d.accept}</button>
         </div>
-      </> : <span role="status">{applying ? d.applying : d.work}</span>}
+      </> : <span role="status">{applying ? d.applying : task === 'sgf' ? d.saving : d.work}</span>}
     </dialog>, document.body)}
   </details>
 }

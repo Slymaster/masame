@@ -1249,6 +1249,44 @@ def player_cards(browser):
     finish(page, errors)
 
 
+def save_before_restore(browser):
+    commands = {
+        "profile_status": {"ok": {"previous": False, "daily": True}},
+        "profile_pending": {"ok": None}, "profile_daily": {"ok": None},
+        "library_checkpoint": {"ok": None}, "library_current_write": {"ok": None}, "library_write": {"ok": None},
+        "plugin:dialog|save": [{"ok": None}, {"ok": "game.sgf"}],
+        "plugin:fs|write_text_file": [{"err": {"code": "library_io"}}, {"ok": None}],
+    }
+    page, errors = launch(browser, record=None, lang="fr", commands=commands, strict=True)
+    page.keyboard.press("p")
+    expect(page.locator(".card .tl input[type=range]")).to_have_value("1")
+    page.locator(".find-trigger").click()
+    search = page.locator(".quick-find input")
+    search.fill("restaurer")
+    search.press("Enter")
+    box = page.locator(".profile-panel")
+    save = box.locator(".profile-save")
+    restore = box.locator(".profile-actions button").nth(1)
+    expect(box).to_contain_text("derniers coups")
+    expect(restore).to_be_disabled()
+    save.click()  # cancelled native save
+    expect(save).to_be_focused()
+    expect(restore).to_be_disabled()
+    save.click()  # disk error
+    expect(box.locator(".say")).to_contain_text("Échec")
+    expect(restore).to_be_disabled()
+    save.click()
+    expect(box.locator(".say")).to_contain_text("Partie enregistrée")
+    expect(restore).to_be_focused()
+    expect(save).to_have_count(0)
+    writes = page.evaluate("""window.__badukMock.calls.filter(c=>c.cmd==='plugin:fs|write_text_file')
+                           .map(c=>new TextDecoder().decode(c.args))""")
+    assert len(writes) == 2 and writes[0] == writes[1] and "B[]" in writes[1]
+    assert not page.evaluate("window.__badukMock.calls.some(c=>['profile_preview','profile_apply'].includes(c.cmd))")
+    expect(page.locator(".card .tl input[type=range]")).to_have_value("1")
+    finish(page, errors)
+
+
 def profile_comparison(browser):
     payload = {"created": 1767891000000, "digest": "qa-archive", "games": [RECORD, BRANCHES], "reviews": 1,
                "current": {"games": 2, "reviews": 0, "missing": 1}, "stores": {"masame.journal": "[]"}}
@@ -1734,7 +1772,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, compare, offline, follow_group, study, study_return, study_marks, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

@@ -851,17 +851,17 @@ export function App() {
     if (done) positions.current.add(g)
   }
   const exportGame = ws.document ?? game
+  const saveCurrentGame = async () => {
+    if (bot) game.info[bot.sign === 1 ? 'playerBlack' : 'playerWhite'] = botName(bot) // the SGF keeps the language it was saved in
+    if (!await saveSgfFile(saveSgf(game), t.fileName(game.info.size))) return false
+    setDirty(false); setNote(short(d => d.saved))
+    if (positions.current.has(game)) library.rewrite(game, 'position', 0).catch(() => {}) // outside the app there is no library
+    return true
+  }
   const save = async () => {
     if (ws.open) return ws.save()
-    try {
-      if (bot) game.info[bot.sign === 1 ? 'playerBlack' : 'playerWhite'] = botName(bot) // the SGF keeps the language it was saved in
-      if (await saveSgfFile(saveSgf(game), t.fileName(game.info.size))) {
-        setDirty(false); setNote(short(d => d.saved))
-        if (positions.current.has(game)) library.rewrite(game, 'position', 0).catch(() => {}) // outside the app there is no library
-      }
-    } catch (e) {
-      setNote(d => d.saveFailed(failureText(e, d)))
-    }
+    try { await saveCurrentGame() }
+    catch (e) { setNote(d => d.saveFailed(failureText(e, d))) }
   }
   const exporting = useRef(false) // a second click mustn't open a second save dialog
   const postcard = async () => {
@@ -2106,7 +2106,10 @@ export function App() {
               </p>}
             </section>
 
-            <ProfilePanel expanded={settingsTarget === 'profile'} disabled={assistanceBlocked || !!review || thinking || dirty || !!panel || !!search || !!clock && !result} />
+            <ProfilePanel expanded={settingsTarget === 'profile'} unsaved={dirty}
+              saveGame={!isMobile && !ws.open ? saveCurrentGame : undefined}
+              blockedBy={assistanceBlocked ? 'online' : clock && !result ? 'timed' :
+                review || thinking || panel || search ? 'analysis' : undefined} />
           </>}
           {!isMobile && settingsPage === 'help' && <><Help /><Shortcuts /></>}
         </Sheet>

@@ -54,3 +54,7 @@
   .profile-confirm .btn { padding-inline: .55em }
 }
 @media (max-height: 360px) { .profile-confirm { position: static } }
+.profile-panel .profile-save {
+  min-height: 36px; padding-block: 6px; font-size: 14px; font-weight: 600; color: var(--accent); text-align: left;
+}
+.profile-panel .profile-save:focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
