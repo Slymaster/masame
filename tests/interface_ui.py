@@ -207,6 +207,55 @@ def panels(browser):
     finish(page, errors)
 
 
+def practice_log(browser):
+    for lang in ("fr", "en"):
+        page, errors = launch(browser, lang=lang)
+        original = board(page)
+        raw = page.evaluate("""() => {
+          const events = [
+            {t:+new Date(2024, 10, 4, 18), k:'classic', ok:false},
+            {t:+new Date(2024, 11, 30, 14), k:'tsumego', ok:true},
+            {t:+new Date(2024, 11, 30, 15), k:'tsumego', ok:false},
+            {t:+new Date(2024, 11, 30, 17), k:'ritual', ok:true},
+            {t:+new Date(2025, 0, 1, 16), k:'count', ok:true}
+          ]
+          const raw = JSON.stringify({v:1,events})
+          localStorage.setItem('masame.journal', raw)
+          return raw
+        }""")
+        page.locator(".doors button").nth(1).click()
+        page.locator(".sheet header .seg button").last.click()
+        log = page.locator(".practice-log")
+        expect(log).to_contain_text("2 jours" if lang == "fr" else "2 days")
+        expect(log.locator("h3")).to_contain_text("2024")
+        expect(log.locator("h3")).to_contain_text("2025")
+        expect(log.locator("tbody tr")).to_have_count(2)
+        days = log.locator(".week-days button")
+        expect(days).to_have_count(2)
+        days.first.press("Enter")
+        expect(days.first).to_have_attribute("aria-pressed", "true")
+        expect(log.locator("tbody tr")).to_have_count(1)
+        expect(log.locator("tbody tr")).to_contain_text("1 sur 2" if lang == "fr" else "1 of 2")
+        expect(log.locator(".week-summary p")).to_have_count(1)
+        log.locator(".week-heading button").press("Enter")
+        expect(days.first).to_be_focused()
+        expect(log.locator("tbody tr")).to_have_count(2)
+        days.last.click()
+        expect(log.locator(".week-summary p")).to_have_count(0)
+        older, newer = log.locator(".week-range button").all()
+        older.press("Enter")
+        expect(older).to_have_attribute("aria-disabled", "true")
+        expect(log.locator("tbody")).to_contain_text("0 sur 1" if lang == "fr" else "0 of 1")
+        expect(log.locator("[aria-pressed=true]")).to_have_count(0)
+        newer.click()
+        expect(log.locator("tbody tr")).to_have_count(2)
+        fits(page, ".practice-log, .week-days, .week-range, .week-summary, .sheet")
+        page.keyboard.press("Escape")
+        assert board(page) == original
+        assert page.evaluate("localStorage.getItem('masame.journal')") == raw
+        finish(page, errors)
+
+
 def workshop(browser):
     page, errors = launch(browser, lang="fr")
     original = board(page)
@@ -480,7 +529,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, workshop, library, keep_file, first_steps, player_cards, new_and_mobile]
+            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, practice_log, workshop, library, keep_file, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

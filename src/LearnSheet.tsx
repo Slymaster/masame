@@ -7,6 +7,7 @@ import * as ogs from './ogs'
 import { curve, localRank, phaseRanks, rankName, WINDOW, type Read } from './rank'
 import { RankChart, type RankPoint } from './RankChart'
 import { Icon } from './Icon'
+import { PracticeLog } from './today/PracticeLog'
 import { isMobile } from './platform'
 import { Seg } from './Seg'
 import { Sheet } from './Sheet'
@@ -55,12 +56,15 @@ export function LearnSheet({ onClose, opener, ritual, decks, blocked, progress }
             </li>)}
           </ul>
         </section>
-      </> : progress.map(s => (
-        <section key={s.key} className="progress">
-          <div className="lab"><span>{s.title}</span><span>{s.side ?? ''}</span></div>
-          {s.body}
-        </section>
-      ))}
+      </> : <>
+        {!isMobile && <PracticeLog />}
+        {progress.map(s => (
+          <section key={s.key} className="progress">
+            <div className="lab"><span>{s.title}</span><span>{s.side ?? ''}</span></div>
+            {s.body}
+          </section>
+        ))}
+      </>}
     </Sheet>
   )
 }

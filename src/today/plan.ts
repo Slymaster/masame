@@ -3,6 +3,7 @@ import type { Event } from '../journal'
 import { today } from '../joseki/store'
 import { phaseOf } from '../review'
 import { readV1, writeV1 } from '../store'
+import { monday, recorded } from './history'
 
 export const PLAN_KEY = 'masame.practicePlan'
 export type Minutes = 0 | 3 | 10 | 25 // 0 keeps the original complete ritual
@@ -19,10 +20,8 @@ export const savePlan = (plan: Plan, st: Storage = localStorage) => writeV1(PLAN
 // Count calendar days, including honest attempts. A missed day never erases another.
 // The journal contains no entry for an uncertain reading, so it cannot become a success.
 export function week(events: Event[], now: number) {
-  const start = new Date(now)
-  start.setDate(start.getDate() - (start.getDay() + 6) % 7)
-  start.setHours(0, 0, 0, 0)
-  const recent = events.filter(e => e.t >= start.getTime() && e.t <= now).sort((a, b) => b.t - a.t)
+  const start = monday(now)
+  const recent = events.filter(e => e.t >= start && recorded(e, now)).sort((a, b) => b.t - a.t)
   const days = new Set(recent.map(e => today(e.t))).size
   const success = recent.find(e => e.ok && e.k !== 'ritual') ?? recent.find(e => e.ok)
   return { recent, days, success }
