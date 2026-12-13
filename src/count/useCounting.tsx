@@ -5,7 +5,7 @@ import type { Board3DState } from '../board3d/Board3D'
 import type { Game, Vertex } from '../game'
 import { isMobile } from '../platform'
 import { reveal, startExample, tally, type Attempt } from './examples'
-import { CountAction, ExamplePanel } from './ExamplePanel'
+import { CountAction, ExamplePanel, touchHint } from './ExamplePanel'
 import { reviewKey } from '../exercises/deck'
 import { analysisRules } from '../rules'
 import { failureText, t } from '../i18n'
@@ -63,7 +63,7 @@ export function useCounting({ open, setOpen, blocked, canAnalyze, light, setThin
     draw(d.seen).then(r => {
       if (request.current !== id) return
       setRun(r ?? (d.n ? 'spent' : 'none'))
-      if (!r && !d.n && !isMobile) setExample(startExample())
+      if (!r && !d.n) setExample(startExample())
     }, error => {
       if (request.current === id) setRun({ id: '', game: null!, at: 0, lead: 0, guess: null, own: null, lighting: false, error })
     })
@@ -123,7 +123,8 @@ export function useCounting({ open, setOpen, blocked, canAnalyze, light, setThin
     const props = { attempt: example, totals, change: setExample }
     const body = <ExamplePanel {...props} resume={run !== 'none'} />
     const controls = <>{acts}<CountAction {...props} /></>
-    return { ...none, board, play, body, acts: controls, keys, info: { size: signMap.length, komi, rules: 'Japanese' } }
+    return { ...none, board, play, body, acts: controls, keys, note: isMobile ? touchHint(example) : null,
+      info: { size: signMap.length, komi, rules: 'Japanese' } }
   }
 
   const pos = r?.game.boards[r.at], last = r?.game.moves[r.at - 1]
@@ -165,7 +166,7 @@ export function useCounting({ open, setOpen, blocked, canAnalyze, light, setThin
           : <p className="say">{t.countYours(r.guess!)}</p>}
       </>}
       <p className="say">{fig.median === null ? t.countNoneYet : t.countMedian(fig.median, fig.n)}</p>
-      {!isMobile && run && run !== 'loading' && !r?.lighting && <button className="link count-open" onClick={() => setExample(startExample())}>{t.countExamples.open}</button>}
+      {run && run !== 'loading' && !r?.lighting && <button className="link count-open" onClick={() => setExample(startExample())}>{t.countExamples.open}</button>}
     </section>
   )
   return { ...none, board, note, links, body, acts, keys, info: r?.game.info ?? null } // the meta line reads the position's board and komi

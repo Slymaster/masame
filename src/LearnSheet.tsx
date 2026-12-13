@@ -45,19 +45,7 @@ export function LearnSheet({ onClose, opener, today, decks, blocked, progress, g
   const rest = decks.filter(d => d !== intro)
   const pick = (v: Tab) => { setTab(v); storeTab(v) }
   const tabs = <Seg label={t.learnTabsLabel} value={tab} options={(['today', 'progress'] as const).map(v => [v, t.learnTabs[v]])} set={pick} />
-  const activityList = !isMobile ? <Activities shelf={shelf} decks={rest} blocked={blocked} /> :
-    <section className="decks">
-      <div className="lab"><span>{t.decksLab}</span><span /></div>
-      {blocked && <p className="say">{t.learnBlocked}</p>}
-      <ul>
-        {rest.map(d => <li key={d.key}>
-          <button className="deck-row" onClick={d.open} disabled={blocked || d.disabled}>
-            <span className="deck-top"><b>{d.name}</b><span className="deck-n">{d.off ?? (d.counts ? t.deckCount(d.counts.due, d.counts.fresh) : '')}</span></span>
-            <span className="deck-phrase">{d.phrase}</span>
-          </button>
-        </li>)}
-      </ul>
-    </section>
+  const activityList = <Activities shelf={shelf} decks={rest} blocked={blocked} />
   const section = (s: ProgressSection) => <section key={s.key} className="progress">
     <div className="lab"><span>{s.title}</span><span>{s.side ?? ''}</span></div>
     {s.body}

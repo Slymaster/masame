@@ -85,7 +85,7 @@ The board takes the window; beside it, one floating card holds the game. Its hea
 - **The game in progress survives a restart.** Close Masame in the middle of a game and it reopens on the same position, the clock paused, without asking.
 - **From a position.** Set up a position stone by stone, from a book or a game, then play it against the AI or between two players, or save it.
 - **Light and Shadow.** KataGo's ownership estimate shown as real light and shade on the board.
-- **Counting.** The engine proposes the dead stones; you correct them with a click.
+- **Counting.** In Learn, select an empty area on the board to count its points. On desktop and phones, three 9 × 9 examples cover neutral points, prisoners and komi. They work offline and are ungraded. If you have already reviewed a game, Masame offers one of your own positions first and compares your estimate with KataGo’s.
 - **Free analysis.** Hold A on any position, outside an ongoing OGS game: KataGo's candidate moves appear lettered on the board, with the points each one loses. No win-rate graph.
 - **Online play on OGS.** Ranked games and challenges on [online-go.com](https://online-go.com), with clocks, correspondence included; watch the best live games. Your ongoing and finished OGS games are in My games, and your finished games are reviewed automatically.
 - **Rules and records.** Captures, ko, suicide, pass, undo, move navigation, variations, autoplay, a byo-yomi clock for local games, and SGF open and save that keep variations and comments. When studying a game, scroll up over the board to step back and down to step forward along the selected variation, in 2D or in the 3D Study view.

@@ -196,6 +196,10 @@ Ouvrir **Apprendre → Compter** avec une bibliothèque vide, hors connexion, sa
 
 Avec une partie revue, les positions personnelles restent prioritaires. Sélectionner une couleur, essayer un exemple puis revenir. Le choix doit rester actif. Seule la validation d’une vraie estimation personnelle doit modifier les statistiques de comptage, le journal et la fiche de la partie.
 
+Sur téléphone, vérifier dans les deux langues, avec des marges système, que **Compter** précède les activités qui exigent des parties revues. Tester une fenêtre de 320 × 568, puis un appareil plus grand. La zone de défilement des feuilles doit s’arrêter au-dessus de la navigation, y compris dans Réglages et Mes parties. Les quatre onglets restent accessibles. Tester aussi l’ouverture du clavier dans la recherche de la bibliothèque.
+
+Depuis une partie locale en cours, toucher une zone vide, un point neutre puis une pierre. L’indice doit apparaître sous le goban sans déplacer les intersections. Les trois réponses et le retour doivent rester accessibles. Après la troisième position, vérifier le total puis retrouver la partie en cours, sans ajout au journal. Refaire le parcours sur les WebViews d’iOS et d’Android, après installation et après mise à jour avec conservation du profil.
+
 ### Position témoin
 
 Dans une copie de test, ouvrir ce SGF puis comparer **D5** et **E6** pour Noir.

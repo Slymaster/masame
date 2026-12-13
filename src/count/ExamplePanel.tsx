@@ -1,12 +1,23 @@
 import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { t } from '../i18n'
 import { Icon } from '../Icon'
+import { isMobile } from '../platform'
 import { EXAMPLES, reveal, startExample, type Attempt, type tally } from './examples'
 import './examples.css'
 
 interface Props {
   attempt: Attempt; totals: ReturnType<typeof tally>
   change: Dispatch<SetStateAction<Attempt | null>>
+}
+
+/** The mobile caption stays next to the territory, even when the score table scrolls. */
+export function touchHint({ lesson, hint, picked }: Attempt) {
+  const c = t.countExamples
+  if (picked !== null) return (picked === lesson.result.lead ? c.right + ' · ' : '') + c.result(lesson.result.lead)
+  if (hint === 'stone') return c.touchStone
+  if (hint === null) return c.touchStart
+  const area = lesson.areas[hint]
+  return area.owner ? c.area(area.owner, area.points.length) : c.touchNeutral(area.points.length)
 }
 
 /** Stay alongside Back, even when a magnified lesson has to scroll. */
@@ -41,11 +52,11 @@ export function ExamplePanel({ attempt, totals, change, resume }: Props & { resu
 
   return <section className="rv count-example" aria-label={c.title}>
     <div className="lab"><span>{c.title}</span><span>{index + 1} / {EXAMPLES}</span></div>
-    <h2 tabIndex={-1} ref={heading}>{solved
+    <h2 tabIndex={-1} ref={heading}>{solved && !isMobile
       ? (correct ? c.right + ' · ' : '') + c.result(result.lead)
       : c.ideas[index]}</h2>
     <table aria-label={c.ideas[index]}>
-      <thead><tr><td /><th scope="col"><i className="black" />{t.black}</th><th scope="col"><i />{t.white}</th></tr></thead>
+      <thead><tr><td>{isMobile && t.rules.japanese}</td><th scope="col"><i className="black" />{t.black}</th><th scope="col"><i />{t.white}</th></tr></thead>
       <tbody>
         <tr><th scope="row">{c.territory}</th><td>{partial(totals.black)}</td><td>{partial(totals.white)}</td></tr>
         <tr><th scope="row">{c.prisoners}</th><td>{captures.black}</td><td>{captures.white}</td></tr>
@@ -55,11 +66,11 @@ export function ExamplePanel({ attempt, totals, change, resume }: Props & { resu
     </table>
     {solved ? <>
       <p role="status">{!correct && c.picked(c.result(picked)) + ' '}{c.why[index]}</p>
-      {index + 1 === EXAMPLES && !resume && <p className="more">{c.more}</p>}
+      {index + 1 === EXAMPLES && !resume && !isMobile && <p className="more">{c.more}</p>}
     </> : <>
-      <div className="count-aid">
+      {!isMobile && <div className="count-aid">
         <p role="status">{hint === 'stone' ? c.stone : area ? c.area(area.owner, area.points.length) : c.start}</p>
-      </div>
+      </div>}
       <div className="count-choices" role="group" aria-label={c.question}>
         <p>{c.question}</p>
         {lesson.choices.map(lead => <button key={lead} onClick={() => change({ ...attempt, picked: lead })}>{c.result(lead)}</button>)}

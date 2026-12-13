@@ -1693,7 +1693,7 @@ export function App() {
       open: () => { closeSheet(); ex.start({}) } },
     { key: 'tsumego', hasHistory: ex.hasLife, name: isMobile ? t.tsDeck : t.learnHome.tsumego, phrase: t.tsPhrase, counts: ex.tsCounts, off: canAnalyze ? undefined : t.tdOff.exercises, open: () => { closeSheet(); ex.tsumego() } },
     // the counter's place shows the counting error, the same figure as Progrès
-    { key: 'count', name: t.countDeck, phrase: isMobile ? t.countPhrase : ct.available ? t.learnHome.reviewed : t.learnHome.learnCount, counts: null, off: ct.median === null ? undefined : t.countFigure(ct.median), open: () => { closeSheet(); setPanel('count') } },
+    { key: 'count', name: t.countDeck, phrase: !ct.available ? t.learnHome.learnCount : isMobile ? t.countPhrase : t.learnHome.reviewed, counts: null, off: ct.median === null ? undefined : t.countFigure(ct.median), open: () => { closeSheet(); setPanel('count') } },
     { key: 'joseki', name: t.decks.joseki, phrase: t.deckPhrases.joseki, counts: jt.counts ?? null, open: () => { closeSheet(); setPanel('joseki') } },
     { key: 'fuseki', name: t.decks.fuseki, phrase: t.deckPhrases.fuseki, counts: ft.counts ?? null, open: () => { closeSheet(); setPanel('fuseki') } },
     { key: 'classics', name: t.clDeck, phrase: t.clDeckPhrase, counts: null, off: canAnalyze ? cl.deckLine : t.tdOff.exercises, open: () => { closeSheet(); cl.openList() } },

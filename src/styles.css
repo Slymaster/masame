@@ -648,7 +648,12 @@ section > .seg + .ogs-input { display: block; width: 100% }
   .door[aria-current], .door[aria-current]:hover { color: var(--accent) }
   .door .dot { top: 6px; right: calc(50% - 19px) }
   .sheet-back { background: none }
-  .sheet { width: 100%; padding: calc(var(--safe-t) + 18px) 20px calc(var(--dock) + 20px); gap: 18px; box-shadow: none; animation: fade .2s ease-out }
+  /* Reserve the dock outside the scrollport. Padding alone left buttons behind
+     the live tabs, even when focus brought them into the "visible" viewport. */
+  .sheet {
+    width: 100%; padding: calc(var(--safe-t) + 18px) 20px 14px; gap: 18px; box-shadow: none;
+    border-bottom: calc(var(--dock) + 6px) solid transparent; scroll-padding-block: 8px; animation: fade .2s ease-out;
+  }
   .gallery { --bleed: 20px }
   .sheet .title { font-size: 34px }
   .sheet .close { top: -10px; right: -10px }

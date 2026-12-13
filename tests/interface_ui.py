@@ -1091,14 +1091,92 @@ def guided_counts_3d(browser):
     guided_counts(browser, mode="3d")
 
 
-def personal_counts(browser):
+def mobile_counts(browser):
+    # The dock stays active over sheets. A row seen through a translucent bar can
+    # otherwise open a different tab when tapped by coordinates or accessibility.
+    for w, h, top, safe, lang in [(320, 568, 20, 0, "fr"), (393, 852, 59, 34, "en")]:
+        page, errors = launch(browser, lang=lang, mobile=True, network=False, strict=True)
+        page.set_viewport_size({"width": w, "height": h})
+        page.add_style_tag(content=f":root{{--safe-t:{top}px!important;--safe-b:{safe}px!important}}")
+        original = board(page)
+        saved = """['masame.counting','masame.journal','masame.today'].map(k=>localStorage.getItem(k))"""
+        before = page.evaluate(saved)
+        doors = page.locator(".doors button")
+        for index in (3, 2, 1):
+            doors.nth(index).tap()
+            expect(doors.nth(index)).to_have_attribute("aria-current", "true")
+            expect(page.locator(".sheet")).to_be_visible()
+            assert page.locator(".sheet").evaluate("""s=>s.getBoundingClientRect().top + s.clientHeight
+              <= document.querySelector('.doors').getBoundingClientRect().top""")
+        row = page.locator(".activity-list .collection button").first
+        expect(row).to_contain_text("Trois positions guidées" if lang == "fr" else "Three guided positions")
+        assert row.evaluate("""e=>{const r=e.getBoundingClientRect()
+          return r.bottom <= document.querySelector('.doors').getBoundingClientRect().top &&
+            e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}""")
+        row.tap()
+        card = page.locator(".count-example")
+        expect(card).to_be_visible()
+        expect(page.locator(".meta .cands")).to_be_hidden()
+        note = page.locator(".board-wrap > .note")
+        expect(note).to_contain_text("Touche" if lang == "fr" else "Tap")
+        canvas = page.locator("canvas")
+        page.wait_for_function("window.__badukState.counting?.areas")
+        start = canvas.bounding_box()
+
+        def answers_fit():
+            buttons = card.locator(".count-choices button")
+            expect(buttons).to_have_count(3)
+            assert buttons.evaluate_all("""els=>els.every(e=>{
+              const r=e.getBoundingClientRect(), p=e.closest('.body').getBoundingClientRect()
+              return r.height>=44 && r.bottom<=p.bottom+0.5 && r.top>=p.top-0.5 && e.scrollWidth<=e.clientWidth+1
+            })""")
+            assert canvas.bounding_box() == start
+            return buttons
+
+        # Test the actual 2D board by touch, including the neutral central file.
+        cells = canvas.evaluate("""async c=>{
+          const {geom}=await import('/src/board/BoardView.ts')
+          return geom(c.clientWidth,9,true,devicePixelRatio).P
+        }""")
+        for x, label in [(0, "12"), (4, "neutre" if lang == "fr" else "neutral"),
+                         (3, "vivante" if lang == "fr" else "living")]:
+            canvas.tap(position={"x": cells[x], "y": cells[0]})
+            expect(note).to_contain_text(label)
+            assert note.locator(":scope > span").evaluate("e=>e.scrollHeight<=e.clientHeight+1")
+        assert page.evaluate("window.__badukState.counting.territory.flat().filter(Boolean).length") == 12
+        for n, choice, totals in [(0, 1, ["24", "24"]), (1, 1, ["29", "28"]),
+                                  (2, 2, ["28", "31,5" if lang == "fr" else "31.5"])]:
+            expect(card.locator(".lab")).to_contain_text(f"{n + 1} / 3")
+            answers_fit().nth(choice).tap()
+            expect(card.locator("tfoot td")).to_have_text(totals)
+            assert canvas.bounding_box() == start
+            if n == 1:
+                expect(card.get_by_role("status")).to_contain_text("Ton choix" if lang == "fr" else "You chose")
+            page.locator(".count-action").tap()
+        expect(card.locator(".lab")).to_contain_text("1 / 3")
+        page.locator(".acts button").first.tap()
+        expect(card).to_have_count(0)
+        expect(page.locator(".meta .cands")).to_be_visible()
+        assert board(page) == original and page.evaluate(saved) == before
+        assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+        finish(page, errors)
+
+
+def mobile_personal_counts(browser):
+    personal_counts(browser, mobile=True)
+
+
+def personal_counts(browser, mobile=False):
     # A guided example must not displace or regrade the player's own estimate.
     game = {"id": "first", "source": "file", "date": 1700000000000, "size": 9, "me": 0, "komi": 6.5, "handicap": 0,
             "black": {"name": "B", "rank": ""}, "white": {"name": "W", "rank": ""}, "review": {"moments": 0}, "result": "W+R"}
-    page, errors = launch(browser, network=False, strict=True, commands={"library_list": {"ok": [game]},
+    page, errors = launch(browser, network=False, strict=True, mobile=mobile, commands={"library_list": {"ok": [game]},
         "library_write": {"ok": None}, "library_read": {"ok": RECORD.replace("Chinese", "Japanese")},
         "library_sidecar_read": {"ok": {"leads": [None, None, None, 5]}}})
-    page.keyboard.press("d")
+    if mobile:
+        page.locator(".doors button").nth(1).tap()
+    else:
+        page.keyboard.press("d")
     page.locator(".deck-row").filter(has=page.get_by_text("Counting", exact=True)).click()
     expect(page.locator(".ct")).to_be_visible()
     page.get_by_role("radio", name="Black", exact=True).click()
@@ -1972,7 +2050,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, panel_position_3d, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, panel_position_3d, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)
