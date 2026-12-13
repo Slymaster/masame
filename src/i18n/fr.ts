@@ -303,6 +303,18 @@ export const fr: Dict = {
   catDecided: (v: string) => `La partie est déjà jouée : KataGo préférait ${v}.`, // Excellent/Good losing points in a decided game
   passWord: 'passer', // KataGo's move inside a sentence
   catHead: (mv: number, cat: string, loss: number) => `Coup ${mv} · ${cat}${Math.round(loss * 10) ? ` · −${pts(loss)}` : ''}`,
+  reviewCourse: {
+    compare: 'Comparer', compareBefore: (n: number) => `Comparer deux coups avant le coup ${n}`,
+    title: 'Avance estimée', deeper: 'analyse approfondie', history: 'Avance estimée au fil des coups', even: 'Proche de zéro', missing: 'Sans estimation',
+    start: 'Départ', before: 'Avant', after: 'Après', phases: ['Ouverture', 'Milieu', 'Fin de partie'],
+    changes: 'Plus forte variation par phase', single: 'Plus forte variation', detail: 'Détail des coups',
+    jump: (n: number) => `Revoir le coup ${n}`, try: (n: number) => `Étudier le coup ${n}`,
+    none: 'La revue n’a pas retenu de moment clé pour cette sélection.',
+    why: 'Lecture de la courbe',
+    guide: 'Fais glisser le repère ou utilise les flèches. L’échelle indique des points, komi compris. Au-dessus de zéro, KataGo donne l’avantage à Noir. En dessous, à Blanc. La courbe s’interrompt quand une estimation manque.',
+    limits: 'Les phases sont des repères selon la taille du goban. Une variation du score estimé ne suffit pas à conclure à une erreur. Les moments clés sont relus en profondeur et leurs valeurs peuvent différer de la courbe.',
+    loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+  },
   report: 'Bilan de la partie', accuracy: 'Précision', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)} %`),
   reportHelp: 'Choisis un coup : les repères de la frise mènent aux plus marquants.',
   reportNext: (cat: string) => `Suivant : ${cat}`,

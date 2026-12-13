@@ -44,6 +44,7 @@ import { recoverFinished, startRecovery } from './ogsRecovery'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { Timeline } from './Timeline'
+import { CategoryTable, ReviewOverview } from './workspace/ReviewOverview'
 import { cardSkin, HOME, LOOKS, readyDecors, type Orbit } from './board3d/logic'
 import { noDead, score, suggestDead, toggleDead, type Dead } from './scoring'
 import { sgfGameCount, loadSgf, MAX_SGF, readResult, resignResult, saveSgf, scoreResult, timeResult } from './sgf'
@@ -59,7 +60,7 @@ import { getVersion, onBackButtonPress } from '@tauri-apps/api/app'
 import { checkDue, updateSettings, type UpdateInfo, type UpdateStatus } from './update'
 import { UpdatePanel } from './UpdatePanel'
 import { fromOf, gradeTry, leadsOf, lessonBoard, levelsOf, momentAt, readGame, REPLY, reviewEnd, verdict, type Moment, type Step } from './review'
-import { accuracy, CATS, classify, decidedLoss, NOTABLE, parseRank, shownLoss, tally, type Cat, type Judged, type Levels, type Pos } from './classify'
+import { accuracy, classify, decidedLoss, NOTABLE, parseRank, shownLoss, tally, type Cat, type Judged, type Levels, type Pos } from './classify'
 import { catColor } from './cats'
 import { CatIcon } from './CatIcon'
 import { bookMoves, loadBook } from './book'
@@ -331,7 +332,7 @@ export function App() {
   // after reading: k −1 is the report (browsing the game, judged move by move), k ≥ 0 a moment's lesson; pv: KataGo's line shown
   const [review, setReview] = useState<{ side: Sign | 0; pct: number; error: unknown; moments: Moment[] | null; k: number; step: Step
     branch: Game | null; ask: GameNode | null; gap: number | null; explored: boolean; rank?: Reading | null // rank: undefined while read
-    judged: (Judged | null)[] | null; levels: Levels; pv: boolean } | null>(null)
+    leads?: (number | undefined)[]; judged: (Judged | null)[] | null; levels: Levels; pv: boolean } | null>(null)
   const [reviewTry, retryReview] = useReducer((x: number) => x + 1, 0)
   const scan = useRef<{ last: Game['board']; pos: (Pos | undefined)[] } | null>(null) // scan positions of the record ending on `last`
   const scanRun = useRef<Promise<unknown>>(Promise.resolve()) // the last readGame or answer: the next one starts once it settles (2 queries at most)
@@ -1051,6 +1052,11 @@ export function App() {
   }
   const leaveReview = () => { setReview(null); changed() }
   const toReport = () => openMoment(-1, 'try')
+  const compareBefore = (at: number) => {
+    if (workLocked || thinking || !review) return
+    leaveReview()
+    ws.start('compare', at)
+  }
   /** Retry on a judged move: its lesson, from the moments or from a deep check of that move alone. */
   const retryAt = (i: number) => {
     const ms = review!.moments!, k = ms.findIndex(x => x.at === i), g = game, id = reviewId.current
@@ -1174,10 +1180,11 @@ export function App() {
     scanRun.current = run
     run.then(({ moments: ms, facts, saved, judged }) => {
       if (!alive()) return
-      if (!endgamePractice) ex.add(game, ms, leadsOf(pos), mine || side)
+      const leads = leadsOf(pos.slice(0, end + 1))
+      if (!endgamePractice) ex.add(game, ms, leads, mine || side)
       if (!saved) noteReview(reviewId.current, pos, ms, facts, { key: reviewKey(game), side }, () => valid() && library.active(game)).catch(console.error)
       if (!endgamePractice && (!canPlayAI || !side || side !== mine)) ar.reviewed(game, library.idOf(game)) // else once the rank is read too
-      setReview(x => x && { ...x, judged })
+      setReview(x => x && { ...x, judged, leads })
       openMoment(-1, 'try', ms) // the report first; the moments stay one click away
     }, e => live && setReview(x => x && { ...x, error: e }))
     return () => { live = false }
@@ -1431,8 +1438,17 @@ export function App() {
     const j = review!.judged!, i = j.findIndex((x, i) => i >= game.cursor && x?.cat === c)
     goTo((i >= 0 ? i : j.findIndex(x => x?.cat === c)) + 1)
   }
-  const ticks = browsing && judgedAll ? judgedAll.flatMap((j, i) => (j && NOTABLE.includes(j.cat)
-    ? [{ at: i + 1, cat: j.cat, label: t.catHead(game.moveNumber(i) + 1, t.cats[j.cat], shownLoss(j)) }] : [])) : undefined
+  // Build the notches once per reviewed line. Recounting the prefix for every
+  // marked move made dragging a long game increasingly expensive.
+  const ticks = useMemo(() => {
+    if (!browsing || !judgedAll) return
+    let move = 0
+    return judgedAll.flatMap((j, i) => {
+      if (!game.moves[i].setup) move++
+      return j && NOTABLE.includes(j.cat)
+        ? [{ at: i + 1, cat: j.cat, label: t.catHead(move, t.cats[j.cat], shownLoss(j)) }] : []
+    })
+  }, [browsing, judgedAll, game, settings.lang])
   const board = shown.board, toPlay = shown.toPlay, last = shown.lastMove
   const shownOwn = settings.territory && own?.game === game && !assistanceBlocked ? own : null
   const ghost = mt.stopped && !tr.open && last?.vertex ? { v: last.vertex, sign: last.sign } : null // the stopped move, in half-tone
@@ -1552,6 +1568,8 @@ export function App() {
   }
   const playing = review ? !!review.branch : !game.ended && !result && (!online || online.phase === 'play') // whose turn it is means something
   const floor = review?.branch ? from : 0
+  const timeline = { g: shown, floor, go: goTo, auto: !!auto, toggleAuto, live, relocate, ticks }
+  const course = !isMobile && browsing && !assistanceBlocked && scores ? review?.leads : undefined
   const re = outcome?.re ?? recorded ?? '' // "B+R", "W+4.5", "0"; a game opened with its result reads it
   const res = readResult(re) // the caption's card reads the result from RE
   const resignation = re.endsWith('+R'), timeout = re.endsWith('+T'), countingOpen = !!final && !result
@@ -1747,28 +1765,29 @@ export function App() {
                     <p className="estimate">{review.error ? t.reviewFailed(failureText(review.error)) : t.readingHelp}</p>
                     <ProgressBar label={t.reading} value={review.pct} />
                   </> : browsing && scores ? <>
-                    {jmWhy && <p className="say rv-why">{jmWhy}</p>}
-                    <div className="rv-report">
-                      <ul className="phases">
-                        <li className="rv-head"><span /><b>{t.black}</b><b>{t.white}</b></li>
-                        <li className="rv-acc"><span>{t.accuracy}</span>{scores.map((x, i) => <b key={i}>{t.accuracyOf(x.acc)}</b>)}</li>
-                        {CATS.map(c => <li key={c}><button className="rv-row" disabled={!scores[0].n[c] && !scores[1].n[c]} onClick={() => nextOf(c)}
-                          aria-current={jm?.cat === c || undefined} title={t.reportNext(t.cats[c])}>
-                          <CatIcon cat={c} size={20} /><span>{t.cats[c]}</span>{scores.map((x, i) => <b key={i} className={x.n[c] ? undefined : 'z'}>{x.n[c]}</b>)}
-                        </button></li>)}
-                      </ul>
-                    </div>
-                    {review.moments!.length > 0 ? <div className="field">
-                      <span>{t.keyMoments}</span>
-                      <Seg label={t.keyMoments} value={-1} options={review.moments!.map((_, i) => [i, String(i + 1)])} set={k => openMoment(k, 'try')} />
-                    </div> : <p className="estimate">{t.noMoments(review.side)}</p>}
+                    {!course && jmWhy && <p className="say rv-why">{jmWhy}</p>}
+                    {course ? <ReviewOverview history={timeline} samples={course} moments={review.moments!}
+                      compareHere={!workLocked && !thinking && jm ? compareBefore : undefined}
+                      scores={scores} current={jm?.cat} next={nextOf} why={jmWhy || undefined} study={k => openMoment(k, 'try')} /> : <>
+                      <CategoryTable scores={scores} current={jm?.cat} next={nextOf} />
+                      {review.moments!.length > 0 ? <div className="field">
+                        <span>{t.keyMoments}</span>
+                        <Seg label={t.keyMoments} value={-1} options={review.moments!.map((_, i) => [i, String(i + 1)])} set={k => openMoment(k, 'try')} />
+                      </div> : <p className="estimate">{t.noMoments(review.side)}</p>}
+                    </>}
                   </> : m && <>
                     <p className="state">{t.moment(review.k + 1, review.moments!.length, game.moveNumber(m.at) + 1, m.loss)}</p>
-                    {!isMobile && !workLocked && <button className="link" disabled={thinking} onClick={() => {
-                      leaveReview(); ws.start('compare', m.at)
-                    }}>{fr ? 'Comparer deux coups à ce moment' : 'Compare two moves here'}</button>}
-                    {review.moments!.length > 1 && (
-                      <Seg label={t.moments} value={review.k} options={review.moments!.map((_, i) => [i, String(i + 1)])} set={k => openMoment(k, 'try')} />
+                    {!isMobile && !workLocked && <button className="link" disabled={thinking} onClick={() => compareBefore(m.at)}>{fr ? 'Comparer deux coups à ce moment' : 'Compare two moves here'}</button>}
+                    {!isMobile && review.moments!.length > 3 ? (
+                      <select className="course-choose" value={review.k} aria-label={t.moments}
+                        onChange={e => openMoment(Number(e.target.value), 'try')}>
+                        {review.moments!.map((moment, i) => <option value={i} key={moment.at}>
+                          {t.move(game.moveNumber(moment.at) + 1)} · {t.color(moment.sign)}
+                        </option>)}
+                      </select>
+                    ) : review.moments!.length > 1 && (
+                      <Seg label={t.moments} value={review.k} options={review.moments!.map((moment, i) => [i,
+                        isMobile ? String(i + 1) : t.move(game.moveNumber(moment.at) + 1)])} set={k => openMoment(k, 'try')} />
                     )}
                     <Seg label={t.lesson} value={review.step} options={[['try', t.steps.try], ['punish', t.steps.punish], ['better', t.steps.better]]}
                       set={step => openMoment(review.k, step)} />
@@ -1802,9 +1821,9 @@ export function App() {
                 )
               })}
               {(isMobile ? !review : welcome) && cta}
-              <Timeline g={shown} floor={floor} go={goTo} auto={!!auto} toggleAuto={toggleAuto} live={live} relocate={relocate} ticks={ticks}
+              {!course && <Timeline {...timeline}
                 readNotes={!isMobile && !review && !assistanceBlocked && !countingNow && !online && !cands
-                  && (openedFile || shownEntry?.source === 'file' || shownEntry?.source === 'position')} />
+                  && (openedFile || shownEntry?.source === 'file' || shownEntry?.source === 'position')} />}
               {inPanel && <div className="replay-actions">{links.filter(([id]) => id !== 'review').map(([id, label, act]) =>
                 <button key={id} data-act={id} className="link" onClick={() => { refocus.current = id; act() }}>{label}</button>)}</div>}
               {settings.territory && !review && !assistanceBlocked && (

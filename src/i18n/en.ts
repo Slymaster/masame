@@ -302,6 +302,18 @@ export const en = {
   catDecided: (v: string) => `The game is already decided: KataGo preferred ${v}.`, // Excellent/Good losing points in a decided game
   passWord: 'passing', // KataGo's move inside a sentence
   catHead: (mv: number, cat: string, loss: number) => `Move ${mv} · ${cat}${Math.round(loss * 10) ? ` · −${pts(loss)}` : ''}`,
+  reviewCourse: {
+    compare: 'Compare', compareBefore: (n: number) => `Compare alternatives before move ${n}`,
+    title: 'Estimated lead', deeper: 'deeper analysis', history: 'Estimated lead by move', even: 'Close to even', missing: 'No estimate',
+    start: 'Start', before: 'Before', after: 'After', phases: ['Opening', 'Middle', 'Endgame'],
+    changes: 'Largest shift by phase', single: 'Largest shift', detail: 'Move breakdown',
+    jump: (n: number) => `Go to move ${n}`, try: (n: number) => `Study move ${n}`,
+    none: 'The review found no key moments for this selection.',
+    why: 'Reading the chart',
+    guide: 'Drag the marker or use the arrow keys. The scale shows points including komi. Above zero, KataGo favours Black. Below zero, it favours White. Gaps mean there is no estimate.',
+    limits: 'Phases are approximate and depend on board size. A shift in the estimated score alone does not imply a mistake. Key moments use a deeper reading, so their figures can differ from the chart.',
+    loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+  },
   report: 'Game report', accuracy: 'Accuracy', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)}%`),
   reportHelp: 'Choose a move: the marks on the timeline lead to the telling ones.',
   reportNext: (cat: string) => `Next: ${cat}`,

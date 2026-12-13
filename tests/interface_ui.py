@@ -884,6 +884,114 @@ def new_and_mobile(browser):
     finish(page, errors)
 
 
+def review_course(browser, mode="2d"):
+    # A local line, with a comment node before move 12 and a setup after move 40.
+    coords = ("ee cf dg cd gd dc cg gf fg he gg hd gc hg hh hc gb ih be bd eb db gh hb ha fe ed ge "
+              "if ec fd bf bg ag df de ah af fb bh").split()
+    source = "(;SZ[9]KM[7.5]RU[Chinese]" + "".join(
+        (";C[Observation]" if i == 11 else "") + f";{'BW'[i % 2]}[{p}]" for i, p in enumerate(coords)) + ";AB[aa])"
+    # A large move in either direction; the deep readings intentionally differ.
+    leads = [-1] + [-1.5] * 11 + [5] * 23 + [-3] * 6
+    replies = [{"ok": {"rootInfo": {"winrate": .5, "scoreLead": x, "visits": 100},
+                       "moveInfos": [{"move": "J1", "order": 0, "pv": ["J1", "C1"]}]}}
+               for x in leads + [4.75, -2.75, -2, 5]]
+    data = {"library_read": {"ok": source}, "library_write": {"ok": None}, "library_sidecar_write": {"ok": None}}
+    page, errors = launch(browser, record=source, mode=mode, lang="fr", strict=True, commands={
+        **data, "library_sidecar_read": {"ok": None}, "engine_analyze": replies})
+    if mode == "3d":
+        page.wait_for_function("document.querySelector('canvas[data-r=\"3d\"]')?.style.opacity==='1'", timeout=90000)
+    original = board(page)
+    page.get_by_role("button", name="Revoir la partie", exact=True).last.click()
+    course = page.locator(".review-course")
+    track = course.get_by_role("slider", name="Avance estimée au fil des coups")
+    peaks = course.locator(".course-peaks button")
+    lessons = course.locator(".course-lessons button")
+    expect(track).to_have_count(1, timeout=18000)
+    expect(course.locator(".lead-numbers")).to_have_text("Sans estimation")
+    expect(peaks).to_have_count(3)
+    expect(lessons).to_have_count(2)
+    expect(lessons.first).to_contain_text("Blanc en H6")
+    expect(lessons.first).to_contain_text("−7 points")
+    expect(lessons.last).to_contain_text("−7,5 points")
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='library_sidecar_write' && c.args.name==='review')")
+    cached = page.evaluate("window.__badukMock.calls.find(c=>c.cmd==='library_sidecar_write' && c.args.name==='review').args.json")
+    requests = "window.__badukMock.calls.filter(c=>c.cmd==='engine_analyze').length"
+    assert page.evaluate(requests) == len(replies)
+    peaks.nth(1).click()
+    expect(track).to_have_value("13")  # the display counts moves, the range visits the extra note
+    expect(track).to_have_attribute("aria-valuetext", "Coup 12 · Blanc en H6 · Avant Blanc +1,5 · Après Noir +5")
+    assert board(page)[3][7] == -1
+    track.press("ArrowLeft")
+    expect(track).to_have_value("12")
+    expect(course.locator(".cmt")).to_have_text("Observation")
+    assert board(page)[3][7] == 0
+    track.press("Home")
+    expect(track).to_have_value("0")
+    assert not any(any(row) for row in board(page))
+    b = track.bounding_box()
+    page.mouse.move(b["x"]+b["width"]*.23, b["y"]+b["height"]*.5)
+    page.mouse.down()
+    page.mouse.move(b["x"]+b["width"]*.72, b["y"]+b["height"]*.5, steps=4)
+    page.mouse.up()
+    assert 29 <= int(track.input_value()) <= 32, track.input_value()
+    peaks.last.click()
+    expect(track).to_have_value("36")
+    expect(course.locator(".lead-numbers")).to_have_text("Noir +5→Blanc +3")
+    # A phase jump must bring the graph back into view, even in the smallest window.
+    fits(page, ".review-course, .lead-title, .tl, .course-peaks, .course-lessons, .course-lessons button")
+    assert track.evaluate("""el => {
+        const a=el.getBoundingClientRect(), b=el.closest('.body').getBoundingClientRect()
+        return a.top >= b.top-1 && a.bottom <= b.bottom+1
+    }""")
+    course.locator(".course-breakdown summary").click()
+    expect(course.locator(".rv-row")).to_have_count(10)
+    course.locator(".rv-row:enabled").first.click()
+    course.locator(".course-key summary").click()
+    expect(course.locator(".course-key p").last).to_be_visible()
+    assert page.evaluate(requests) == len(replies)
+    track.press("End")
+    assert board(page) == original
+    lessons.first.click()
+    expect(page.locator(".review-course")).to_have_count(0)
+    expect(page.locator(".rv .state")).to_contain_text("coup 12")
+    page.get_by_role("radio", name="Coup 35", exact=True).click()
+    expect(page.locator(".rv .state")).to_contain_text("coup 35")
+    page.keyboard.press("Escape")
+    expect(track).to_have_value("42")
+    assert board(page) == original
+    page.keyboard.press("Escape")
+    expect(course).to_have_count(0)
+    finish(page, errors)
+    if mode != "2d":
+        return
+    for mobile in (False, True):
+        page, errors = launch(browser, record=source, strict=True, mobile=mobile, commands={
+            **data, "library_sidecar_read": {"ok": cached}})
+        page.get_by_role("button", name="Review the game", exact=True).last.click()
+        if mobile:
+            expect(page.locator(".rv-report")).to_be_visible()
+            expect(page.locator(".review-course")).to_have_count(0)
+        else:
+            expect(page.get_by_role("slider", name="Estimated lead by move")).to_have_count(1)
+            expect(page.locator(".course-lessons button")).to_have_count(2)
+            page.locator(".course-peaks button").last.click()
+            expect(page.locator(".lead-numbers")).to_contain_text("White +3")
+            after = board(page)
+            page.get_by_role("button", name="Compare alternatives before move 35").click()
+            expect(page.locator(".candidate")).to_have_count(2)
+            expect(page.locator(".study-turn")).to_contain_text("Black to play")
+            assert after[5][3] == 1 and board(page)[5][3] == 0
+            page.keyboard.press("Escape")
+            expect(page.locator(".candidate")).to_have_count(0)
+            assert board(page) == after
+        assert page.evaluate(requests) == 0
+        finish(page, errors)
+
+
+def review_course_3d(browser):
+    review_course(browser, "3d")
+
+
 def sky(browser):
     page, errors = launch(browser, mode="3d", lang="fr", network=False, strict=True)
     stage = page.locator(".atelier")
@@ -1059,7 +1167,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, sky, guided_counts_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, sky, guided_counts_3d, review_course_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

@@ -1,0 +1,75 @@
+/* The single range used by Timeline stretches over the score trace. */
+.review-course { min-width: 0; font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums }
+.review-course .lead-title, .lead-numbers { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 7px }
+.lead-title { color: var(--muted); border-top: 1px solid var(--rule); padding-top: 9px }
+.lead-title span:last-child { color: var(--ink) }
+.lead-numbers { justify-content: flex-end; color: var(--muted); font-size: 15px; gap: 3px 10px; margin-bottom: 6px }
+.lead-numbers b { color: var(--ink); font: italic 500 26px/1.17 var(--f-title) }
+.review-course .tl.with-plot { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; gap: 2px 6px; align-items: center; margin: 0 }
+.with-plot { --plot-h: 88px }
+.with-plot .track { grid-area: 1 / 1 / 2 / -1; height: calc(var(--plot-h) + 21px); margin: 0 0 2px 35px; padding: 0 }
+.with-plot .track input[type=range] { position: absolute; inset: 0 0 auto; width: 100%; height: var(--plot-h); margin: 0; opacity: 0; cursor: ew-resize }
+.with-plot .track input[type=range]::-webkit-slider-runnable-track { height: 100% }
+.with-plot .track input[type=range]::-webkit-slider-thumb { height: 100%; width: 12px; margin: 0 }
+.with-plot .track:has(input:focus-visible) .lead-graph { outline: 2px solid var(--accent); outline-offset: 4px }
+.with-plot .track i { top: calc(var(--plot-h) + 6px) }
+.with-plot .track .band { top: calc(var(--plot-h) + 7px) }
+.with-plot .track .tick { top: calc(var(--plot-h) + 1px); z-index: 1; transform: none }
+.with-plot .mv, .with-plot .jump-field { grid-column: 5; justify-self: end }
+.with-plot .course-compare { justify-self: center; min-height: 28px; font-size: 12.5px }
+.course-choose { width: 100%; padding: 7px 10px; font: 500 13px/1.5 var(--f-ui); color: var(--ink); background: var(--seg-on); border: 1px solid var(--rule-2); border-radius: 7px }
+.course-choose:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.lead-graph { position: absolute; height: var(--plot-h); inset: 0 6px auto; pointer-events: none }
+.lead-graph svg { width: 100%; height: 100%; display: block; overflow: visible }
+.lead-axis { position: absolute; top: -3px; right: calc(100% + 10px); bottom: -3px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 11px; color: var(--muted) }
+.lead-axis > span { display: flex; align-items: center; justify-content: end; gap: 4px }
+.lead-axis > span:not(:nth-child(2))::before, .course-stone {
+  content: ''; display: block; width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--pb);
+  box-shadow: inset 0 0 0 1px var(--rule-2), inset 0 -1px 2px #0002;
+}
+.lead-axis > span:not(:nth-child(2))::before { width: 9px; height: 9px }
+.lead-axis > span:last-child::before, .course-stone.white { background: var(--pw) }
+.lead-rule { position: absolute; inset-block: 0; border-left: 1px solid var(--ink) }
+.lead-dot, .lead-pin { position: absolute; transform: translate(-50%, -50%); width: 11px; height: 11px; border: 2px solid var(--card); border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px var(--ink) }
+.lead-pin { width: 8px; height: 8px; background: var(--seg-on); border-color: var(--accent); box-shadow: none }
+
+.course-peaks, .course-lessons, .course-none, .course-breakdown { margin-top: 9px }
+.review-course :is(.course-peaks, .course-lessons) p { font-size: 12px; color: var(--muted); margin-bottom: 4px }
+.course-peaks > div { display: flex; gap: 3px; background: var(--well); padding: 3px; border-radius: 9px }
+.review-course :is(.course-peaks, .course-lessons) button { padding: 0; cursor: pointer; background: none; border: none; color: var(--ink); font: inherit; font-variant-numeric: tabular-nums }
+.review-course .course-peaks button { flex: 1; border-radius: 7px; display: grid; gap: 1px; padding: 5px 1px }
+.course-peaks button span { font-size: 12px; color: var(--muted); text-wrap: balance }
+.course-peaks button b { font-weight: 600 }
+.review-course .course-peaks button[aria-current] { background: var(--seg-on); color: var(--accent); box-shadow: 0 1px 3px var(--shadow) }
+.review-course .course-lessons button { display: grid; align-items: center; text-align: left; width: 100%; grid-template-columns: 12px auto 1fr auto 15px; gap: 4px 8px; min-height: 38px; padding: 6px 0; border-top: 1px solid var(--rule) }
+.course-lessons b, .course-breakdown b { font-weight: 600 }
+.course-loss { color: var(--accent); white-space: nowrap }
+.review-course :is(.course-peaks, .course-lessons) button:hover, .review-course summary:hover { background: var(--hover) }
+.review-course :is(summary, button):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.review-course :is(.course-lessons, summary) svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--muted) }
+.review-course details { border-top: 1px solid var(--rule) }
+.review-course summary { display: flex; list-style: none; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; cursor: pointer; padding: 9px 0 }
+.review-course summary::-webkit-details-marker { display: none }
+.review-course summary > svg { margin-left: auto }
+.review-course details[open] > summary > svg { transform: rotate(90deg) }
+.course-breakdown summary span:first-child { margin-right: auto }
+.course-breakdown summary b { display: flex; align-items: center; gap: 5px }
+.course-breakdown summary > svg { margin-left: 0 }
+.review-course .course-key { color: var(--muted) }
+.course-key p { margin: 0 0 6px; font-size: 12.5px }
+.review-course .rv-why { margin: 8px 0 0; font-size: 15px }
+@media (max-height: 800px), (max-width: 1050px) {
+  .with-plot { --plot-h: 62px }
+  .review-course .lead-title { padding-top: 3px; font-size: 12px }
+  .review-course .lead-numbers { font-size: 13px; margin-bottom: 1px }
+  .review-course .lead-numbers b { font-size: 21px }
+  .review-course .course-peaks { margin-top: 2px }
+  .review-course .course-peaks button { padding-block: 3px }
+  .review-course .course-peaks p { margin-bottom: 2px }
+}
+@media (forced-colors: active) {
+  .lead-graph svg path { stroke: CanvasText }
+  .lead-graph svg path[stroke="var(--accent)"] { stroke: Highlight }
+  .lead-dot { border-color: Highlight }
+  .course-stone, .lead-axis > span::before { forced-color-adjust: none }
+}

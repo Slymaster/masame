@@ -65,6 +65,7 @@ def exercise(browser, marker):
         expect(page.locator(".note")).to_contain_text("OGS game copy")
         expect(territory).to_be_disabled()
         expect(reviews).to_have_count(0)
+        expect(page.locator(".review-course")).to_have_count(0)
         expect(page.locator(".workspaces button").nth(2)).to_be_disabled()
         page.wait_for_function("""window.__badukMock.calls.filter(c => c.cmd==='ogs_assistance').at(-1)?.args.blocked === true""")
         page.keyboard.press("t")

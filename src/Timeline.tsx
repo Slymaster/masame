@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CatIcon } from './CatIcon'
 import { CATS, type Cat } from './classify'
 import { CAT_COLORS } from './cats'
@@ -12,14 +12,17 @@ import { RecordNotes } from './workspace/RecordNotes'
  * History of the shown line: autoplay, steps, the range with its forks (and a reviewed game's notable moves, `ticks`: a
  * band of notches under the range, the shown move's glyph over it), then the variation links and the node's comment.
  */
-export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks, readNotes }: {
+export interface Plot { graphic: ReactNode; valueText: string; name: string; action?: ReactNode }
+export interface TimelineProps {
+  plot?: Plot
   readNotes?: boolean
   g: Game; floor: number; go: (i: number) => void; auto: boolean; toggleAuto: () => void; live: boolean; relocate: (f: (g: Game) => void) => void
   ticks?: { at: number; cat: Cat; label: string }[]
-}) {
+}
+export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks, readNotes, plot }: TimelineProps) {
   const fork = g.fork, comment = g.nodes[g.cursor].data.C?.[0]
   return <>
-    <MoveTrack g={g} floor={floor} go={go} auto={auto} toggleAuto={toggleAuto} live={live} ticks={ticks} />
+    <MoveTrack g={g} floor={floor} go={go} auto={auto} toggleAuto={toggleAuto} live={live} ticks={ticks} plot={plot} />
     {(fork || !g.onMain) && (
       <p className="vars">
         {fork && <button className="link" onClick={() => relocate(x => x.switchVariation(1))} title="↑ ↓">{t.variation(fork.k, fork.n)}</button>}
@@ -30,7 +33,8 @@ export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks
   </>
 }
 
-export function MoveTrack({ g, floor = 0, go, auto, toggleAuto, live, ticks, label = t.history }: {
+export function MoveTrack({ g, floor = 0, go, auto, toggleAuto, live, ticks, label = t.history, plot }: {
+  plot?: Plot
   g: Game; floor?: number; go: (i: number) => void; auto?: boolean; toggleAuto?: () => void; live?: boolean
   ticks?: { at: number; cat: Cat; label: string }[]; label?: string
 }) {
@@ -50,14 +54,15 @@ export function MoveTrack({ g, floor = 0, go, auto, toggleAuto, live, ticks, lab
     const k = (d > 0 ? ticks!.find(k => k.at > g.cursor) : [...ticks!].reverse().find(k => k.at < g.cursor)) ?? (wrap ? ticks![0] : undefined)
     if (k) go(k.at)
   }
-  return <div className="tl" data-empty={total === floor || undefined}>
+  return <div className={plot ? 'tl with-plot' : 'tl'} data-empty={total === floor || undefined}>
     {toggleAuto && <button className="chev" aria-pressed={auto} onClick={toggleAuto} disabled={live || total === floor} aria-label={t.autoplay} title={`${t.autoplay} (${t.space})`}>
       <Icon name={auto ? 'pause' : 'play'} />
     </button>}
     <button className="chev" onClick={() => go(g.cursor - 1)} disabled={g.cursor <= floor} aria-label={t.prev} title={`${t.prev} (←)`}><Icon name="chevron-left" /></button>
     <span className={`track${ticks?.length ? ' ticked' : ''}`}>
-      <input type="range" min={floor} max={total} value={g.cursor} onChange={e => go(+e.target.value)} aria-label={label}
-        aria-valuetext={t.move(g.moveNumber())} style={{ '--n': total - floor, '--played': `${100 * (g.cursor - floor) / Math.max(1, total - floor)}%` } as React.CSSProperties} />
+      {plot?.graphic}
+      <input type="range" min={floor} max={total} value={g.cursor} onChange={e => go(+e.target.value)} aria-label={plot?.name ?? label}
+        aria-valuetext={plot?.valueText ?? t.move(g.moveNumber())} style={{ '--n': total - floor, '--played': `${100 * (g.cursor - floor) / Math.max(1, total - floor)}%` } as React.CSSProperties} />
       {!!ticks?.length && <button className="band" onClick={band} aria-label={t.notableMoves} title={t.notableMoves}
         onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); step(e.key === 'ArrowLeft' ? -1 : 1) } }}>
         {notches.map(k => <b key={k.at} aria-current={k === cur || undefined}
@@ -67,6 +72,7 @@ export function MoveTrack({ g, floor = 0, go, auto, toggleAuto, live, ticks, lab
       {cur && <span className="tick" style={{ left: at(cur.at) }}><CatIcon cat={cur.cat} size={16} title={cur.label} /></span>}
     </span>
     <button className="chev" onClick={() => go(g.cursor + 1)} disabled={g.cursor === total} aria-label={t.next} title={`${t.next} (→)`}><Icon name="chevron-right" /></button>
+    {plot?.action}
     <MoveNumber g={g} floor={floor} go={go} />
   </div>
 }
