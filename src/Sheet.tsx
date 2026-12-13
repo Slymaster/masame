@@ -24,6 +24,11 @@ export function Sheet({ title, onClose, onEscape, opener, focus, preview, headin
         target.scrollIntoView({ block: 'nearest' })
       }
     }
+    return () => { opener?.focus() } // after the commit that drops .stage's inert
+  }, [opener, focus])
+  // A lazy sheet can paint before passive effects run. Handle even the first
+  // Escape or Tab, while leaving focus restoration until the opener is usable.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') { e.stopPropagation(); close.current(); return }
@@ -39,8 +44,8 @@ export function Sheet({ title, onClose, onEscape, opener, focus, preview, headin
       }
     }
     addEventListener('keydown', onKey, true)
-    return () => { removeEventListener('keydown', onKey, true); opener?.focus() } // runs after the commit that drops .stage's inert
-  }, [opener, focus])
+    return () => removeEventListener('keydown', onKey, true)
+  }, [])
   return (
     <div className={preview ? 'sheet-back studio-back' : 'sheet-back'} onClick={onClose}>
       <aside className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} onClick={e => e.stopPropagation()}>

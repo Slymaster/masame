@@ -115,7 +115,24 @@ def exercise(browser, url, online):
         expect(page.locator(".share-record")).to_contain_text("Copy the OGS link")
         assert page.evaluate("window.checks.sockets") == 1
     else:
-        page.get_by_role("button", name="Share", exact=True).click()
+        # Escape on the first commit of a lazy sheet, before passive focus effects.
+        # Keep the real keyboard check below on the subsequent opening.
+        share = page.get_by_role("button", name="Share", exact=True)
+        page.evaluate("""() => {
+          window.checks.appeared = false
+          const mounted = new MutationObserver(() => {
+            if (!document.querySelector('.share-board')) return
+            mounted.disconnect()
+            window.checks.appeared = true
+            window.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',cancelable:true}))
+          })
+          mounted.observe(document.body, {childList:true, subtree:true})
+        }""")
+        share.press("Enter")
+        page.wait_for_function("window.checks.appeared")
+        expect(page.locator(".share-board")).to_have_count(0)
+        expect(share).to_be_focused()
+        share.click()
         expect(page.locator(".share-board")).to_be_visible()
         page.keyboard.press("Escape")
         expect(page.locator(".share-board")).to_have_count(0)
