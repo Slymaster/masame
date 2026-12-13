@@ -23,7 +23,7 @@ export function UpdatePanel({ version, status, check, install, automatic, toggle
     if (status.s === 'error') retry.current?.focus()
   }, [status.s])
   return (
-    <section className="update-panel" aria-label={t.updates}>
+    <section className="update-panel" tabIndex={-1} aria-label={t.updates}>
       <div className="lab"><span>{t.updates}</span><span>{app}</span></div>
       <div className="opts">
         <div aria-live="polite" aria-atomic="true">

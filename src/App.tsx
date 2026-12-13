@@ -1,5 +1,5 @@
 import { ProgressBar } from './ProgressBar'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { Help, Shortcuts } from './workspace/Help'
 import { Atelier, thumb } from './workspace/Atelier'
 import { Camera } from './workspace/Camera'
@@ -90,6 +90,9 @@ import { loadStones, lockedSets, patina, saveStones, statsOf, toAnnounce, unlock
 import { COUNTS, countStep, handStep, HAND } from './today/ritual'
 import { useEditor } from './editor/useEditor'
 import { Kifu } from './KifuPage'
+import type { Actions as Destinations, Line as SearchLine } from './workspace/finder'
+
+const QuickFind = lazy(() => import('./workspace/QuickFind'))
 
 // free analysis: a near-instant read, then one that sharpens it
 const QUICK = { maxVisits: 80, overrideSettings: { maxTime: 0.3 } }, DEEP = { maxVisits: 800, overrideSettings: { maxTime: 2.5 } }
@@ -319,8 +322,15 @@ export function App() {
   const [firstPlay] = useState(settings.opponent === 'ai')
   const [settingsPage, setSettingsPage] = useState<'general' | 'data' | 'help'>('general')
   const [atelierBack, setAtelierBack] = useState(false)
+  const [finding, setFinding] = useState(false)
+  const [fromUpdates, setFromUpdates] = useState(false)
+  const findLabel = (fr ? 'Aller à…' : 'Go to…') + ' · ' + shortcut('K')
   const [sheet, setSheet] = useState<'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
   const previewing = sheet === 'atelier'
+  useEffect(() => {
+    if (sheet !== 'settings') setFromUpdates(false)
+    if (sheet !== null) setFinding(false)
+  }, [sheet])
   // the control a sheet returns focus to (WebKit doesn't focus clicked buttons), kept when one sheet opens another
   const opener = useRef<HTMLElement | null>(null), netsFrom = useRef<'settings' | 'game' | 'welcome' | null>(null)
   const openSheet = (s: NonNullable<typeof sheet>) => (e: React.MouseEvent<HTMLElement>) => {
@@ -1302,6 +1312,7 @@ export function App() {
     setSheet(s)
   }
   const openLearn = () => { storeTab('today'); door('learn') }
+  const openFinder = () => { setHeld(false); setAuto(null); setFinding(true) }
   // The commands registry: the macOS menu bar's items run these by id (src/menu.ts lists every id, menu.rs the items);
   // an id is enabled in the bar only when it is here and src/menu.ts's rule allows it now.
   const commands: Record<string, () => void> = {
@@ -1312,7 +1323,7 @@ export function App() {
     camera: () => set('camera', settings.camera === 'study' ? 'contemplation' : 'study'),
   }
   // a focused range keeps the shortcuts: its arrows/Home/End go through goTo (preventDefault: no second native step)
-  const blocked = (target: EventTarget | null) => !!document.querySelector('dialog[open]') || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target instanceof HTMLInputElement && target.type !== 'range' || sheet !== null
+  const blocked = (target: EventTarget | null) => finding || !!document.querySelector('dialog[open]') || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target instanceof HTMLInputElement && target.type !== 'range' || sheet !== null
   const onMenu = useRef((_: string) => {})
   onMenu.current = id => { if (silent) { setSilent(false); return }; if (!blocked(document.activeElement) && Object.hasOwn(commands, id)) commands[id]() }
   useEffect(() => {
@@ -1324,6 +1335,7 @@ export function App() {
   const openFrom = useRef((_: () => Promise<string | null>) => {})
   openFrom.current = async read => {
     if (inUpdate(upd)) return
+    setFinding(false)
     setSheet(null)
     try { // read and checked before open() abandons anything: a stray file mustn't cancel an OGS search or challenge
       const text = await read()
@@ -1402,6 +1414,11 @@ export function App() {
         }
       }
       if (blocked(e.target)) return
+      if (!isMobile && !e.altKey && !e.shiftKey && (isMac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        if (!e.repeat) openFinder()
+        return
+      }
       if (e.altKey && /^Digit[1-4]$/.test(e.code)) { e.preventDefault(); activity(Number(e.code.slice(-1)) - 1); return }
       if (e.key.toLowerCase() === 'q' && !e.altKey && !e.ctrlKey && !e.metaKey && canRest && !e.repeat) {
         e.preventDefault(); setHeld(false); setSilent(true); return
@@ -1601,8 +1618,9 @@ export function App() {
   const re = outcome?.re ?? recorded ?? '' // "B+R", "W+4.5", "0"; a game opened with its result reads it
   const res = readResult(re) // the caption's card reads the result from RE
   const resignation = re.endsWith('+R'), timeout = re.endsWith('+T'), countingOpen = !!final && !result
-  const canWheelBrowse = !live && !sheet && !joining && !thinking && !reading && !countingOpen && !externalCount &&
+  const canSeek = !live && !sheet && !joining && !thinking && !reading &&
     (!!review || !unfinished(game)) && shown.moves.length > floor
+  const canWheelBrowse = canSeek && !countingOpen && !externalCount
   // the count, shown while counting and, once validated, at every cursor position (scored on the final board)
   const end = game.boards.at(-1)!
   const count = counting?.game === game && (countingOpen || (!!re && !resignation && !timeout))
@@ -1666,6 +1684,41 @@ export function App() {
     { key: 'count', empty: ct.median === null, title: t.countSection, body: <p className="say">{ct.median === null ? t.countNoneYet : t.countMedian(ct.median, ct.n)}</p> },
     { key: 'letter', title: t.letterSection, body: <MonthLetters played={ex.games} ranks={ranks.p.games} /> },
   ]
+  // The finder only sees the branch being read. It never indexes a live opponent's moves or an exercise solution.
+  const findLine = (): SearchLine | null => {
+    if (workLocked) return null
+    if (panel === 'study' && ws.navigable && ws.document) {
+      const g = ws.document
+      return g.moves.length ? { game: g, go: i => ws.browse(i - g.cursor) } : null
+    }
+    if (!canSeek || review && !browsing || countingOpen && !openedFiles.current.has(game)) return null
+    return { game: shown, go: goTo }
+  }
+  const destinations = (): Destinations => {
+    const general = () => { door('settings'); setSettingsPage('general') }
+    const available: Destinations = {
+      games: () => door('games'), game: () => door('game'), studio: () => door('atelier'),
+      free: () => applyLook({ renderer: '3d', camera: 'contemplation' }),
+      fixed: () => applyLook({ renderer: '3d', camera: 'study' }), flat: () => applyLook({ renderer: '2d' }),
+      reset: renderer === '3d' ? resetCamera : undefined,
+      silent: canRest ? () => setSilent(true) : undefined,
+      settings: general, help: () => { door('settings'); setSettingsPage('help') },
+      profile: () => { door('settings'); setSettingsPage('data') },
+      models: inTauri() ? () => door('nets') : undefined,
+      updates: inTauri() ? () => { general(); setFromUpdates(true) } : undefined,
+    }
+    if (!workLocked && !review && !panel) {
+      available.today = openLearn
+      available.guide = () => ws.start('guide')
+      available.journal = () => { storeTab('progress'); door('learn') }
+    }
+    if (!workLocked && !review && !ws.busy && (!panel || panel === 'study' || panel === 'compare')) {
+      if (panel !== 'study') available.study = () => activity(1)
+      if (panel !== 'compare') available.compare = () => activity(2)
+      if (enabled.save) available.share = () => door('share')
+    }
+    return available
+  }
   const openedFile = openedFiles.current.has(game)
   const welcome = !workLocked && !review && !panel && !playingLocal && !result && !online && !bot && !clock &&
     !openedFile && !positions.current.has(game) && !isLocal(game) && !library.idOf(game) && !game.moves.length
@@ -1760,6 +1813,9 @@ export function App() {
             {!panelHidden && <>
               <span className="seal" aria-hidden="true">柾</span>
               <h1>Masame</h1>
+              {!isMobile && <button className="icon find-trigger" aria-label={findLabel} title={findLabel}
+                aria-haspopup="dialog" aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+                onClick={e => { e.currentTarget.focus({ preventScroll: true }); openFinder() }}><Icon name="search" /></button>}
               {/* display: contents on the desktop; the tab bar on phones, where the open sheet's door is the current tab */}
               <nav className="doors">
                 {([['game', 'play', 'plus', null], ['learn', 'learn', 'book', 'D'], ['games', 'games', 'library', 'B'], ['settings', 'settings', 'adjustments', null]] as const).map(([s, d, icon, key]) => {
@@ -1904,6 +1960,9 @@ export function App() {
         </aside>
       </main>
 
+      {!isMobile && finding && !sheet && <Suspense fallback={null}>
+        <QuickFind actions={destinations()} line={findLine()} close={() => setFinding(false)} />
+      </Suspense>}
       {sheet === 'game' && (
         <Sheet title={t.doors.play} onClose={closeSheet} opener={opener.current}
           focus={netsFrom.current === 'game' ? (canPlayAI ? '.opts > .seg [aria-checked=true]:enabled' : '[data-setup]') : undefined}>
@@ -1980,7 +2039,7 @@ export function App() {
 
       {sheet === 'settings' && (
         <Sheet title={t.settings} onClose={closeSheet} opener={opener.current}
-          focus={netsFrom.current === 'settings' ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
+          focus={fromUpdates ? '.update-panel' : netsFrom.current === 'settings' ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
           page={settingsPage}
           heading={!isMobile && <Seg label={t.settings} value={settingsPage} set={setSettingsPage}
             options={[['general', fr ? 'Général' : 'General'], ['data', fr ? 'Moteur et profil' : 'Engine and profile'], ['help', fr ? 'Aide' : 'Help']]} />}>

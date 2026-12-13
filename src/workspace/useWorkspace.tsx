@@ -125,7 +125,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     edit(s => { const r = s.play(v); ok = r === 'ok'; if (!ok) say(pick(t.refused, r) ?? '') })
     return ok
   }
-  const none = { open: false, document: null, start, close, play: unavailable, step, save, browse, busy: false,
+  const none = { open: false, navigable: false, document: null, start, close, play: unavailable, step, save, browse, busy: false,
     board: null, keys: null, info: null, note: null, body: null, acts: null, links: [] as [string, string, () => void][] }
   if (!open || !g) return none
   const displayed = isGuide ? guide!.displayed : preview?.game ?? g
@@ -140,7 +140,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     arrowleft: isGuide ? noop : () => browse(-1), arrowright: isGuide ? noop : () => browse(1),
     arrowup: isGuide ? noop : () => variation(-1), arrowdown: isGuide ? noop : () => variation(1),
     home: isGuide ? noop : () => browse(-g.cursor), end: isGuide ? noop : () => browse(g.moves.length), ' ': undefined }
-  const common = { ...none, open: true, document: g, play, busy, board, info: g.info, keys, note: msg }
+  const common = { ...none, open: true, navigable: !pending && !busy, document: g, play, busy, board, info: g.info, keys, note: msg }
   const back = <button className="act" onClick={close}>{t.backToGame}</button>
   if (isGuide && guide) {
     const body = <FirstStepsPanel guide={guide} feedback={msg} pass={() => play(null)} start={onStart}

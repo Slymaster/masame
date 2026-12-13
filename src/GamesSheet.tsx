@@ -10,6 +10,7 @@ import * as ogs from './ogs'
 import { isMobile, shortcut } from './platform' // OGS on phones: v1.1
 import { rankName } from './rank'
 import { Seg } from './Seg'
+import { searchText } from './searchText'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { LibraryPreview } from './workspace/LibraryPreview'
@@ -38,9 +39,6 @@ const SOURCES: Record<Exclude<Filter, 'all'>, Source[]> = { ai: ['ai'], ogs: ['o
 export const named = (e: Entry, p: Entry['black']) => e.source !== 'ai' ? p : { ...p, name: e.era ? t.masterOf(e.era) : p.rank ? t.botName(p.rank) : p.name }
 export const opponents = (e: Entry) => (e.me === 1 ? [named(e, e.white)] : e.me === -1 ? [named(e, e.black)] : [e.black, e.white])
 interface Criteria { favorite?: boolean; size?: number; status?: 'reviewed' | 'unfinished' }
-// Fold case, width and Latin accents. Keep e.g. Japanese dakuten meaningful.
-const searchText = (s: string) => s.trim().replace(/\s+/gu, ' ').normalize('NFKD').toLowerCase()
-  .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC')
 /** Use just the local index. A review with zero key moments still counts as a review. */
 export function filtered(xs: Entry[], f: Filter, q: string, by: Criteria = {}): Entry[] {
   const s = searchText(q)

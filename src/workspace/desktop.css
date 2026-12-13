@@ -6,9 +6,12 @@
     gap: clamp(24px, 3vw, 60px);
   }
   .desktop.stage:has(.workspaces) .card:not(.off) { width: var(--sidebar); zoom: var(--desk-scale) }
-  .desktop .brand { gap: 4px; margin-bottom: 3px }
-  .desktop .brand h1 { font-size: 27px; letter-spacing: -.02em }
-  .desktop .desk-brand .door { width: 32px; height: 34px }
+  .desktop .brand { gap: 2px; margin-bottom: 3px }
+  .desktop .brand h1 { font-size: 25px; letter-spacing: -.02em }
+  .desktop .desk-brand .panel-toggle { margin-left: 0 }
+  .desktop .desk-brand .seal { margin-right: 4px }
+  .desktop .find-trigger { height: 34px }
+  .desktop .desk-brand .door { width: 31px; height: 34px }
   .desktop .desk-brand .door:hover { background: var(--hover); color: var(--accent) }
   .desktop .workspaces { margin-block: 9px 1px; gap: 0 }
   .desktop .workspaces button { font-size: 12.5px; padding: 10px 2px; transition: border-color .16s, color .16s }

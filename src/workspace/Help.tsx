@@ -25,6 +25,8 @@ export function Help() {
     <details><summary>{fr ? 'Explorer la caméra et les variantes' : 'Explore the camera and variations'}</summary>
       <p className="quiet">{fr ? 'En caméra libre, maintiens le bouton droit pour tourner et ajoute Maj pour déplacer le cadrage. Dans l’Atelier, le bouton gauche fonctionne aussi. Enregistre ta vue dans Mes ateliers.' :
         'In Free camera, right-drag to turn and add Shift to pan. In the Workshop you can also left-drag. Save the view in My workshops.'}</p>
+      <p className="quiet">{fr ? `Avec ${shortcut('K')}, cherche un outil, un numéro de coup ou une intersection comme D5. Essaie aussi « prises », « notes » ou « passes ». Les flèches parcourent les aperçus de la branche ouverte.` :
+        `Use ${shortcut('K')} to find a tool, move number or point such as D5. Try “captures”, “notes” or “passes” too. Use the arrow keys to preview positions on this branch.`}</p>
       <p className="quiet">{fr ? 'Clique sur le numéro du coup pour t’y rendre. Dans l’arbre, les flèches parcourent les variantes et Entrée affiche la position.' :
         'Click the move number to jump. In the tree, use the arrows to browse variations and Enter to show the position.'}</p>
       <p className="quiet">{fr ? 'Côte à côte, les cercles marquent les différences. Survole une pierre pour repérer les libertés du groupe sur chaque goban.' :
@@ -52,6 +54,7 @@ export function Shortcuts() {
       [shortcut('Z'), f.undo], [shortcut('N'), f.newGame], [shortcut('O'), f.open], [shortcut('S'), f.save],
     ]],
     [fr ? 'Navigation' : 'Navigation', [
+      [shortcut('K'), fr ? 'Aller à un outil, un coup ou une intersection' : 'Go to a tool, move or point'],
       ['Alt + 1…4', fr ? 'Changer d’activité' : 'Switch activity'], ['H', f.panel], [shortcut('\\'), f.panel],
       ['J', f.joseki], ['E', f.exercises], ['D', f.today], ['B', f.games],
     ]],

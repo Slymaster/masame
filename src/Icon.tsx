@@ -1,5 +1,6 @@
 // Line icons (24-unit grid, drawn in currentColor), after Tabler's shapes.
 const ICONS = {
+  search: <><circle cx="10.5" cy="10.5" r="6.8" /><path d="M16 16l5 5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   adjustments: <><circle cx="14" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="17" cy="18" r="2" /><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h11M19 18h1" /></>,
   eye: <><circle cx="12" cy="12" r="2.5" /><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" /></>,

@@ -93,6 +93,13 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Sur un profil neuf, ouvrir Progrès puis Choisir un exercice. Le focus revient sur la première activité visible. Une file vide n’affiche aucune coche et n’attribue aucune journée de rituel à elle seule. Vérifier les liens vers les réseaux et la bibliothèque depuis un exercice vide. Fermer le panneau avec Échap et retrouver le bouton d’origine.
 - Dans un mois sans partie, faire deux essais de lecture le même jour. Le journal distingue les deux essais et la lettre indique un jour de pratique. Vérifier l’image exportée et le passage à un mois vide. Les résultats futurs et les activités inconnues ne comptent pas.
 
+### Rechercher un outil ou un coup
+
+- Sur ordinateur, ouvrir la loupe à la souris puis avec ⌘K sur Mac ou Ctrl+K ailleurs. Les raccourcis du goban doivent rester inactifs pendant la frappe. Échap ferme la recherche et rend le focus à la commande initiale. Aucune ouverture depuis la saisie d’un commentaire, une autre fenêtre de dialogue ou un téléphone.
+- Chercher « contemplation », « caméra libre », « mise a jour » et « notes ». Une destination indisponible ne doit pas pouvoir être activée. La destination de mise à jour ouvre les réglages sans lancer de recherche ni d’installation.
+- Ouvrir un SGF avec passes, commentaires, retraits de pierres et variantes. Chercher un numéro, puis une intersection jouée plusieurs fois. Les flèches changent le diagramme sans déplacer le curseur de la partie. Entrée doit atteindre le bon nœud. Les commentaires ne comptent pas comme des coups, les passes comptent. La numérotation saute la colonne I.
+- Refaire avec « prises », « passes » et « notes », y compris dans un brouillon d’étude. Une suppression de pierre par AE ne doit pas devenir une capture. Sur une partie OGS protégée, aucun aperçu de position, accès à l’étude ou appel à KataGo par la recherche.
+
 ### Mettre à jour depuis les Réglages
 
 - Sur un profil isolé, vérifier la version installée puis la version proposée. Couper la recherche quotidienne et relancer. Une recherche à la demande doit rester possible. Une recherche, même positive, ne déclenche aucun téléchargement du paquet.

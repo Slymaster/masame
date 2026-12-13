@@ -1,0 +1,57 @@
+.quick-find {
+  margin: min(10vh, 5em) auto auto; padding: 0; width: min(37em, 94vw); max-height: 86vh;
+  border: 1px solid var(--rule); border-radius: 16px; color: var(--ink); background: var(--sheet);
+  box-shadow: 0 20px 70px var(--shadow); font: 500 calc(15px * var(--ui-scale, 1))/1.4 var(--f-ui);
+  font-variant-numeric: tabular-nums; container-type: inline-size;
+}
+.quick-find::backdrop { background: rgba(20, 15, 8, .42) }
+.quick-box { padding: 1.15em 1.4em 0; display: flex; flex-direction: column; max-height: calc(86vh - 3px) }
+.quick-box header, .quick-box footer { display: flex; justify-content: space-between; align-items: center; gap: .8em }
+.quick-box h2 { font: italic 500 2em/1.05 var(--f-title) }
+.quick-box header button { background: none; border: none; border-radius: 50%; color: var(--muted); width: 1.7em; height: 1.7em; cursor: pointer; font: 400 1.4em/1 var(--f-ui) }
+.quick-box header button:hover { background: var(--hover); color: var(--accent) }
+.quick-box header button:focus-visible { outline: 2px solid var(--accent) }
+.quick-box svg:not(.lib-diagram) { display: block; width: 1.23em; height: 1.23em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; flex: none }
+.quick-box .stone { width: 1.15em; height: 1.15em; border-radius: 50%; background: var(--stone-b); box-shadow: 0 1px 3px var(--shadow), 0 0 0 1px var(--rule-2) }
+.quick-box .stone.w { background: var(--stone-w) }
+.quick-field { display: flex; align-items: center; gap: .65em; margin-top: .9em; padding: .72em .85em; background: var(--seg-on); border: 1px solid var(--rule-2); border-radius: 10px; color: var(--muted) }
+.quick-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--accent) }
+.quick-field input { font: inherit; min-width: 0; flex: 1; padding: 0; color: var(--ink); outline: none; border: none; background: none; user-select: text }
+.quick-field input::placeholder { color: var(--muted); opacity: 1 }
+.quick-hint { font-size: .84em; color: var(--muted); padding-block: .72em 1em; text-wrap: pretty }
+.quick-results { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr) }
+.quick-results.with-position { grid-template-columns: minmax(0, 1fr) min(40%, 29vh); gap: 1.25em }
+.quick-results figure { min-height: 0; overflow: hidden; border-radius: 4px; padding-bottom: 3px }
+.quick-results .lib-diagram { display: block; width: 100%; max-height: 100%; aspect-ratio: 1; margin-inline: auto }
+.quick-results figcaption { font-size: .82em; color: var(--muted); padding-top: .7em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.quick-box .with-position [role=option] { grid-template-columns: 1.3em minmax(0, 1fr) auto; gap: .12em .65em; min-height: 3.7em }
+.quick-box .with-position [role=option] > :first-child { grid-row: 1 / 3 }
+.quick-box .with-position [role=option] small { grid-column: 2; grid-row: 2; overflow-wrap: anywhere }
+.quick-box .with-position [role=option] svg:last-child { grid-column: 3; grid-row: 1 / 3 }
+.quick-box [role=listbox] { margin-inline: -.5em; overflow-y: auto; overscroll-behavior: contain; max-height: 22.5em; min-height: 0; scrollbar-width: thin }
+.quick-box [role=option] {
+  display: grid; grid-template-columns: 1.3em minmax(0, 1fr) max-content 3.8em; align-items: center; gap: .8em;
+  padding: .59em .7em; border-radius: 8px; color: var(--muted); min-height: 3.1em; cursor: pointer;
+}
+.quick-box [role=option]:hover { background: var(--well) }
+.quick-box [role=option][aria-selected=true] { color: var(--accent); background: var(--hover); box-shadow: inset 3px 0 var(--accent) }
+.quick-title { color: var(--ink); overflow-wrap: anywhere }
+.quick-box [aria-selected=true] .quick-title { font-weight: 650; color: var(--accent) }
+.quick-box [role=option] small { font-size: .81em }
+.quick-box [role=option] kbd, .quick-box [role=option] svg:last-child { justify-self: end; font-size: .82em }
+.quick-box [role=option] kbd { font-family: var(--f-ui); line-height: 1.4; color: inherit }
+.quick-box footer { margin-top: .9em; padding: 1em 0 1.2em; border-top: 1px solid var(--rule); color: var(--muted); font-size: .83em }
+@container (max-width: 30em) {
+  .quick-box { padding: .8em .85em 0 }
+  .quick-box [role=option] { grid-template-columns: 1.3em 1fr auto; column-gap: .55em; row-gap: .14em }
+  .quick-box [role=option] > :first-child { grid-row: 1 / 3 }
+  .quick-box [role=option] small { grid-column: 2; grid-row: 2 }
+  .quick-box [role=option] > :last-child { grid-column: 3; grid-row: 1 / 3 }
+}
+@media (max-height: 525px) {
+  .quick-find { margin-top: 4vh; max-height: 92vh }
+  .quick-box { max-height: calc(92vh - 3px); padding-top: .6em }
+  .quick-box h2 { font-size: 1.4em }
+  .quick-field { margin-top: .3em; padding-block: .4em }
+  .quick-box footer, .quick-hint { padding-block: .45em }
+}
