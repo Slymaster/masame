@@ -175,6 +175,17 @@ export const en = {
   kifuVsAi: 'Masame, against the AI', kifuSaved: 'Kifu saved.', kifuFailed: (m: string) => `Couldn’t save the kifu. ${m}`,
   kifuDiagram: (a: number, b: number) => (b < a ? 'Diagram of the position' : `Diagram, moves ${a} to ${b}`),
   learnTabs: { today: 'Today', progress: 'Progress' }, learnTabsLabel: 'Learn',
+  learnHome: {
+    noQueue: 'No reviews are due. Choose any activity below.',
+    ritual: 'Daily practice', upToDate: 'Nothing to review', library: 'Choose an activity', personal: 'From your games',
+    guided: 'Count on 9 × 9', practice: 'Choose an exercise', resume: (title: string) => `Resume · ${title}`,
+    figures: 'How is progress measured?', start: 'Your practice journal',
+    intro: 'After your first graded exercise, you’ll find your sessions here, day by day.',
+    fresh: (n: number) => f.plural(n, 'new', 'new'), due: (n: number) => `${f.num(n)} to review`,
+    ready: 'Up to date', fromGames: 'After a review',
+    exercises: 'Better move', tsumego: 'Life and death',
+    reviewed: 'Estimate the score', learnCount: 'Three guided positions',
+  },
   decksLab: 'Your decks', deckCount: (due: number, fresh: number) => `${f.num(due)} to review · ${f.num(fresh)} new`,
   decks: { exercises: 'Exercises from your games', joseki: 'Joseki', fuseki: 'Fuseki' },
   deckPhrases: { exercises: 'find better', joseki: 'explore, practise, programme', fuseki: 'the opening, up to twelve moves' },
@@ -377,6 +388,7 @@ export const en = {
   // the monthly letter (Learn › Progress, src/letter.ts): one sentence per fact, in Masame's voice, no praise
   letterSection: 'The letter of the month',
   letter: {
+    practice: (n: number) => `Your journal records ${f.plural(n, 'day', 'days')} of practice.`,
     title: (y: number, m: number) => new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(y, m, 1)),
     soFar: 'so far', nothing: 'Nothing this month.',
     played: (p: { ai: number; ogs: number; two: number; position: number }) => {
@@ -567,7 +579,7 @@ export const en = {
   postcardSaved: 'Postcard saved.', postcardNotReady: 'the board isn’t drawn yet', postcardFailed: (m: string) => `Couldn’t save the postcard: ${m}`,
   // counting (C1): who leads in a position of your reviewed games, and by how much
   countExamples: {
-    title: 'Counting practice', short: 'Three guided counts on 9 × 9', open: 'Try the 9 × 9 examples', games: 'Back to my positions',
+    title: 'Counting practice', open: 'Try the 9 × 9 examples', games: 'Back to my positions',
     ideas: ['Neutral points', 'Prisoners', 'Komi'], question: 'Who wins and by how much?',
     territory: 'Territory', prisoners: 'Prisoners', komi: 'Komi', total: 'Total', number: f.num,
     result: (lead: number) => lead === 0 ? 'Draw' : `${color(Math.sign(lead))} +${f.num(Math.abs(lead))}`,

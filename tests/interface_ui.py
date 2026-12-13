@@ -280,6 +280,61 @@ def panels(browser):
     finish(page, errors)
 
 
+def practice_home(browser):
+    for has_net in [False, True]:
+        page, errors = launch(browser, network=has_net, strict=True)
+        old = board(page)
+        page.keyboard.press("d")
+        sheet = page.get_by_role("dialog", name="Learn", exact=True)
+        expect(sheet.locator(".td-rail .cur")).to_contain_text("Joseki")
+        expect(sheet.locator(".td-rail .done")).to_have_count(0)
+        expect(sheet.locator(".td .btn")).to_have_text("Start")
+        if has_net:
+            expect(sheet.locator(".td-rail .empty")).to_have_text("–ExercisesNothing to review")
+            expect(sheet.locator(".activity-list")).to_contain_text("After a review")
+        fits(page, ".activity-list, .activity-list button, .practice-time, .td-rail li")
+        sheet.get_by_role("radio", name="10 min").click()
+        expect(sheet.locator(".td")).to_have_count(0)
+        expect(sheet.get_by_role("button", name="Count on 9 × 9")).to_be_enabled()
+        sheet.get_by_role("radio", name="Progress", exact=True).click()
+        expect(sheet.locator(".journal-start")).to_be_visible()
+        expect(sheet.locator(".practice-log")).to_have_count(0)
+        sheet.get_by_role("button", name="Choose an exercise").click()
+        entry = sheet.locator(".deck-row").first
+        expect(entry).to_be_focused()
+        expect(entry).to_be_in_viewport(ratio=0.98)
+        sheet.locator(".deck-row").filter(has_text="Life and death").click()
+        cta = page.locator(".ex .btn.accent")
+        expect(cta).to_have_text("My games" if has_net else "Networks…")
+        destination = page.get_by_role("dialog", name="My games" if has_net else "Networks", exact=True)
+        cta.click()
+        expect(destination).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(cta).to_be_focused()
+        page.keyboard.press("Escape")
+        assert board(page) == old
+        assert page.evaluate("localStorage.getItem('masame.journal')") is None
+        assert not page.evaluate("window.__badukMock.calls.some(c => c.cmd === 'engine_analyze' || c.cmd === 'networks_download')")
+        finish(page, errors)
+
+
+def practice_month(browser):
+    page, errors = launch(browser, lang="fr", network=False, strict=True)
+    # A month of training without a single game still has content. Both failed attempts are on the same day.
+    page.evaluate("""() => localStorage.setItem('masame.journal', JSON.stringify({v:1, events:[
+        {k:'exercise',ok:false,t:Date.now()},{k:'exercise',ok:false,t:Date.now()},
+        {k:'joseki',id:'future',ok:true,t:Date.now()+3600000}]}))""")
+    page.keyboard.press("d")
+    page.get_by_role("radio", name="Progrès", exact=True).click()
+    expect(page.locator(".practice-log tbody tr")).to_have_count(1)
+    expect(page.locator(".letter p")).to_have_text(["Ton journal compte 1 jour de pratique."])
+    expect(page.locator(".journal-start")).to_have_count(0)
+    page.locator(".practice-help summary").click()
+    expect(page.locator(".practice-help .progress")).to_have_count(3)
+    expect(page.locator(".practice-help .progress").first).to_be_visible()
+    finish(page, errors)
+
+
 def practice_log(browser):
     for lang in ("fr", "en"):
         page, errors = launch(browser, lang=lang)
@@ -729,7 +784,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, guided_counts_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_log, workshop, library, keep_file, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, guided_counts_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

@@ -44,6 +44,7 @@ describe('the facts of a month', () => {
       joseki: 2, fuseki: 1, // j1 was learned in September; j2 failed first, then came right
       tsumego: 2, // t1 twice is one problem
       counting: { n: 3, err: 3 },
+      practiceDays: 8,
       ritual: { days: 5, run: 3 },
     })
   })
@@ -57,9 +58,24 @@ describe('the facts of a month', () => {
     expect(letterLines(f, fr)).toEqual(['Rien ce mois-ci.'])
     expect(letterLines(f, en)).toEqual(['Nothing this month.'])
   })
-  it('a month without a game says only so, whatever else it held', () => {
+  it('reports actual practice even in a month with no recorded games', () => {
     const quiet: Sources = { entries: [], played: [], ranks: [], counts: [{ t: at(2), err: 2 }], journal: [ev(at(6), 'tsumego', true, 't1'), ev(at(2, 9, 21), 'ritual', true)] }
-    expect(letterLines(monthFacts(2026, 9, quiet), fr)).toEqual(['Rien ce mois-ci.'])
+    const result = letterLines(monthFacts(2026, 9, quiet), fr)
+    expect(result).toEqual([fr.letter.practice(2), fr.letter.tsumego(1), fr.letter.counting(1, 2), fr.letter.ritual(1, 1)])
+  })
+  it('counts a practice-only day once, without crediting future, unknown or unsuccessful answers as wins', () => {
+    const s: Sources = { entries: [], played: [], ranks: [], counts: [], journal: [
+      ev(at(2), 'exercise', false), ev(at(2), 'memory', false), ev(at(3), 'unknown' as Event['k'], true),
+      ev(at(4), 'ritual', false), ev(at(5), 'joseki', true, 'j5'),
+    ] }
+    const facts = monthFacts(2026, 9, s, at(4))
+    expect(letterLines(facts, fr)).toEqual(['Ton journal compte 1 jour de pratique.'])
+    expect(letterLines(facts, en)).toEqual(['Your journal records 1 day of practice.'])
+    expect(letterLines(monthFacts(2026, 9, s, at(5)), en)).toContain(en.letter.joseki(1))
+  })
+  it('ignores out-of-range dates when listing months', () => {
+    const s: Sources = { entries: [], played: [], ranks: [], counts: [{ t: -1e25, err: 1 }], journal: [ev(-1e26, 'exercise', false)] }
+    expect(months(s, at(1))).toEqual([{ y: 2026, m: 9 }])
   })
   it('a game reviewed in October but played in September counts where it was played', () => {
     const late: Sources = { ...fixture, played: [{ k: 'a', t: at(5), loss: [3, 12, 4] }, { k: 'z', t: at(6), d: at(28, 8), loss: [40, 0, 0] }] }
@@ -84,6 +100,7 @@ describe('the letter, sentence by sentence', () => {
       'Contre l’IA, tu as gagné 2 parties sur 3.',
       'Ton rang lu dans tes coups est passé de 6k à 5k.',
       'Tes points sont partis surtout en milieu de partie : 10 points par partie.',
+      'Ton journal compte 8 jours de pratique.',
       'Tu as appris 2 nouvelles séquences de joseki.',
       'Tu as appris un nouveau fuseki.',
       'Tu as résolu 2 tsumego.',
@@ -98,6 +115,7 @@ describe('the letter, sentence by sentence', () => {
       'Against the AI, you won 2 of 3 games.',
       'Your rank read in your moves went from 6k to 5k.',
       'Your points went mostly in the middle game: 10 points per game.',
+      'Your journal records 8 days of practice.',
       'You learned 2 new joseki sequences.',
       'You learned a new fuseki.',
       'You solved 2 tsumego.',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deckStep } from '../today/ritual'
+import { allDone, deckStep } from '../today/ritual'
 import { rng } from '../board/noise'
 import { reach, validate, type JosekiDb } from './db'
 import fixture from './fixture.json'
@@ -144,14 +144,16 @@ describe('practice', () => {
     expect(l.answers).toBeLessThanOrEqual(8)
     expect(l.phase).toBe('end')
   })
-  it('finishes the ritual when the whole book is scheduled for later, and limits the last new cards', () => {
+  it('skips a book scheduled for later without awarding a practice day, and limits the last new cards', () => {
     const card = review(undefined, 3, now - DAY)
     const all = db.nodes.filter((_, i) => isCard(db, i))
     const cards = Object.fromEntries(all.map(n => [n.k, card]))
     expect(card.due).toBeGreaterThan(now)
     expect(nextCard(db, R, P, cards, 0, now)).toBeNull()
     expect(counts(db, cards, 0, now)).toEqual({ fresh: 0, due: 0 })
-    expect(deckStep(cards, 0, now)).toEqual({ done: true, left: 0 })
+    const step = deckStep(cards, 0, now)
+    expect(step).toEqual({ done: true, left: 0, empty: true })
+    expect(allDone([null, step, null])).toBe(false)
     delete cards[all[0].k]
     cards[all[1].k] = { ...card, due: now }
     expect(counts(db, cards, 0, now)).toEqual({ fresh: 1, due: 1 })

@@ -16,12 +16,13 @@ export function MonthLetters({ played, ranks }: { played: Played[]; ranks: Read[
   useEffect(() => { if (inTauri()) library.load().catch(() => {}) }, []) // outside the app (or unreadable): the letter goes without games
   const [stored] = useState(() => ({ journal: journal.load(), counts: loadCounts() }))
   const s: Sources = { entries: entries ?? [], played, ranks, ...stored }
-  const list = months(s, Date.now())
-  const [i, setI] = useState(0)
+  const now = Date.now(), list = months(s, now)
+  const [selected, setI] = useState(0)
+  const i = Math.min(list.length - 1, selected)
   const [note, setNote] = useState<string | null>(null)
   const saving = useRef(false)
   const { y, m } = list[i], title = t.letter.title(y, m), side = i === 0 ? t.letter.soFar : ''
-  const lines = letterLines(monthFacts(y, m, s), t)
+  const lines = letterLines(monthFacts(y, m, s, now), t)
   const save = async () => {
     if (saving.current) return // a second click mustn't open a second save dialog
     saving.current = true

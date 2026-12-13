@@ -175,6 +175,17 @@ export const fr: Dict = {
   kifuVsAi: 'Masame, contre l’IA', kifuSaved: 'Kifu enregistré.', kifuFailed: (m: string) => `Impossible d’enregistrer le kifu. ${m}`,
   kifuDiagram: (a: number, b: number) => (b < a ? 'Diagramme de la position' : `Diagramme, coups ${a} à ${b}`),
   learnTabs: { today: 'Aujourd’hui', progress: 'Progrès' }, learnTabsLabel: 'Apprendre',
+  learnHome: {
+    noQueue: 'Aucune révision en attente. Choisis une activité ci-dessous.',
+    ritual: 'Rituel du jour', upToDate: 'Rien à revoir', library: 'Choisir une activité', personal: 'Dans tes parties',
+    guided: 'Compter sur 9 × 9', practice: 'Choisir un exercice', resume: (title: string) => `Reprendre · ${title}`,
+    figures: 'Comment lire mes progrès ?', start: 'Ton journal de pratique',
+    intro: 'Après ton premier exercice noté, tu retrouveras ici tes séances, jour par jour.',
+    fresh: (n: number) => f.plural(n, 'nouveau', 'nouveaux'), due: (n: number) => `${f.num(n)} à revoir`,
+    ready: 'À jour', fromGames: 'Après une analyse',
+    exercises: 'Meilleur coup', tsumego: 'Vie et mort',
+    reviewed: 'Estimer le score', learnCount: 'Trois positions guidées',
+  },
   decksLab: 'Tes paquets', deckCount: (due: number, fresh: number) => `${f.num(due)} à revoir · ${f.num(fresh)} ${fresh > 1 ? 'nouveaux' : 'nouveau'}`,
   decks: { exercises: 'Exercices de tes parties', joseki: 'Joseki', fuseki: 'Fuseki' },
   deckPhrases: { exercises: 'trouve mieux', joseki: 'explorer, s’entraîner, programme', fuseki: 'l’ouverture, jusqu’à douze coups' },
@@ -378,6 +389,7 @@ export const fr: Dict = {
   // la lettre du mois (Apprendre › Progrès, src/letter.ts) : une phrase par fait, dans la voix de Masame, sans éloge
   letterSection: 'La lettre du mois',
   letter: {
+    practice: (n: number) => `Ton journal compte ${f.plural(n, 'jour', 'jours')} de pratique.`,
     title: (y: number, m: number) => { const s = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date(y, m, 1)); return s[0].toUpperCase() + s.slice(1) },
     soFar: 'jusqu’ici', nothing: 'Rien ce mois-ci.',
     played: (p: { ai: number; ogs: number; two: number; position: number }) => {
@@ -567,7 +579,7 @@ export const fr: Dict = {
   postcardSaved: 'Carte postale enregistrée.', postcardNotReady: 'le goban n’est pas encore dessiné', postcardFailed: (m: string) => `Impossible d’enregistrer la carte postale : ${m}`,
   // counting (C1): who leads in a position of your reviewed games, and by how much
   countExamples: {
-    title: 'Comptage guidé', short: 'Trois comptages guidés sur 9 × 9', open: 'Essayer les exemples sur 9 × 9', games: 'Retour à mes positions',
+    title: 'Comptage guidé', open: 'Essayer les exemples sur 9 × 9', games: 'Retour à mes positions',
     ideas: ['Les points neutres', 'Les prisonniers', 'Le komi'], question: 'Qui gagne et de combien ?',
     territory: 'Territoire', prisoners: 'Prisonniers', komi: 'Komi', total: 'Total', number: f.num,
     result: (lead: number) => lead === 0 ? 'Égalité' : `${color(Math.sign(lead))} +${f.num(Math.abs(lead))}`,

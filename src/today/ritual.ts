@@ -12,13 +12,16 @@ export const COUNTS = 2
 /** streak: days in a row ending on `last` (the last day done, '' never); game: the day a ritual game last reached a result. */
 export interface Ritual { v: 1; streak: number; last: string; game: string }
 /** A step today: done, and how many are left (null while unknown); null when unavailable (counted as done). */
-export type Step = { done: boolean; left: number | null } | null
+export type Step = { done: boolean; left: number | null; empty?: true } | null
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>
 
 const midnight = (now: number) => new Date(now).setHours(0, 0, 0, 0)
 /** A deck's step: `cap` cards reviewed today, or nothing left today. */
 export function deckStep(cards: Record<string, Card>, left: number, now: number, cap = CAP): Step {
-  const seen = Object.values(cards).filter(c => c.last >= midnight(now)).length
+  const start = midnight(now)
+  const seen = Object.values(cards).filter(c => c.last >= start && c.last <= now).length
+  // Up to date, but no practice today. Skip it in the route without awarding a completed step.
+  if (left === 0 && !seen) return { done: true, left: 0, empty: true }
   return { done: seen >= cap || left === 0, left: seen >= cap ? 0 : Math.min(left, cap - seen) }
 }
 /** The counting part of the hand: COUNTS positions counted today. */
@@ -32,7 +35,7 @@ export function handStep(ex: Step, count: Step): Step {
 export const openingBook = (weak: 0 | 1 | 2 | null): Book => weak === 0 ? 'fuseki' : 'joseki'
 export const gameStep = (r: Ritual, now: number): Step => ({ done: r.game === today(now), left: r.game === today(now) ? 0 : 1 })
 /** Every available step done, with at least one available. */
-export const allDone = (steps: Step[]) => steps.some(s => s) && steps.every(s => !s || s.done)
+export const allDone = (steps: Step[]) => steps.some(s => s && !s.empty) && steps.every(s => !s || s.done)
 
 /** The day before, by the calendar (a DST day is 23 or 25 hours). */
 export const yesterday = (now: number) => { const d = new Date(now); d.setDate(d.getDate() - 1); return today(d.getTime()) }

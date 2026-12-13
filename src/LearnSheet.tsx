@@ -1,13 +1,14 @@
 // The "Apprendre" door, tabs [Aujourd'hui | Progrès]. Aujourd'hui: the daily ritual, then one row per deck; a row closes
 // the sheet and opens its trainer on the card. Progrès: a list of sections. Both lists come from App, so a new activity
 // appends one DeckRow (and, if it measures something, one ProgressSection) without touching this file.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { failureText, t } from './i18n'
 import * as ogs from './ogs'
 import { curve, localRank, phaseRanks, rankName, WINDOW, type Read } from './rank'
 import { RankChart, type RankPoint } from './RankChart'
 import { Icon } from './Icon'
 import { PracticeLog } from './today/PracticeLog'
+import { Activities, Plate } from './today/Activities'
 import { isMobile } from './platform'
 import { Seg } from './Seg'
 import { Sheet } from './Sheet'
@@ -15,55 +16,80 @@ import { phaseLine } from './exercises/useExercises'
 import { whereLost, type Played } from './exercises/deck'
 
 /** A deck in Aujourd'hui: its counter "to review · new" (null: not known yet, or `off` says why it can't open). */
-export interface DeckRow { key: string; introductory?: boolean; disabled?: boolean; name: string; phrase: string; counts: { due: number; fresh: number } | null; off?: string; open: () => void }
+export interface DeckRow { key: string; hasHistory?: boolean; introductory?: boolean; disabled?: boolean; name: string; phrase: string; counts: { due: number; fresh: number } | null; off?: string; open: () => void }
 /** A section of Progrès: a ruled title (and its right-hand side), then its body. */
-export interface ProgressSection { key: string; title: string; side?: string; body: ReactNode }
+export interface ProgressSection { key: string; empty?: boolean; title: string; side?: string; body: ReactNode }
 
 type Tab = 'today' | 'progress'
 const TAB_KEY = 'masame.learn.tab'
 export const storedTab = (): Tab => { try { return localStorage.getItem(TAB_KEY) === 'progress' ? 'progress' : 'today' } catch { return 'today' } }
 export const storeTab = (v: Tab) => { try { localStorage.setItem(TAB_KEY, v) } catch { /* private mode: not remembered */ } }
 
-export function LearnSheet({ onClose, opener, ritual, decks, blocked, progress }: {
+export function LearnSheet({ onClose, opener, today, decks, blocked, progress, games }: {
   onClose: () => void; opener: HTMLElement | null
-  ritual: ReactNode // useToday's body
+  today: (activities: ReactNode) => ReactNode
   decks: DeckRow[]; blocked: boolean // an ongoing OGS game or a review: no trainer opens
-  progress: ProgressSection[]
+  progress: ProgressSection[]; games: () => void
 }) {
   const [tab, setTab] = useState<Tab>(storedTab)
+  const choose = useRef(false)
+  const shelf = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (tab !== 'today' || !choose.current) return
+    choose.current = false
+    const list = shelf.current
+    list?.scrollIntoView({ block: 'start' })
+    list?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true })
+  }, [tab])
   const intro = decks.find(d => d.introductory)
+  const rest = decks.filter(d => d !== intro)
   const pick = (v: Tab) => { setTab(v); storeTab(v) }
   const tabs = <Seg label={t.learnTabsLabel} value={tab} options={(['today', 'progress'] as const).map(v => [v, t.learnTabs[v]])} set={pick} />
+  const activityList = !isMobile ? <Activities shelf={shelf} decks={rest} blocked={blocked} /> :
+    <section className="decks">
+      <div className="lab"><span>{t.decksLab}</span><span /></div>
+      {blocked && <p className="say">{t.learnBlocked}</p>}
+      <ul>
+        {rest.map(d => <li key={d.key}>
+          <button className="deck-row" onClick={d.open} disabled={blocked || d.disabled}>
+            <span className="deck-top"><b>{d.name}</b><span className="deck-n">{d.off ?? (d.counts ? t.deckCount(d.counts.due, d.counts.fresh) : '')}</span></span>
+            <span className="deck-phrase">{d.phrase}</span>
+          </button>
+        </li>)}
+      </ul>
+    </section>
+  const section = (s: ProgressSection) => <section key={s.key} className="progress">
+    <div className="lab"><span>{s.title}</span><span>{s.side ?? ''}</span></div>
+    {s.body}
+  </section>
+  const empty = progress.filter(s => s.empty)
+  const c = t.learnHome
   return (
     <Sheet title={t.doors.learn} onClose={onClose} opener={opener} page={tab} heading={!isMobile && tabs}>
       {isMobile && <div>{tabs}</div>}
       {tab === 'today' ? <>
-        {intro && <button className="first-route" onClick={intro.open} disabled={blocked || intro.disabled}>
-          <Icon name="book" />
+        {intro && <button className="first-route begin-study" onClick={intro.open} disabled={blocked || intro.disabled}>
+          <Plate name="guide" />
           <span><b>{intro.name}</b><small>{intro.phrase}</small></span>
           <small>{intro.off}</small><Icon name="chevron-right" />
         </button>}
-        {ritual}
-        <section className="decks">
-          <div className="lab"><span>{t.decksLab}</span><span /></div>
-          {blocked && <p className="say">{t.learnBlocked}</p>}
-          <ul>
-            {decks.filter(d => d !== intro).map(d => <li key={d.key}>
-              <button className="deck-row" onClick={d.open} disabled={blocked || d.disabled}>
-                <span className="deck-top"><b>{d.name}</b><span className="deck-n">{d.off ?? (d.counts ? t.deckCount(d.counts.due, d.counts.fresh) : '')}</span></span>
-                <span className="deck-phrase">{d.phrase}</span>
-              </button>
-            </li>)}
-          </ul>
-        </section>
-      </> : <>
-        {!isMobile && <PracticeLog />}
-        {progress.map(s => (
-          <section key={s.key} className="progress">
-            <div className="lab"><span>{s.title}</span><span>{s.side ?? ''}</span></div>
-            {s.body}
-          </section>
-        ))}
+        {today(activityList)}
+      </> : isMobile ? progress.map(section) : <>
+        <PracticeLog empty={empty.length > 0 && <section className="progress journal-start">
+          <Plate name="fuseki" />
+          <h3>{c.start}</h3>
+          <p>{c.intro}</p>
+          <button className="btn accent" disabled={blocked} onClick={() => { choose.current = true; pick('today') }}>{c.practice}</button>
+        </section>} />
+        {progress.filter(s => !s.empty && s.key !== 'letter').map(section)}
+        {empty.length > 0 && <section className="practice-help">
+          <details className="more">
+            <summary>{c.figures}</summary>
+            {empty.map(section)}
+            <button className="link" disabled={blocked} onClick={games}>{t.doors.games}</button>
+          </details>
+        </section>}
+        {progress.filter(s => s.key === 'letter').map(section)}
       </>}
     </Sheet>
   )

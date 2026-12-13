@@ -15,11 +15,19 @@ const deck = (today: number, before: number) => Object.fromEntries([
 ])
 
 describe('the daily ritual', () => {
+  it('does not grant a ritual day for empty queues or a future review', () => {
+    const empty = deckStep({}, 0, NOW)
+    const future = deckStep({ a: card(NOW + DAY) }, 0, NOW)
+    expect(allDone([empty, future, null])).toBe(false)
+    expect(allDone([empty, deckStep(deck(1, 0), 0, NOW), null])).toBe(true)
+    expect(handStep(empty, countStep(0))).toEqual({ done: false, left: 2 })
+    expect(handStep(empty, countStep(2))).toEqual({ done: true, left: 0 })
+  })
   it('a deck step is done after CAP reviews today, or when nothing is left', () => {
     expect(deckStep(deck(2, 9), 8, NOW)).toEqual({ done: false, left: CAP - 2 })
     expect(deckStep(deck(2, 9), 1, NOW)).toEqual({ done: false, left: 1 })
     expect(deckStep(deck(CAP, 0), 8, NOW)).toEqual({ done: true, left: 0 })
-    expect(deckStep(deck(0, 9), 0, NOW)).toEqual({ done: true, left: 0 })
+    expect(deckStep(deck(0, 9), 0, NOW)).toEqual({ done: true, left: 0, empty: true })
     expect(deckStep(deck(0, 9), 3, NOW)!.done).toBe(false) // yesterday's reviews don't count
   })
   it('the exercises step is a hand of HAND cards, one more than a deck step', () => {

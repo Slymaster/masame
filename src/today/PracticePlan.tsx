@@ -12,6 +12,8 @@ interface Props {
   launch: (keys: string[]) => void
   opening: () => void
   count?: () => void
+  guidedCount?: boolean
+  children?: ReactNode
   game?: () => void
   ritual: ReactNode
 }
@@ -28,7 +30,7 @@ const success: Record<Kind, [string, string]> = {
   ritual: ['Tu as terminé ton rituel.', 'You completed your ritual.'],
 }
 
-export function PracticePlan({ blocked, canAnalyze, deck, launch, opening, count, game, ritual }: Props) {
+export function PracticePlan({ blocked, canAnalyze, deck, launch, opening, count, guidedCount, game, ritual, children }: Props) {
   const [plan, setPlan] = useState(() => loadPlan())
   const update = (change: Partial<Plan>) => {
     const next = { ...plan, ...change }
@@ -42,14 +44,14 @@ export function PracticePlan({ blocked, canAnalyze, deck, launch, opening, count
   const activities: Record<Activity, [string, (() => void) | undefined]> = {
     cards: [fr ? `Revoir ${keys.length} position${keys.length > 1 ? 's' : ''}` : `Review ${keys.length} position${keys.length > 1 ? 's' : ''}`, () => launch(keys)],
     opening: [fr ? 'Étudier une ouverture' : 'Practise an opening', opening],
-    count: [fr ? 'Estimer le score' : 'Estimate the score', count],
+    count: [guidedCount ? t.learnHome.guided : fr ? 'Estimer le score' : 'Estimate the score', count],
     game: [fr ? 'Jouer sur 9 × 9' : 'Play on 9 × 9', game],
   }
   const time = fr ? 'Temps disponible' : 'Time available'
   const goal = fr ? 'Jours de pratique par semaine' : 'Practice days per week'
   const phase = other ? t.exPhases[(['opening', 'middle', 'endgame'] as const)[other.phase]] : ''
   return <>
-    <section aria-label={time}>
+    <section className="practice-time" aria-label={time}>
       <div className="lab"><span>{time}</span><span /></div>
       <Seg<Minutes> label={time} value={plan.minutes} set={minutes => update({ minutes })}
         options={[[0, fr ? 'Complet' : 'Full'], [3, '3 min'], [10, '10 min'], [25, '25 min']]} />
@@ -60,7 +62,8 @@ export function PracticePlan({ blocked, canAnalyze, deck, launch, opening, count
       </div>}
     </section>
     {!plan.minutes && ritual}
-    <section aria-label={fr ? 'Cette semaine' : 'This week'}>
+    {children}
+    <section className="week-note" aria-label={fr ? 'Cette semaine' : 'This week'}>
       <div className="lab"><span>{fr ? 'Cette semaine' : 'This week'}</span>
         <span>{days}{plan.days > 0 ? ` / ${plan.days}` : ''} {fr ? (plan.days || days) === 1 ? 'jour' : 'jours' : (plan.days || days) === 1 ? 'day' : 'days'}</span>
       </div>

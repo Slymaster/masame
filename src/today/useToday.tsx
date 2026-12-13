@@ -2,6 +2,7 @@
 // It never takes the card: its button closes the sheet and opens the step (App's `start`).
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
+import { isMobile } from '../platform'
 import { note as journal } from '../journal'
 import { today } from '../joseki/store'
 import { allDone, complete, gameStep, load, save, streakOf, type Step } from './ritual'
@@ -9,7 +10,8 @@ import { allDone, complete, gameStep, load, save, streakOf, type Step } from './
 type Link = [string, string, () => void]
 const NAMES = ['exercises', 'joseki', 'game'] as const
 
-export function useToday({ blocked, decks, canPlay, rank, start, onDone }: {
+export function useToday({ blocked, decks, canPlay, rank, start, onDone, book }: {
+  book: 'joseki' | 'fuseki'
   blocked: boolean // an ongoing OGS game or a review: no step can start
   decks: [Step, Step] // exercises (null without an analysis net), joseki ({ done: false, left: null } while loading)
   canPlay: boolean | null; rank: string // the AI can play (null: not known yet); the ritual game's rank (your level)
@@ -33,19 +35,19 @@ export function useToday({ blocked, decks, canPlay, rank, start, onDone }: {
   const onward = (i: number, mine = steps[i]?.done): Link[] => flow && !finished && mine ? [['ritual', t.ritualGo, go]] : []
   const waiting = !blocked && !finished && steps.some(s => s && !s.done) // the Learn door's dot; dark on purpose during an OGS game (blocked), when the ritual can't run
 
-  const streak = streakOf(r, now), avail = steps.some(Boolean)
-  const state = (s: Step, i: number) => !s ? t.tdOff[NAMES[i] as 'exercises' | 'game'] : s.done ? t.tdDoneStep : s.left === null ? t.tdLoading : t.tdLeft(s.left)
-  const label = flow || steps.some(s => s?.done) ? t.tdContinue : t.tdStart
+  const streak = streakOf(r, now), avail = steps.some(s => s && !s.empty)
+  const state = (s: Step, i: number) => !s ? t.tdOff[NAMES[i] as 'exercises' | 'game'] : s.empty ? t.learnHome.upToDate : s.done ? t.tdDoneStep : s.left === null ? t.tdLoading : t.tdLeft(s.left)
+  const label = flow || steps.some(s => s?.done && !s.empty) ? t.tdContinue : t.tdStart
   const cur = steps.findIndex(s => s && !s.done)
   const body = (
     <section className="td" aria-label={t.today}>
-      <div className="lab"><span>{t.today}</span><span>{streak ? `${t.tdStreakLab} · ${t.tdStreak(streak)}` : ''}</span></div>
-      <p className="say">{finished ? t.tdAllDone : avail ? t.tdIntro : t.tdNothing}</p>
+      {(isMobile || streak > 0) && <div className="lab"><span>{isMobile ? t.today : t.learnHome.ritual}</span><span>{streak ? `${t.tdStreakLab} · ${t.tdStreak(streak)}` : ''}</span></div>}
+      {(isMobile || finished || !avail) && <p className="say">{finished ? t.tdAllDone : avail ? t.tdIntro : isMobile ? t.tdNothing : t.learnHome.noQueue}</p>}
       <ol className="td-rail">
         {steps.map((s, i) => (
-          <li key={i} className={!s ? 'off' : s.done ? 'done' : i === cur ? 'cur' : ''} aria-current={i === cur ? 'step' : undefined}>
-            <i aria-hidden="true">{s?.done ? '✓' : i + 1}</i>
-            <b>{t.tdSteps[NAMES[i]]}</b><span>{i === 2 && s && !s.done ? t.tdGameAt(rank) : state(s, i)}</span>
+          <li key={i} className={!s ? 'off' : s.empty ? 'empty' : s.done ? 'done' : i === cur ? 'cur' : ''} aria-current={i === cur ? 'step' : undefined}>
+            <i aria-hidden="true">{s?.empty ? '–' : s?.done ? '✓' : i + 1}</i>
+            <b>{!isMobile && i === 1 ? t.decks[book] : t.tdSteps[NAMES[i]]}</b><span>{i === 2 && s && !s.done && s.left !== null ? t.tdGameAt(rank) : state(s, i)}</span>
           </li>
         ))}
       </ol>

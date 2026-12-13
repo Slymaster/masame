@@ -65,5 +65,6 @@ describe('the counting error', () => {
     const now = new Date(2026, 9, 14, 15).getTime()
     const c = added(added(added(load(mem()), 1, now - 86_400_000), 2, now - 3600_000), 3, now)
     expect(countedToday(c, now)).toBe(2)
+    expect(countedToday(added(c, 8, now + 1000), now)).toBe(2)
   })
 })

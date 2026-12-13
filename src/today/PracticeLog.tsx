@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../Icon'
 import { lang } from '../i18n'
 import { load, type Kind } from '../journal'
@@ -17,9 +17,9 @@ const labels: Record<Exclude<Kind, 'ritual'>, [string, string]> = {
 }
 
 /** A read-only view of the training journal. A week is the default, a day is a reversible filter. */
-export function PracticeLog() {
+export function PracticeLog({ empty = null }: { empty?: ReactNode }) {
   const [weeks] = useState(() => practiceWeeks(load(), Date.now()))
-  return weeks.length ? <WeekReader weeks={weeks} /> : null
+  return weeks.length ? <WeekReader weeks={weeks} /> : empty
 }
 
 export function WeekReader({ weeks }: { weeks: PracticeWeek[] }) {

@@ -1,11 +1,12 @@
 // The exercises trainer: your reviews' key moments, practised like the joseki; it borrows the board and the card while open.
 // KataGo grades each answer (through App's ask, which queues it behind any other query).
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEventHandler, type RefObject } from 'react'
 import type { Board3DState } from '../board3d/Board3D'
 import type { Mark } from '../board/BoardView'
 import { askFirst } from '../files'
 import type { Game, Sign, Vertex } from '../game'
 import { failureText, lang, pick, t } from '../i18n'
+import { isMobile } from '../platform'
 import { Icon } from '../Icon'
 import { note as journal } from '../journal'
 import { review, type Rating } from '../joseki/fsrs'
@@ -37,13 +38,14 @@ const fresh = (k: string): Run => ({ k, tried: null, gap: null, ok: null, shown:
 /** The exercise's position, then `line` played with rule checks. */
 const after = (x: Exercise, line: Line) => { const g = positionOf(x); return g.branch(g.moves.length, line) }
 
-export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, setThinking, autoLine, hand = HAND }: {
+export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, setThinking, autoLine, openGames, openNetworks, hand = HAND }: {
   view: RefObject<{ drop(v: Vertex, c: Sign): void; pass?(c: Sign): void } | null>
   open: boolean; setOpen: (o: boolean) => void; blocked: boolean
   canAnalyze: boolean // an analysis network is active (KataGo grades each answer)
   ask: (g: Game, q?: object) => Promise<Analysis> // KataGo's view of a position (REPLY by default); App serialises the queries
   setThinking: (on: boolean) => void // App's "thinking" (board animation, engine-start captions)
   autoLine: string | null // the automatic review's state, while games wait
+  openGames: MouseEventHandler<HTMLButtonElement>; openNetworks: MouseEventHandler<HTMLButtonElement>
   hand?: number // the ritual hand's exercise cards (fewer when counting positions join it)
 }) {
   const [store, setStore] = useState<StoredDeck>(load)
@@ -164,7 +166,12 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
   const has = (k: string) => Object.hasOwn(store.p.items, k)
   const now = Date.now(), all = counts(store.p, now)
   const today = deckStep(store.p.cards, all.due + all.fresh, now, hand) // the daily ritual's first step: a hand of `hand` cards, tsumego included
+  const [hasFind, hasLife] = useMemo(() => {
+    const items = Object.values(store.p.items)
+    return [items.some(x => x.kind !== 'ld'), items.some(x => x.kind === 'ld')]
+  }, [store.p.items])
   const none = {
+    hasFind, hasLife,
     open, toggle, close, play: () => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null, info: null as { size: number; komi: number } | null, add, addItems, has, today,
     deck: store.p, counts: counts(store.p, now, 'find'), tsCounts: counts(store.p, now, 'ld'), games: store.p.games,
     start, work, tsumego: () => start({ ...DECK, only: 'ld' }),
@@ -203,8 +210,8 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
   const nothing = session.error ? t.answerFailed(failureText(session.error)) : session.gen !== null ? t.yoSearching(session.gen, YOSE_N)
     : session.yose ? Object.keys(session.yose).length ? t.workDone : t.yoNone
     : session.keys ? session.empty ? t.workEmpty : t.workDone
-    : session.only === 'ld' ? Object.values(store.p.items).some(x => x.kind === 'ld') ? t.tsDone : t.tsEmpty
-    : Object.keys(store.p.items).length ? t.exDone : t.exEmpty
+    : session.only === 'ld' ? hasLife ? t.tsDone : t.tsEmpty
+    : hasFind || !session.only && hasLife ? t.exDone : t.exEmpty
   const note = say ?? (!run || !x ? !canAnalyze ? t.exNeedsNet : nothing
     : run.uncertain ? lang === 'fr' ? 'Lecture incertaine ou historique incomplet. Aucune note. Ton calendrier de révision reste inchangé.' : 'Uncertain reading or incomplete history. No grade or schedule change.'
     : run.error ? t.answerFailed(failureText(run.error))
@@ -238,7 +245,10 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
           )}
         {x ? <p className="quiet">{t.exFrom(x.vs, mv(x))}</p> : session.gen === null && <p className="estimate">{nothing}</p>}
       </>}
-      {!session.keys && <p className="quiet"><button className="link" onClick={resetAll} disabled={store.readOnly}>{t.exReset}</button></p>}
+      {!isMobile && !x && !session.keys && !session.yose && session.gen === null && !blocked &&
+        <button className="btn accent" onClick={canAnalyze ? openGames : openNetworks}>{canAnalyze ? t.doors.games : t.networksBtn}</button>}
+      {!session.keys && (isMobile || hasFind || hasLife || store.p.games.length > 0 || store.readOnly) &&
+        <p className="quiet"><button className="link" onClick={resetAll} disabled={store.readOnly}>{t.exReset}</button></p>}
     </section>
   )
   const acts = <button className="act" onClick={close} title="Esc"><Icon name="arrow-back-up" />{t.backToGame}</button>

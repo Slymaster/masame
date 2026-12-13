@@ -1,0 +1,65 @@
+/* The printed diagrams are small signposts. They don't compete with the playable board behind the sheet. */
+.exercise-print { width: 38px; height: 38px; display: block; flex: none; overflow: visible }
+.exercise-print path { stroke: var(--muted); stroke-opacity: .58; stroke-width: 1; fill: none }
+.exercise-print circle { stroke: #31261d; fill: #fff9e9; stroke-width: .85 }
+.exercise-print .black { fill: #242125; stroke: #131214 }
+[data-skin="laque"] .exercise-print .black { stroke: #dfc49b; stroke-width: 1.25 }
+[data-contrast] .exercise-print path { stroke-opacity: 1 }
+.exercise-print .point { fill: var(--accent); stroke: none }
+.first-route.begin-study { padding: 0 0 12px; border-top: 0; gap: 13px }
+.first-route.begin-study .exercise-print:first-child { width: 62px; height: 62px; stroke: none }
+.first-route.begin-study span { min-width: 0 }
+.first-route.begin-study b { font-size: 25px }
+.first-route.begin-study small { text-wrap: pretty }
+.first-route.begin-study > small { white-space: nowrap }
+.first-route.begin-study > svg:last-child { width: 16px; height: 16px }
+
+.desktop ~ .sheet-back .sheet:has(.practice-time) { gap: 16px }
+.practice-time .lab { padding-bottom: 0; margin-bottom: 9px; border: 0 }
+.desktop ~ .sheet-back .td .td-rail { display: grid; gap: 0; margin: 0 }
+.desktop ~ .sheet-back .td-rail li {
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, auto); gap: 0 9px;
+  align-items: center; min-height: 32px; padding: 0;
+}
+.desktop ~ .sheet-back .td-rail li::before { display: none }
+.desktop ~ .sheet-back .td-rail li i { width: 19px; height: 19px; font: 550 11px var(--f-ui); grid-row: auto }
+.desktop ~ .sheet-back .td-rail li b { font: 550 13px/1.3 var(--f-ui) }
+.desktop ~ .sheet-back .td-rail li span { text-align: right; font: 500 12px/1.35 var(--f-ui); font-variant-numeric: tabular-nums }
+.desktop ~ .sheet-back .td-rail .cur :is(b, span) { color: var(--accent); font-weight: 650 }
+.desktop ~ .sheet-back .td-rail :is(.off, .empty) { color: var(--muted); opacity: 1 }
+.desktop ~ .sheet-back .td .opts { margin-top: 9px }
+
+.activity-list .lab { margin: 0 0 3px; padding: 3px 0 9px }
+.activity-list .lab span:first-child { font-size: inherit; letter-spacing: inherit; color: var(--muted); text-transform: uppercase }
+.activity-list .lab:not(:first-child) { margin-top: 18px }
+.activity-list .deck-row { flex-direction: row; align-items: center; gap: 13px; width: 100%; padding: 10px 0; margin: 0 }
+.activity-list .deck-row > span { display: grid; gap: 2px; min-width: 0; flex: 1 }
+.activity-list .deck-row b { font: italic 550 21px/1.13 var(--f-title); overflow-wrap: anywhere }
+.activity-list .deck-row small { font: 500 12px/1.5 var(--f-ui); color: var(--muted); font-variant-numeric: tabular-nums; text-wrap: pretty }
+.activity-list .deck-row > svg:last-child {
+  width: 16px; height: 16px; flex: none; stroke: var(--muted); stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round; fill: none;
+}
+.activity-list .collection { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px }
+.activity-list .collection li { display: flex; min-width: 0; border: 0 }
+.activity-list .collection li:nth-child(n + 3) { border-top: 1px solid var(--rule) }
+.activity-list .collection .deck-row { gap: 9px; align-items: center }
+.activity-list .collection .deck-row > svg:last-child { display: none }
+.activity-list .collection li:only-child, .activity-list .collection li:last-child:nth-child(odd) { grid-column: 1 / -1 }
+.activity-list .collection li:last-child:nth-child(odd) svg:last-child { display: block }
+.activity-list .deck-row:enabled:hover b, .activity-list .deck-row:focus-visible b { color: var(--accent) }
+
+.progress.journal-start { display: grid; gap: 12px; text-align: center; justify-items: center; padding-block: 8px }
+.journal-start .exercise-print { width: 78px; height: 78px }
+.journal-start h3 { font: italic 500 29px/1.12 var(--f-title); margin: 0 }
+.journal-start p { font: 500 14px/1.55 var(--f-ui); text-wrap: balance; color: var(--muted); margin: 0 }
+.practice-help { padding-block: 10px; border-block: 1px solid var(--rule) }
+.practice-help .progress { padding-block: 12px }
+.practice-help .progress p { margin: 0 }
+.practice-help .link { min-height: 34px; color: var(--accent) }
+.week-note .more[open] { padding-bottom: 10px }
+@media screen and (max-height: 700px) {
+  .desktop ~ .sheet-back .sheet:has(.practice-time) { gap: 12px }
+  .desktop ~ .sheet-back .td-rail li { min-height: 29px }
+  .first-route.begin-study .exercise-print:first-child { width: 52px; height: 52px }
+}

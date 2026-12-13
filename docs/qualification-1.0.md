@@ -90,6 +90,9 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Avec la position témoin ci-dessous, explorer A, annoter le coup 7 et revenir à Jouer. Rouvrir Analyser et choisir **Départ · 6**. D4 est à nouveau blanche et D5 est vide. Dans Étudier, avancer d’un coup doit retrouver la prise et la note, y compris après redémarrage. Refaire le retour depuis une autre branche de même longueur et depuis une décision ouverte en revue.
 - Dans Apprendre → Progrès, contrôler le journal avec des séances de part et d’autre du lundi local et du Nouvel An. Les flèches parcourent les semaines enregistrées. Activer une pierre doit limiter le détail à sa journée. Toute la semaine rend le focus au jour choisi. Les rituels sont comptés en jours distincts et restent en dehors des essais. Vérifier que la consultation ne modifie ni la répétition espacée ni le journal. Sans historique, la page ne montre pas de calendrier vide.
 
+- Sur un profil neuf, ouvrir Progrès puis Choisir un exercice. Le focus revient sur la première activité visible. Une file vide n’affiche aucune coche et n’attribue aucune journée de rituel à elle seule. Vérifier les liens vers les réseaux et la bibliothèque depuis un exercice vide. Fermer le panneau avec Échap et retrouver le bouton d’origine.
+- Dans un mois sans partie, faire deux essais de lecture le même jour. Le journal distingue les deux essais et la lettre indique un jour de pratique. Vérifier l’image exportée et le passage à un mois vide. Les résultats futurs et les activités inconnues ne comptent pas.
+
 ### Vérifier le comptage guidé
 
 Sur ordinateur, ouvrir un SGF 9 × 9 avec règles chinoises et komi 7,5. Les livres de joseki et de fuseki ainsi que leurs leçons doivent indiquer 19 × 19, komi 6,5 et règles japonaises. En revenant à la partie, retrouver le SGF intact et sa légende.

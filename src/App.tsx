@@ -540,6 +540,7 @@ export function App() {
     view, open: panel === 'exercises', setOpen: panelOpen('exercises'), blocked: assistanceBlocked || !!review, canAnalyze, setThinking,
     autoLine: ar.pct !== null ? t.autoRunning(ar.pct) : ar.pending ? t.autoPending(ar.pending) : null,
     ask: (g, q = REPLY) => { const run = scanRun.current.catch(() => {}).then(() => analyze(g, q as Record<string, unknown>)); scanRun.current = run; return run },
+    openGames: openSheet('games'), openNetworks: openSheet('nets'),
     hand: ct.available ? HAND - COUNTS : HAND,
   })
   useMining({ free: bgFree, ask: (g, q) => analyze(g, { ...q, priority: -1 }), scanRun, known: ex.has, add: ex.addItems }) // tsumego from reviewed games
@@ -554,6 +555,7 @@ export function App() {
   const opening = ft.counts && openingBook(weakest(ex.games)) === 'fuseki' ? 'fuseki' : 'joseki'
   const netsUnknown = inTauri() && !nets // at launch: the steps needing a net are neither done nor off yet
   const td = useToday({
+    book: opening,
     blocked: assistanceBlocked || !!review,
     // the exercises step: a hand of exercises, then two positions to count when your reviewed games give some
     decks: [handStep(netsUnknown ? { done: false, left: null } : canAnalyze ? ex.today : null, ct.available ? countStep(ct.today) : null), (opening === 'fuseki' ? ft : jt).today ?? { done: false, left: null }], canPlay: netsUnknown ? null : canPlayAI, rank: settings.myRank,
@@ -1587,23 +1589,23 @@ export function App() {
   const reachedStep = isMobile ? 0 : firstStepsProgress()
   const decks: DeckRow[] = [
     ...isMobile ? [] : [{ key: 'guide', introductory: reachedStep < STEPS, disabled: workLocked, name: fr ? 'Premiers gestes' : 'First steps',
-      phrase: fr ? 'Six gestes et une partie guidée sur 9 × 9, hors ligne.' : 'Six steps and a guided game on 9 × 9, offline.',
+      phrase: reachedStep ? t.learnHome.resume(lessonTitles(fr)[reachedStep]) : fr ? 'Six gestes et une partie guidée sur 9 × 9.' : 'Six steps and a guided game on 9 × 9.',
       counts: null, off: workLocked ? (fr ? 'Après la partie' : 'After the game') : reachedStep + ' / ' + STEPS,
       open: () => { if (!workLocked) { closeSheet(); ws.start('guide') } } }],
-    { key: 'exercises', name: t.decks.exercises, phrase: t.deckPhrases.exercises, counts: ex.counts, off: canAnalyze ? undefined : t.tdOff.exercises,
+    { key: 'exercises', hasHistory: ex.hasFind, name: isMobile ? t.decks.exercises : t.learnHome.exercises, phrase: t.deckPhrases.exercises, counts: ex.counts, off: canAnalyze ? undefined : t.tdOff.exercises,
       open: () => { closeSheet(); ex.start({}) } },
-    { key: 'tsumego', name: t.tsDeck, phrase: t.tsPhrase, counts: ex.tsCounts, off: canAnalyze ? undefined : t.tdOff.exercises, open: () => { closeSheet(); ex.tsumego() } },
+    { key: 'tsumego', hasHistory: ex.hasLife, name: isMobile ? t.tsDeck : t.learnHome.tsumego, phrase: t.tsPhrase, counts: ex.tsCounts, off: canAnalyze ? undefined : t.tdOff.exercises, open: () => { closeSheet(); ex.tsumego() } },
     // the counter's place shows the counting error, the same figure as Progrès
-    { key: 'count', name: t.countDeck, phrase: !isMobile && !ct.available ? t.countExamples.short : t.countPhrase, counts: null, off: ct.median === null ? undefined : t.countFigure(ct.median), open: () => { closeSheet(); setPanel('count') } },
+    { key: 'count', name: t.countDeck, phrase: isMobile ? t.countPhrase : ct.available ? t.learnHome.reviewed : t.learnHome.learnCount, counts: null, off: ct.median === null ? undefined : t.countFigure(ct.median), open: () => { closeSheet(); setPanel('count') } },
     { key: 'joseki', name: t.decks.joseki, phrase: t.deckPhrases.joseki, counts: jt.counts ?? null, open: () => { closeSheet(); setPanel('joseki') } },
     { key: 'fuseki', name: t.decks.fuseki, phrase: t.deckPhrases.fuseki, counts: ft.counts ?? null, open: () => { closeSheet(); setPanel('fuseki') } },
     { key: 'classics', name: t.clDeck, phrase: t.clDeckPhrase, counts: null, off: canAnalyze ? cl.deckLine : t.tdOff.exercises, open: () => { closeSheet(); cl.openList() } },
   ]
   const progressSections: ProgressSection[] = [
-    { key: 'rank', title: t.rankSection, body: <RankProgress ranks={ranks.p.games} follows={settings.autoAdjust} /> },
+    { key: 'rank', empty: !ranks.p.games.length, title: t.rankSection, body: <RankProgress ranks={ranks.p.games} follows={settings.autoAdjust} /> },
     ...ogs.me && !ogs.isGuest() ? [{ key: 'ogs', title: t.ogsRatingSection, body: <OgsRating /> }] : [],
-    { key: 'where', title: t.exWhere, side: ex.games.length ? t.exGames(ex.games.length) : '', body: <WhereLost games={ex.games} blocked={assistanceBlocked || !!review} work={p => { closeSheet(); ex.work(p, workOpening) }} /> },
-    { key: 'count', title: t.countSection, body: <p className="say">{ct.median === null ? t.countNoneYet : t.countMedian(ct.median, ct.n)}</p> },
+    { key: 'where', empty: !ex.games.length, title: t.exWhere, side: ex.games.length ? t.exGames(ex.games.length) : '', body: <WhereLost games={ex.games} blocked={assistanceBlocked || !!review} work={p => { closeSheet(); ex.work(p, workOpening) }} /> },
+    { key: 'count', empty: ct.median === null, title: t.countSection, body: <p className="say">{ct.median === null ? t.countNoneYet : t.countMedian(ct.median, ct.n)}</p> },
     { key: 'letter', title: t.letterSection, body: <MonthLetters played={ex.games} ranks={ranks.p.games} /> },
   ]
   const openedFile = openedFiles.current.has(game)
@@ -1967,10 +1969,11 @@ export function App() {
       )}
 
       {sheet === 'learn' && (
-        <LearnSheet onClose={closeSheet} opener={opener.current} ritual={isMobile ? td.body : <PracticePlan blocked={assistanceBlocked || !!review} canAnalyze={canAnalyze}
+        <LearnSheet onClose={closeSheet} opener={opener.current} games={() => setSheet('games')}
+          today={activities => isMobile ? <>{td.body}{activities}</> : <PracticePlan blocked={assistanceBlocked || !!review} canAnalyze={canAnalyze}
           deck={ex.deck} launch={keys => { setSheet(null); ex.start({ only: null, keys }) }} opening={opening === 'fuseki' ? practiseFuseki : practiseJoseki}
-          count={ct.available ? () => { setSheet(null); setPanel('count') } : undefined}
-          game={canPlayAI ? () => { setSheet(null); setPanel(null); void newGame(9, { rank: settings.myRank, handicap: 0, ritual: true }) } : undefined} ritual={td.body} />} decks={decks} blocked={assistanceBlocked || !!review} progress={progressSections} />
+          count={() => { setSheet(null); setPanel('count') }} guidedCount={!ct.available}
+          game={canPlayAI ? () => { setSheet(null); setPanel(null); void newGame(9, { rank: settings.myRank, handicap: 0, ritual: true }) } : undefined} ritual={td.body}>{activities}</PracticePlan>} decks={decks} blocked={assistanceBlocked || !!review} progress={progressSections} />
       )}
       {sheet === 'games' && (
         <GamesSheet onClose={closeSheet} opener={opener.current} onResume={id => { closeSheet(); resume(id) }}

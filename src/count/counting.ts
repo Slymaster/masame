@@ -44,7 +44,7 @@ export const recent = (c: Counting) => { const xs = c.errs.slice(-LAST).map(e =>
 
 export const added = (c: Counting, err: number, now: number): Counting => ({ v: 1, errs: [...c.errs, { t: now, err }].slice(-CAP) })
 /** Positions counted since midnight (the ritual's counting cards). */
-export const countedToday = (c: Counting, now: number) => { const m = new Date(now).setHours(0, 0, 0, 0); return c.errs.filter(e => e.t >= m).length }
+export const countedToday = (c: Counting, now: number) => { const m = new Date(now).setHours(0, 0, 0, 0); return c.errs.filter(e => e.t >= m && e.t <= now).length }
 
 export function load(st: Storage = localStorage): Counting {
   const j = readV1<Counting>(KEY, j => Array.isArray(j.errs), st)
