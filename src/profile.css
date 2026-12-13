@@ -58,3 +58,18 @@
   min-height: 36px; padding-block: 6px; font-size: 14px; font-weight: 600; color: var(--accent); text-align: left;
 }
 .profile-panel .profile-save:focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+
+/* Reserve space in the panel. Keep both Retry and Export reachable at 150%. */
+.card-in:has(.draft-warning) .folio :focus { scroll-margin-block: 7px }
+.draft-warning {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-inline: -14px; padding: 10px 14px; border-top: 1px solid var(--rule-2);
+  background: var(--well); font-size: 12px; line-height: 1.5;
+}
+.draft-warning strong { display: block; color: var(--accent); font-weight: 700 }
+.draft-warning button {
+  flex: none; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--seg-on);
+  color: var(--ink); padding: 7px 10px; min-height: 34px; font-weight: 600; cursor: pointer;
+}
+.draft-warning button:hover { color: var(--accent); border-color: var(--accent) }
+.draft-warning + .acts .act:last-child { color: var(--accent); font-weight: 700 }

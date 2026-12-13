@@ -11,6 +11,8 @@ import { failureText, lang, pick, t } from '../i18n'
 import { gtp } from '../katago'
 import { ComparePanel, type Choices, type Preview } from './ComparePanel'
 import { saveSgf } from '../sgf'
+import { onlyPendingSave } from '../profileSave'
+import { DRAFT } from './draftStorage'
 import { askFirst, saveSgfFile } from '../files'
 import { noDead } from '../scoring'
 import { sameOrigin, snapshot, Study } from './document'
@@ -89,7 +91,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const choosing = mode === 'study' && !!pending
   const persist = () => {
     if (!doc || pending) return
-    if (!doc.persist()) say(frEn('Copie non enregistrée. Exporte le SGF avant de fermer.', 'Draft not saved. Export SGF before closing.'))
+    if (!doc.persist() && !onlyPendingSave(DRAFT)) say(frEn('Copie non enregistrée. Exporte le SGF avant de fermer.', 'Draft not saved. Export SGF before closing.'))
   }
   const edit = (f: (s: Study) => void) => {
     if (!doc || choosing) return
@@ -118,7 +120,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
       'The current draft’s notes and variations will be lost. Replace it with this position?')
     try {
       if (!await askFirst(warning, frEn('Remplacer le brouillon', 'Replace draft')) || generation.current !== id) return
-      if (doc.persist()) { setPending(null); cancel(); return }
+      if (doc.persist('replace')) { setPending(null); cancel(); return }
     } catch { /* A failed confirmation must never discard a draft. */ }
     if (generation.current === id) say(frEn('Brouillon conservé. Remplacement impossible.', 'Your draft was kept. Unable to replace it.'))
   }

@@ -304,6 +304,83 @@ def draft_comparison(browser):
     finish(page, errors)
 
 
+def deny_draft_writes(page):
+    page.evaluate("""() => {
+        const original = Storage.prototype.setItem
+        window.allowDraft = () => { Storage.prototype.setItem = original }
+        Storage.prototype.setItem = function(k, v) {
+            if (k === 'masame.studyDraft') throw new DOMException('No space', 'QuotaExceededError')
+            return original.call(this, k, v)
+        }
+    }""")
+
+
+def draft_recovery(browser):
+    page, errors = launch(browser, lang="fr", network=False, strict=True, commands={
+        "plugin:dialog|save": {"ok": "study.sgf"}, "plugin:fs|write_text_file": {"ok": None}})
+    page.set_viewport_size({"width": 820, "height": 606})
+    tabs = page.locator(".workspaces button")
+    tabs.nth(1).click()
+    field = page.locator(".folio textarea")
+    field.fill("D5 ou E6 ?")
+    deny_draft_writes(page)
+    note = "En D5, Noir prend la pierre blanche en D4."
+    field.fill(note)
+    alert = page.get_by_role("alert")
+    retry = alert.get_by_role("button")
+    export = page.get_by_role("button", name="Exporter le SGF", exact=True)
+    expect(alert).to_have_count(1)
+    expect(alert).to_contain_text("Brouillon non enregistré")
+    expect(field).to_be_focused()
+    for element in [field, retry, export]:
+        expect(element).to_be_in_viewport(ratio=0.95)
+    fits(page, ".card, .draft-warning, .acts, .body")
+    retry.click()
+    expect(alert).to_contain_text("Échec")
+    export.click()
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='plugin:fs|write_text_file')")
+    assert note in page.evaluate("new TextDecoder().decode(window.__badukMock.calls.find(c=>c.cmd==='plugin:fs|write_text_file').args)")
+    # A separate SGF export is not confirmation of a local save.
+    expect(alert).to_be_visible()
+    tabs.first.click()
+    expect(page.locator(".draft-warning")).to_have_count(0)
+    expect(alert).to_be_visible()
+    tabs.nth(1).click()
+    expect(field).to_have_value(note)
+    page.evaluate("window.allowDraft()")
+    retry.press("Enter")
+    expect(alert).to_have_count(0)
+    expect(export).to_be_focused()
+    assert note in page.evaluate("JSON.parse(localStorage.getItem('masame.studyDraft')).work.sgf")
+    finish(page, errors)
+
+
+def draft_quota(browser):
+    # A refused replacement must not get requeued on Retry, a profile operation or quit.
+    page, errors = launch(browser, lang="fr", network=False, strict=True, commands={
+        "plugin:dialog|message": {"ok": "Remplacer le brouillon"}})
+    raw = seed_draft(page)
+    study = page.locator(".workspaces button").nth(1)
+    preview = page.locator(".draft-position")
+    study.click()
+    expect(preview).to_contain_text("La pierre isolée")
+    deny_draft_writes(page)
+    page.locator(".change-study").click()
+    expect(page.locator(".note")).to_contain_text("Brouillon conservé")
+    expect(preview).to_contain_text("Premier commentaire")
+    expect(page.get_by_role("alert")).to_have_count(0)
+    page.evaluate("window.allowDraft()")
+    page.reload()
+    page.wait_for_function("window.__badukState?.signMap.some(row => row.some(Boolean))")
+    study.click()
+    expect(preview).to_contain_text("La pierre isolée")
+    expect(preview).to_contain_text("13×13")
+    assert page.evaluate("localStorage.getItem('masame.studyDraft')") == raw
+    page.get_by_role("button", name="Reprendre le brouillon", exact=True).click()
+    expect(page.locator(".folio textarea")).to_have_value("Premier commentaire")
+    finish(page, errors)
+
+
 def branch_reader(browser, mode="2d"):
     record = RECORD[:-1] + "C[Depuis le coup 6](;B[de])(;B[ed];W[de]TR[df]))"
     page, errors = launch(browser, lang="fr", record=record, mode=mode, network=False, strict=True, touch=True)
@@ -2496,7 +2573,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, panel_position_3d, sky, guided_counts_3d, share_position_3d, review_course_3d, study_marks_3d, study_chain_3d, branch_reader_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, study_chain, study_chain_after_passes, branch_reader, read_annotation, sibling_reader, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, share_position, share_draft, share_touch, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, panel_position_3d, sky, guided_counts_3d, share_position_3d, review_course_3d, study_marks_3d, study_chain_3d, branch_reader_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, study_chain, study_chain_after_passes, branch_reader, read_annotation, sibling_reader, draft_comparison, draft_quota, draft_recovery, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, share_position, share_draft, share_touch, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

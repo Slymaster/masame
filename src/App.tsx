@@ -7,8 +7,9 @@ import { Camera } from './workspace/Camera'
 import { BoardPrint } from './workspace/BoardPrint'
 import { appearance, LIGHTS, type Appearance } from './workspace/presets'
 import { StudioControls } from './StudioControls'
-import { ProfilePanel, SaveWarning } from './ProfilePanel'
-import { writePortable } from './profileSave'
+import { DraftWarning, ProfilePanel, SaveWarning } from './ProfilePanel'
+import { onlyPendingSave, subscribeSave, writePortable } from './profileSave'
+import { DRAFT } from './workspace/draftStorage'
 import { useWorkspace, WorkspaceBar } from './workspace/useWorkspace'
 import { diagram, hasMarkup, markedAt } from './workspace/markup'
 import { useKeyboardBoard } from './workspace/keyboard'
@@ -1781,12 +1782,15 @@ export function App() {
     </div>
   )
   const fixedPosition = !isMobile && !!fromPos
+  // Keep a failed study save beside its export button, out of the board caption.
+  const dockWarning = useSyncExternalStore(subscribeSave, () => onlyPendingSave(DRAFT))
+    && !isMobile && !panelHidden && !sheet && panel === 'study' && ws.open && !ws.choosing
 
   return (
     <>
       {isMac && <div className="titlebar" data-tauri-drag-region />}
       {/* phones: the tab bar (in the card) stays live over the sheets, so only the board and the card's body go inert */}
-      <SaveWarning />
+      {!dockWarning && <SaveWarning />}
       <main data-panel-left={panelLeft || undefined} className={`stage${isMobile ? '' : ' desktop'}${silent ? ' silent' : ''}${previewing ? ' preview' : ''}`}
         inert={sheet !== null && !isMobile && !previewing} aria-hidden={previewing || undefined}
         onDoubleClick={() => { if (silent) setSilent(false) }}>
@@ -1961,6 +1965,7 @@ export function App() {
                 </p>
               )}</>}
             </div>
+            {dockWarning && <DraftWarning />}
             <div className="acts">
               {tr.acts ?? (review ? <>
                 {review.branch && <button className="act" onClick={toReport} title="Esc"><Icon name="review" />{t.toReport}</button>}

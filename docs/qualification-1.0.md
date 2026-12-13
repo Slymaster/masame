@@ -123,6 +123,12 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Explorer A. Le grand goban montre la nouvelle position et la miniature identifie celle du brouillon. Annuler le remplacement puis exporter le brouillon. Vérifier la taille 13 × 13, le triangle et la note dans le SGF exporté. Reprendre le brouillon puis revenir à la partie 9 × 9. Vérifier également en fenêtre de 900 × 640 à 150 %.
 - Sur un profil de test, accepter explicitement le remplacement et relancer. Seule la nouvelle étude doit désormais être proposée. Le fichier exporté reste indépendant.
 
+### Écriture du brouillon et espace disponible
+
+- Dans un profil jetable, bloquer l’écriture de `masame.studyDraft` après avoir annoté une position. Saisir une nouvelle note. Dans une fenêtre de 820 × 606 avec un zoom de lecture réglé sur 150 %, vérifier que le champ actif, l’avertissement, **Réessayer** et **Exporter le SGF** restent visibles. L’export doit conserver la dernière note. Il ne confirme pas l’écriture du brouillon. Rétablir l’accès, réessayer au clavier et vérifier la reprise au même endroit.
+- Recommencer avec un brouillon en 13 × 13. Demander son remplacement par une étude en 9 × 9 pendant le refus d’écriture. Après l’échec, vérifier la miniature et la note du 13 × 13. Une nouvelle tentative d’écriture, l’export du profil ou un redémarrage ne doivent jamais appliquer ce remplacement. Si une modification du 13 × 13 était en attente, elle doit pouvoir aboutir.
+- Reprendre une étude chargée en commentaires et variantes. Vérifier les deux chemins, le coup de départ, les notes et les propriétés inconnues après navigation, modification, annulation et reprise. À partir de 131 072 caractères communs aux extrémités des deux SGF, le brouillon local peut utiliser une représentation compacte. L’archive de profil conserve les deux arbres complets au format antérieur. Tester un aller-retour sur le même profil et sur un profil distinct. Des changements éloignés ou un stockage déjà rempli peuvent encore dépasser le quota.
+
 ### Comparer avant de restaurer
 
 - Sur ordinateur, préparer deux profils de test avec deux parties chacun. Conserver un seul identifiant de partie commun, changer les analyses et ajouter un atelier et un brouillon au premier.

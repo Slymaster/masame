@@ -135,6 +135,115 @@ describe('portable profile', () => {
       expect(JSON.parse(portableStores(st)['masame.studyDraft']).work).toEqual(snapshot(study.game))
     } finally { vi.unstubAllGlobals() }
   })
+  it('never queues a refused replacement, even when a previous draft has a pending edit', async () => {
+    const st = db()
+    const set = st.setItem
+    vi.stubGlobal('localStorage', st)
+    try {
+      const old = new Study(loadSgf('(;SZ[13];B[aa]C[Old])'))
+      const next = new Study(loadSgf('(;SZ[9];B[cc]C[New])'))
+      expect(old.persist()).toBe(true)
+      const saved = st.getItem('masame.studyDraft')
+      st.setItem = () => { throw new Error('quota') }
+      expect(next.persist('replace')).toBe(false)
+      expect(saveWarning()).toBeNull()
+      expect(Study.resume()?.game.nodes[1].data.C).toEqual(['Old'])
+      st.setItem = set
+      await flushWrites()
+      expect(st.getItem('masame.studyDraft')).toBe(saved)
+      st.setItem = () => { throw new Error('quota') }
+      old.annotate('Keep this later edit')
+      expect(old.persist()).toBe(false)
+      expect(next.persist('replace')).toBe(false)
+      expect(saveWarning()).toBe('save')
+      expect(Study.resume()?.game.nodes[1].data.C).toEqual(['Keep this later edit'])
+      st.setItem = set
+      await flushWrites()
+      expect(Study.resume()?.game.nodes[1].data.C).toEqual(['Keep this later edit'])
+      expect(next.persist('replace')).toBe(true)
+      expect(Study.resume()?.game.info.size).toBe(9)
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('fits a large edited study into one local copy and transfers both independent trees in a v1 archive', () => {
+    const key = 'masame.studyDraft', st = db()
+    const limit = 240_000, set = st.setItem
+    st.setItem = (k, raw) => { if (raw.length > limit) throw Error('quota'); set(k, raw) }
+    vi.stubGlobal('localStorage', st)
+    try {
+      const text = 'Édition 雲'.repeat(12_000)
+      const source = loadSgf('(;SZ[9]C[' + text + '];B[dd](;W[aa]C[🌓])(;W[aa]C[🌔]))(;SZ[13]XK[' + text + '])')
+      source.switchVariation(1)
+      const study = new Study(source, undefined, 1)
+      study.game.goTo(2)
+      expect(study.persist()).toBe(true)
+      expect(JSON.parse(st.getItem(key)!).v).toBe(2)
+      expect(Study.resume()?.origin).toEqual(snapshot(source))
+      study.annotate('🌕 Ouverture ] variante')
+      expect(study.persist()).toBe(true)
+      const archive = portableStores(st)
+      expect(archive[key].length).toBeGreaterThan(limit)
+      expect(JSON.parse(archive[key])).toEqual({ v: 1, source: snapshot(source), work: snapshot(study.game), start: 1 })
+      st.removeItem(key)
+      replaceStores(st, archive)
+      expect(st.getItem(key)!.length).toBeLessThan(limit)
+      const again = Study.resume()!
+      expect(again.origin).toEqual(snapshot(source))
+      expect(snapshot(again.game)).toEqual(snapshot(study.game))
+      expect(again.start).toBe(1)
+      expect(again.game.nodes[2].data.C).toEqual(['🌕 Ouverture ] variante'])
+      expect(portableStores(st)).toEqual(archive)
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('saves every cursor with the right tree after consecutive edits, a move, markup, undo and redo', () => {
+    const st = db()
+    vi.stubGlobal('localStorage', st)
+    try {
+      const doc = new Study(loadSgf('(;SZ[9];B[cc](;W[dd])(;W[aa]))'))
+      const check = () => {
+        expect(doc.persist()).toBe(true)
+        expect(snapshot(Study.resume()!.game)).toEqual(snapshot(doc.game))
+      }
+      check()
+      doc.game.switchVariation(1); check()
+      doc.game.goTo(1); check()
+      doc.annotate('A'); check()
+      doc.annotate('AB', true); check()
+      doc.mark({ tool: 'TR', at: [4, 4] }); check()
+      expect(doc.play([4, 6])).toBe('ok'); check()
+      doc.step(); check()
+      doc.step(); check()
+      doc.step(true); check()
+      doc.step(true); check()
+      doc.returnToStart(); check()
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('refuses a corrupt compact draft or an unknown version without replacing the stored value', () => {
+    const s = snapshot(loadSgf('(;SZ[9];B[aa])')), key = 'masame.studyDraft'
+    const st = db()
+    vi.stubGlobal('localStorage', st)
+    try {
+      const doc = new Study(loadSgf('(;SZ[13])'))
+      const bad = [[-1, '', 0], [1.5, '', 0], [1, [], 0], [0, 'a'], [s.sgf.length, '', 1], ['1', 'b', 0]]
+      for (const shared of bad) {
+        const raw = JSON.stringify({ v: 2, work: s, source: { cursor: 1, path: [0], shared } })
+        st.setItem(key, raw)
+        expect(Study.resume()).toBeNull()
+        expect(doc.persist()).toBe(false)
+        expect(() => portableStores(st)).toThrow()
+        expect(st.getItem(key)).toBe(raw)
+      }
+      const future = JSON.stringify({ v: 3, work: s, source: s })
+      st.setItem(key, future)
+      expect(doc.persist()).toBe(false)
+      expect(st.getItem(key)).toBe(future)
+      expect(() => replaceStores(st, { [key]: JSON.stringify({ v: 2, work: s, source: s }) })).toThrow()
+      expect(st.getItem(key)).toBe(future)
+    } finally { vi.unstubAllGlobals() }
+  })
+
   it('round trips the panel position and rejects a malformed preference without touching the profile', () => {
     const st = db(original)
     const saved = (panelLeft?: unknown) => ({

@@ -2,12 +2,12 @@ import { readPortable, writePortable } from '../profileSave'
 import type { Game, Vertex } from '../game'
 import { loadSgf, saveSgf } from '../sgf'
 import { drawMark, type Stroke } from './markup'
+import { DRAFT, localDraft, readDraft } from './draftStorage'
 import { protectedSource } from '../ogsSafety'
 
 export interface Snapshot { sgf: string; path: number[]; cursor: number }
-const DRAFT = 'masame.studyDraft'
-export function snapshot(g: Game): Snapshot {
-  return { sgf: saveSgf(g), cursor: g.cursor, path: g.nodes.slice(1).map((n, i) => g.nodes[i].children.indexOf(n)) }
+export function snapshot(g: Game, sgf = saveSgf(g)): Snapshot {
+  return { sgf, cursor: g.cursor, path: g.nodes.slice(1).map((n, i) => g.nodes[i].children.indexOf(n)) }
 }
 /** Two leaves can have the same move number in the same SGF collection. */
 export function sameOrigin(a: Snapshot, b: Snapshot) {
@@ -26,6 +26,10 @@ export class Study {
   readonly start: number
   readonly startNumber: number
   game: Game
+  // Browsing never changes the SGF. Only Study edits its tree. Reuse its text
+  // while still persisting every cursor/branch change before returning to the UI.
+  private encoded?: string
+  private current() { return snapshot(this.game, this.encoded ??= saveSgf(this.game)) }
   private past: Snapshot[] = []
   private future: Snapshot[] = []
   constructor(source: Game, work?: Snapshot, start = source.cursor) {
@@ -49,6 +53,7 @@ export class Study {
   get canUndo() { return !!this.past.length }
   get canRedo() { return !!this.future.length }
   private record(before: Snapshot) {
+    this.encoded = undefined
     this.past.push(before); this.future = []
     let size = 0
     while (this.past.length > 30) this.past.shift()
@@ -58,7 +63,7 @@ export class Study {
     }
   }
   play(v: Vertex | null) {
-    const before = snapshot(this.game), r = this.game.play(v)
+    const before = this.current(), r = this.game.play(v)
     if (r === 'ok') this.record(before)
     return r
   }
@@ -66,35 +71,40 @@ export class Study {
     const g = this.game, node = g.nodes[g.cursor]
     const next = drawMark(node.data, g.info.size, stroke)
     if (next === node.data) return false
-    this.record(snapshot(g))
+    this.record(this.current())
     node.data = next
     return true
   }
   annotate(text: string, continuing = false) {
     const g = this.game, data = g.nodes[g.cursor].data
     if ((data.C?.[0] ?? '') === text) return
-    if (!continuing) this.record(snapshot(g))
+    if (!continuing) this.record(this.current())
+    else this.encoded = undefined
     if (text) data.C = [text]
     else delete data.C
   }
   step(redo = false) {
     const [from, to] = redo ? [this.future, this.past] : [this.past, this.future]
     const s = from.pop()
-    if (s) { to.push(snapshot(this.game)); this.game = restore(s) }
+    if (s) { to.push(this.current()); this.game = restore(s); this.encoded = undefined }
   }
-  persist() {
+  persist(mode: 'edit' | 'replace' = 'edit') {
     try {
       const current = readPortable(localStorage, DRAFT)
-      if (current && JSON.parse(current)?.v !== 1) return false
-      return writePortable(localStorage, DRAFT, JSON.stringify({
-        v: 1, source: this.origin, work: snapshot(this.game), start: this.start !== this.origin.cursor ? this.start : undefined,
-      }))
+      if (current !== null) readDraft(current) // Never overwrite an unknown format.
+      const raw = localDraft({
+        v: 1, source: this.origin, work: this.current(), start: this.start !== this.origin.cursor ? this.start : undefined,
+      })
+      // A refused replacement must never come back on a later retry or quit.
+      return writePortable(localStorage, DRAFT, raw, mode === 'replace' ? 'keep' : 'retry')
     } catch { return false }
   }
   static resume() {
     try {
-      const j = JSON.parse(readPortable(localStorage, DRAFT) ?? 'null')
-      return j?.v === 1 ? new Study(restore(j.source), j.work, j.start) : null
+      const raw = readPortable(localStorage, DRAFT)
+      if (raw === null) return null
+      const j = readDraft(raw)
+      return new Study(restore(j.source), j.work, j.start)
     } catch { return null }
   }
 }

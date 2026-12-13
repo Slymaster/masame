@@ -9,6 +9,7 @@ let notice: Warning = null
 const changed = () => listeners.forEach(f => f())
 export const subscribeSave = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
 export const saveWarning = (): Warning => problems.size ? 'save' : notice
+export const onlyPendingSave = (key: string) => problems.size === 1 && problems.has(key) && notice !== 'save'
 export function warnSave(message: Warning) { notice = message; changed() }
 export function pendingSave(key: string, retry?: Retry) {
   if (retry) problems.set(key, retry)
@@ -19,13 +20,15 @@ export async function retrySaves() {
   for (const [key, retry] of [...problems]) if (problems.get(key) === retry) await retry()
   if (problems.size) throw new Error('save_pending')
 }
-export function writePortable(st: Pick<Storage, 'setItem'>, key: string, raw: string) {
+export function writePortable(st: Pick<Storage, 'setItem'>, key: string, raw: string, onFailure: 'retry' | 'keep' = 'retry') {
   try {
     st.setItem(key, raw)
     unsaved.get(st)?.delete(key)
     pendingSave(key)
     return true
   } catch {
+    // A failed replacement leaves both the disk copy and any earlier pending edit alone.
+    if (onFailure === 'keep') return false
     let values = unsaved.get(st)
     if (!values) { values = new Map(); unsaved.set(st, values) }
     values.set(key, raw)

@@ -6,6 +6,7 @@ import { profileAction } from './library'
 import { warnSave } from './profileSave'
 import { validHemisphere, validMinute } from './board3d/daylight'
 import { validPresets } from './workspace/presets'
+import { DRAFT, localDraft, portableDraft } from './workspace/draftStorage'
 import { restore } from './workspace/document'
 
 export type Stores = Record<string, string>
@@ -46,7 +47,7 @@ export function portableStores(st: Pick<Storage, 'getItem'> = localStorage) {
       if (!record(values)) invalid()
       stores[k] = JSON.stringify(Object.fromEntries(Object.entries(values).filter(([key, v]) =>
         settings.has(key) && ['boolean', 'number', 'string'].includes(typeof v))))
-    } else stores[k] = raw
+    } else stores[k] = k === DRAFT ? portableDraft(raw) : raw
   }
   checkStores(stores)
   return stores
@@ -106,9 +107,11 @@ export function checkStores(stores: Stores) {
 
 export function replaceStores(st: StoragePort, stores: Stores) {
   checkStores(stores)
+  const local = { ...stores }
+  if (local[DRAFT]) local[DRAFT] = localDraft(JSON.parse(local[DRAFT]), local[DRAFT])
   for (const k of PORTABLE) st.removeItem(k)
-  for (const [k, value] of Object.entries(stores)) st.setItem(k, value)
-  for (const k of PORTABLE) if (st.getItem(k) !== (stores[k] ?? null)) invalid()
+  for (const [k, value] of Object.entries(local)) st.setItem(k, value)
+  for (const k of PORTABLE) if (st.getItem(k) !== (local[k] ?? null)) invalid()
 }
 
 export async function finishPending(pending: Pending, st: StoragePort, finish: (commit: boolean) => Promise<void>) {

@@ -213,6 +213,29 @@ export function ProfilePanel({ blockedBy, unsaved, saveGame, expanded = false }:
   </details>
 }
 
+export function DraftWarning() {
+  const [failed, setFailed] = useState(false)
+  useLayoutEffect(() => {
+    // The new row shortens the scrollable area. Keep the editor and its caret in view.
+    const focused = document.activeElement
+    if (focused?.closest('.folio')) focused.scrollIntoView({ block: 'nearest' })
+  }, [])
+  const fr = lang === 'fr'
+  const title = failed ? fr ? 'Échec de la nouvelle tentative' : 'Could not save the draft'
+    : fr ? 'Brouillon non enregistré' : 'Draft not saved'
+  return <div className="draft-warning" role="alert">
+    <div><strong>{title}</strong>{fr ? 'Exporte le SGF avant de fermer.' : 'Export the SGF before closing.'}</div>
+    <button type="button" onClick={e => {
+      const button = e.currentTarget
+      const next = button.closest('.card-in')?.querySelector<HTMLButtonElement>('.acts .act:last-child')
+      const keyboard = e.detail === 0
+      void flushWrites().then(() => {
+        if (keyboard && document.activeElement === document.body) next?.focus({ preventScroll: true })
+      }, () => setFailed(true))
+    }}>{copy[lang].retry}</button>
+  </div>
+}
+
 export function SaveWarning() {
   const warning = useSyncExternalStore(subscribeSave, saveWarning)
   if (!warning) return null
