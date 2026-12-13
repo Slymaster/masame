@@ -241,6 +241,69 @@ def study(browser):
     finish(page, errors)
 
 
+def seed_draft(page):
+    study = "(;GM[1]FF[4]SZ[13]GN[La pierre isolée];B[dd];W[dc]TR[dd]C[Premier commentaire])"
+    snap = {"sgf": study, "cursor": 2, "path": [0, 0]}
+    raw = json.dumps(dict(v=1, source=snap, work=snap))
+    page.evaluate("raw=>localStorage.setItem('masame.studyDraft',raw)", raw)
+    return raw
+
+
+def draft_comparison(browser):
+    page, errors = launch(browser, lang="fr", network=False, strict=True, commands={
+        "plugin:dialog|message": [{"ok": "Annuler"}, {"ok": "Remplacer le brouillon"}],
+        "plugin:dialog|save": {"ok": "draft.sgf"}, "plugin:fs|write_text_file": {"ok": None}})
+    original, raw = board(page), seed_draft(page)
+    read = "localStorage.getItem('masame.studyDraft')"
+    tabs = page.locator(".workspaces button")
+    timeline = page.locator(".folio .tl input[type=range]")
+    tabs.nth(2).click()
+    expect(page.locator(".draft-kept")).to_be_visible()
+    expect(timeline).to_have_value("6")
+    timeline.press("ArrowLeft")
+    expect(timeline).to_have_value("5")
+    page.locator(".to-start").click()
+    expect(timeline).to_have_value("6")
+    point(page, 3, 4)
+    point(page, 4, 3)
+    page.locator(".compare-together").click()
+    expect(page.locator("dialog.parallel canvas")).to_have_count(2)
+    page.keyboard.press("Escape")
+    # Exploring A supplies a candidate for the new study, never consent to discard the old one.
+    page.locator(".explore-actions button").first.click()
+    preview = page.locator(".draft-position")
+    expect(preview.locator(".lib-diagram image")).to_have_count(1)
+    expect(preview).to_contain_text("13×13")
+    expect(preview).to_contain_text("La pierre isolée")
+    expect(preview).to_contain_text("Premier commentaire")
+    fits(page, ".folio, .draft-position, .change-study, .acts")
+    assert preview.evaluate("""el => {
+        const body = el.closest('.body')
+        return body.scrollHeight <= body.clientHeight + 1
+    }""")
+    assert page.evaluate(read) == raw
+    page.locator(".change-study").click()
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='plugin:dialog|message')")
+    expect(preview).to_be_visible()
+    assert page.evaluate(read) == raw
+    page.get_by_role("button", name="Exporter le brouillon", exact=True).click()
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='plugin:fs|write_text_file')")
+    text = page.evaluate("new TextDecoder().decode(window.__badukMock.calls.find(c=>c.cmd==='plugin:fs|write_text_file').args)")
+    assert "SZ[13]" in text and "TR[dd]" in text and "Premier commentaire" in text
+    page.get_by_role("button", name="Reprendre le brouillon", exact=True).click()
+    expect(page.locator(".folio textarea")).to_have_value("Premier commentaire")
+    assert len(board(page)) == 13 and page.evaluate(read) == raw
+    tabs.first.click()
+    assert board(page) == original
+    tabs.nth(1).click()
+    expect(preview).to_be_visible()
+    page.locator(".change-study").click()
+    expect(timeline).to_have_value("6")
+    assert "SZ[9]" in json.loads(page.evaluate(read))["work"]["sgf"]
+    assert board(page) == original
+    finish(page, errors)
+
+
 def study_marks(browser):
     record = RECORD[:-1] + "SQ[fc]C[À étudier])"
     page, errors = launch(browser, record=record, lang="fr", network=False, strict=True, touch=True)
@@ -1574,7 +1637,7 @@ def review_course(browser, mode="2d"):
             expect(page.locator(".course-lessons button")).to_have_count(2)
             page.locator(".course-peaks button").last.click()
             expect(page.locator(".lead-numbers")).to_contain_text("White +3")
-            after = board(page)
+            after, raw = board(page), seed_draft(page)
             page.get_by_role("button", name="Compare alternatives before move 35").click()
             expect(page.locator(".candidate")).to_have_count(2)
             expect(page.locator(".study-turn")).to_contain_text("Black to play")
@@ -1582,6 +1645,7 @@ def review_course(browser, mode="2d"):
             page.keyboard.press("Escape")
             expect(page.locator(".candidate")).to_have_count(0)
             assert board(page) == after
+            assert page.evaluate("localStorage.getItem('masame.studyDraft')") == raw
         assert page.evaluate(requests) == 0
         finish(page, errors)
 
@@ -1772,7 +1836,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, draft_comparison, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

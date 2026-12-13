@@ -1,0 +1,23 @@
+.saved-study { border-top: 1px solid var(--rule); padding-top: 11px }
+.draft-position {
+  display: grid; grid-template-columns: minmax(0, 33%) minmax(0, 1fr); gap: 15px;
+  align-items: center; margin-block: 13px 4px;
+}
+.draft-position .lib-diagram { width: 100%; height: auto }
+.draft-position strong { font-weight: 600; font-variant-numeric: tabular-nums }
+.draft-position p {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere; line-height: 1.4; margin-top: 4px;
+}
+.draft-position .quiet { -webkit-line-clamp: 3; white-space: pre-line }
+
+@media (max-height: 740px), (max-width: 1000px) {
+  .desktop .body:has(.saved-study) { padding-bottom: 0 }
+  .desktop .folio:has(.saved-study) { gap: 5px; padding-block: 0 2px }
+  .saved-study { padding-top: 6px }
+  .folio .saved-study h2 { font-size: 25px }
+  .draft-position { grid-template-columns: 27% minmax(0, 1fr); gap: 11px; margin-block: 7px 3px }
+  .desktop .draft-position p { -webkit-line-clamp: 1; line-height: 1.32 }
+  .desktop .draft-position .quiet { -webkit-line-clamp: 2 }
+  .desktop .folio:has(.saved-study) .change-study { min-height: 31px }
+}

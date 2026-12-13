@@ -108,6 +108,12 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Ouvrir un SGF avec passes, commentaires, retraits de pierres et variantes. Chercher un numéro, puis une intersection jouée plusieurs fois. Les flèches changent le diagramme sans déplacer le curseur de la partie. Entrée doit atteindre le bon nœud. Les commentaires ne comptent pas comme des coups, les passes comptent. La numérotation saute la colonne I.
 - Refaire avec « prises », « passes » et « notes », y compris dans un brouillon d’étude. Une suppression de pierre par AE ne doit pas devenir une capture. Sur une partie OGS protégée, aucun aperçu de position, accès à l’étude ou appel à KataGo par la recherche.
 
+### Comparer sans perdre le brouillon
+
+- Dans Étudier, annoter une position 13 × 13 avec un triangle et une note. Charger une autre partie en 9 × 9. Depuis son bilan, comparer deux coups avant un tournant puis parcourir la ligne, revenir au départ et ouvrir les deux gobans. Le brouillon 13 × 13 doit rester inchangé.
+- Explorer A. Le grand goban montre la nouvelle position et la miniature identifie celle du brouillon. Annuler le remplacement puis exporter le brouillon. Vérifier la taille 13 × 13, le triangle et la note dans le SGF exporté. Reprendre le brouillon puis revenir à la partie 9 × 9. Vérifier également en fenêtre de 900 × 640 à 150 %.
+- Sur un profil de test, accepter explicitement le remplacement et relancer. Seule la nouvelle étude doit désormais être proposée. Le fichier exporté reste indépendant.
+
 ### Comparer avant de restaurer
 
 - Sur ordinateur, préparer deux profils de test avec deux parties chacun. Conserver un seul identifiant de partie commun, changer les analyses et ajouter un atelier et un brouillon au premier.
