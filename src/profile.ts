@@ -4,6 +4,7 @@ import { call, inTauri } from './katago'
 import { loadSgf } from './sgf'
 import { profileAction } from './library'
 import { warnSave } from './profileSave'
+import { validHemisphere, validMinute } from './board3d/daylight'
 import { validPresets } from './workspace/presets'
 import { restore } from './workspace/document'
 
@@ -20,7 +21,7 @@ export const PORTABLE = [
   'masame.firstLesson.joseki', 'masame.firstLesson.fuseki', 'masame.learn.tab', 'masame.workspace',
   'masame.practicePlan', 'masame.firstSteps', 'masame.studyDraft', 'masame.studio',
 ]
-const settings = new Set(('lang opponent ogsSpeed color myRank aiRank autoAdjust botResign delay territory renderer camera light highContrast ' +
+const settings = new Set(('lang opponent ogsSpeed color myRank aiRank autoAdjust botResign delay territory renderer camera light sunMinute hemisphere highContrast ' +
   'decor stones ambientSound depthOfField opponentHand goban wood langChosen panelHidden coords autoUpdate updateChecked autoplay ' +
   'botResignMigrated handicap clock style era mentor').split(' '))
 const record = (x: unknown): x is Record<string, unknown> => !!x && !Array.isArray(x) && typeof x === 'object'
@@ -52,6 +53,8 @@ export function checkStores(stores: Stores) {
     const v = JSON.parse(raw)
     if (k === 'baduk.settings') {
       if (!record(v) || Object.entries(v).some(([key,x]) => !settings.has(key) || !['boolean', 'number', 'string'].includes(typeof x))) invalid()
+      if ('hemisphere' in v && !validHemisphere(v.hemisphere)) invalid()
+      if (('sunMinute' in v || v.light === 'manual') && !validMinute(v.sunMinute)) invalid()
     } else if (k === 'masame.firstSteps') { if (!Number.isSafeInteger(v) || v < 0) invalid() }
     else if (k.startsWith('masame.firstLesson.')) { if (raw !== '1') invalid() }
     else if (k === 'masame.reviewQueue') {

@@ -26,6 +26,23 @@ describe('named workshops', () => {
     expect(validPresets([{ ...preset, look: { ...preset.look, wood: 'unknown' } }])).toBe(false)
     expect(validPresets([{ ...preset, look: { ...preset.look, ambientSound: 1 } }])).toBe(false)
   })
+  it('validates manual time and seasons in both saved workshops and personal settings', () => {
+    const sky = { light: 'manual', sunMinute: 0, hemisphere: 'south' } as const
+    const settings = (s: unknown) => ({ 'baduk.settings': JSON.stringify(s) })
+    const look = appearance({ ...preset.look, ...sky })
+    expect(look).toMatchObject(sky)
+    expect(validPresets([{ ...preset, look }])).toBe(true)
+    expect(appearance({ ...preset.look, hemisphere: 'north' })).toEqual(preset.look)
+    for (const invalid of [{ light: 'manual' }, { sunMinute: '42' }, { sunMinute: -1 }, { sunMinute: 1440 }, { hemisphere: 'other' }]) {
+      expect(validPresets([{ ...preset, look: { ...preset.look, ...invalid } }])).toBe(false)
+      expect(() => checkStores(settings(invalid))).toThrow('profile_invalid')
+    }
+    const db = new Map<string, string>()
+    const local = { getItem: (k: string) => db.get(k) ?? null, setItem: (k: string, v: string) => db.set(k, v), removeItem: (k: string) => db.delete(k) }
+    const x = { ...stores([{ ...preset, look }]), ...settings(sky) }
+    replaceStores(local, x)
+    expect(portableStores(local)).toEqual(x)
+  })
   it('bounds and normalises names and avoids invisible control characters and collisions', () => {
     expect(presetName('  E\u0301tude\u202e \n')).toBe('Étude')
     expect(sameName('E\u0301tude', 'ÉTUDE')).toBe(true)

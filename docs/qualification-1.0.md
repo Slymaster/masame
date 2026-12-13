@@ -93,6 +93,13 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Sur un profil neuf, ouvrir Progrès puis Choisir un exercice. Le focus revient sur la première activité visible. Une file vide n’affiche aucune coche et n’attribue aucune journée de rituel à elle seule. Vérifier les liens vers les réseaux et la bibliothèque depuis un exercice vide. Fermer le panneau avec Échap et retrouver le bouton d’origine.
 - Dans un mois sans partie, faire deux essais de lecture le même jour. Le journal distingue les deux essais et la lettre indique un jour de pratique. Vérifier l’image exportée et le passage à un mois vide. Les résultats futurs et les activités inconnues ne comptent pas.
 
+### Régler la lumière en 3D
+
+- Dans **Atelier → Ambiance**, garder le décor Atelier et faire glisser le ciel sans lâcher. L’image et l’heure doivent suivre le pointeur. Relâcher pour retenir le choix, ou presser Échap pendant le geste pour fermer sans le conserver. La partie et sa pendule restent indépendantes de ce réglage.
+- Avec le focus sur le ciel, contrôler les flèches (une minute), Page précédente et Page suivante (une heure), Début et Fin (00:00 et 23:59). Retrouver la dernière heure avec **Heure** après avoir essayé les trois éclairages fixes. **Auto** suit l’heure locale. Les saisons illustrées utilisent une latitude conventionnelle de 45° et ne demandent aucune position géographique.
+- Inverser Nord et Sud, enregistrer l’atelier, relancer puis le rappeler. Un ancien atelier sans hémisphère conserve le comportement Nord. Lanterne impose son éclairage et cache le ciel. Le décor automatique se décide à l’ouverture, au début de la partie, à l’ouverture d’un classique ou au changement explicite d’hémisphère.
+- Dans une pièce immobile, sans variation de lumière perceptible, surveiller séparément les images et l’activité de fond. Comparer trois minutes de nuit dans Atelier en 3D fixe avec la révision précédente. Le mode automatique réévalue la lumière au plus tard après cinq minutes et à la reprise de visibilité. Les scènes animées, les mouvements, le moteur et les entrées du joueur sont des sources d’activité distinctes.
+
 ### Feuilleter un SGF et suivre ses notes
 
 - Dans **Mes parties**, conserver un fichier dont la racine porte `GN[Étude du kō]`. Chercher « etude du ko » puis combiner avec le filtre Favoris. À défaut de titre, utiliser le nom de l’événement `EV`. Le nom du fichier et les commentaires privés ne servent pas de titre. Une copie conservée auparavant sans titre dans l’index le découvre à son ouverture ou à l’affichage de son aperçu. Il reste en mémoire pour cette session et rejoint l’index lors d’une prochaine modification de la fiche. Aucun balayage des anciens fichiers au lancement ou pendant la recherche.

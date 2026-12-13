@@ -11,13 +11,15 @@ import { subscribeSave, saveWarning } from '../profileSave'
 import { Seg } from '../Seg'
 import type { Unlock } from '../stonesEarned'
 import { Switch } from '../Switch'
+import { displayTime, SunDial } from './SunDial'
 import { Camera } from './Camera'
-import { appearance, LIGHTS, MAX_NAME, MAX_PRESETS, presetName, sameName, type Appearance, type Preset } from './presets'
+import { appearance, MAX_NAME, MAX_PRESETS, presetName, sameName, type Appearance, type Preset } from './presets'
 
 export const thumb = (kind: 'decor' | 'stones' | 'goban' | 'wood', id: string) => `${import.meta.env.BASE_URL}assets/gallery/${kind}-${id}.webp`
 
 interface Props {
   look: Appearance
+  previewSun: (minute: number | null) => void
   autoDecor: Decor
   apply: (patch: Partial<Appearance>, pose?: Orbit) => void
   pose: () => Orbit
@@ -73,13 +75,15 @@ function SavedLooks({ look, pose, apply, presets, save, locked }: Props) {
     {presets.map(p => {
       const two = p.look.renderer === '2d'
       const room = p.look.decor === 'auto' ? t.decorAuto : t.decors[p.look.decor]
+      const lit = !two && (p.look.decor === 'auto' || !LOOKS[p.look.decor].tod)
+      const time = lit && p.look.light === 'manual' && p.look.sunMinute !== undefined ? displayTime(p.look.sunMinute) : null
       const unavailable = locked.has(p.look.stones)
       return <div key={p.name} className="saved-look">
         <button className="recall-look" disabled={unavailable} onClick={() => {
-          cancel(); apply(appearance(p.look), p.pose); say(fr ? `« ${p.name} » appliqué` : `Applied “${p.name}”`)
+          cancel(); apply({ hemisphere: undefined, sunMinute: undefined, ...appearance(p.look) }, p.pose); say(fr ? `« ${p.name} » appliqué` : `Applied “${p.name}”`)
         }}>
           <img src={two || p.look.decor === 'auto' ? thumb('stones', p.look.stones) : thumb('decor', p.look.decor)} alt="" />
-          <span><b>{p.name}</b><small>{[two ? '2D' : room, t.woods[p.look.wood], t.stoneSets[p.look.stones]].join(' · ')}</small></span>
+          <span><b>{p.name}</b><small>{[two ? '2D' : room, time, lit && p.look.hemisphere === 'south' && t.sun.south, t.woods[p.look.wood], t.stoneSets[p.look.stones]].filter(Boolean).join(' · ')}</small></span>
           <Icon name="chevron-right" />
         </button>
         {unavailable && <p className="quiet">{condition(p.look.stones)}</p>}
@@ -135,12 +139,7 @@ export function Atelier(props: Props) {
     </div>}
     <Seg label={t.atelier} value={active} options={tabs} set={setTab} />
     {active === 'saved' ? <SavedLooks {...props} /> : active === 'effects' ? <div className="opts">
-      <div className="field">
-        <span>{t.light} <kbd>L</kbd></span>
-        <Seg label={t.light} value={look.light} options={LIGHTS.map(l => [l, t.lights[l], l === 'auto' ? t.lightAutoHint : undefined])}
-          set={light => apply({ light })} disabled={fixed} title={fixed ? t.ownLight : undefined} />
-        {fixed && <p className="quiet">{t.ownLight}</p>}
-      </div>
+      <SunDial look={look} apply={apply} preview={props.previewSun} fixed={fixed} />
       <Switch label={t.highContrast} on={look.highContrast} toggle={() => apply({ highContrast: !look.highContrast })} />
       <Switch label={t.depthOfField} title={t.depthOfFieldHint} on={look.depthOfField} toggle={() => apply({ depthOfField: !look.depthOfField })} />
       <Switch label={t.ambientSound} title={t.ambientSoundHint} on={look.ambientSound} toggle={() => apply({ ambientSound: !look.ambientSound })} />

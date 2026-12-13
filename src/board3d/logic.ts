@@ -225,29 +225,31 @@ function standardMs(date: Date): number {
   return date.getTime() - std * 60_000
 }
 
-/** The sun on a date at latitude 45°: its declination (deg), the solar hour (noon at 13 h standard time) and half the day's length (hours). */
-export function sunOn(date: Date): { decl: number; hour: number; halfDay: number } {
+export type Hemisphere = 'north' | 'south'
+/** A stylized sky at 45° north or south: its declination (deg), the solar hour (noon at 13 h standard time) and half the day's length (hours). */
+export function sunOn(date: Date, hemisphere: Hemisphere = 'north'): { decl: number; hour: number; halfDay: number } {
   const ms = standardMs(date)
-  const decl = 23.44 * Math.sin(2 * Math.PI * ((ms - EQUINOX) / DAY) / YEAR)
+  const decl = (hemisphere === 'south' ? -23.44 : 23.44) * Math.sin(2 * Math.PI * ((ms - EQUINOX) / DAY) / YEAR)
   const hour = (((ms / 3_600_000 - 1) % 24) + 24) % 24
   const halfDay = Math.acos(-Math.tan(LAT) * Math.tan(decl * Math.PI / 180)) * 12 / Math.PI
   return { decl, hour, halfDay }
 }
 
-/** Dec–Feb weight (0..1), highest mid-January: a snowy garden outside the Washitsu's shoji. */
-export function snowOn(date: Date): number {
-  const d = ((((standardMs(date) - JAN15) / DAY) % YEAR) + YEAR) % YEAR, off = Math.min(d, YEAR - d)
+/** Winter weight at the Washitsu's shoji. The southern year is half a cycle out of phase. */
+export function snowOn(date: Date, hemisphere: Hemisphere = 'north'): number {
+  const days = (standardMs(date) - JAN15) / DAY - (hemisphere === 'south' ? YEAR / 2 : 0)
+  const d = ((days % YEAR) + YEAR) % YEAR, off = Math.min(d, YEAR - d)
   return Math.max(0, Math.cos(Math.PI / 2 * off / 80))
 }
 
 /**
  * "Auto" through the year: the hour's light (todAt, an equinox day: unchanged then) stretched so that its golden hour
  * ends at the date's sunset, so summer's lasts longer and winter's is brief; the sun higher in summer (its noon height at 45°,
- * damped), its path wider; winter's light low, cold and a little dimmer. In the Washitsu, Dec–Feb, snow outside makes
+ * damped), its path wider; winter's light low, cold and a little dimmer. In the Washitsu, in winter, snow outside makes
  * the room brighter and colder. Other décors' fixed lights (the Lanterne) are not touched here: Board3D uses LOOKS.tod.
  */
-export function seasonTod(date: Date, decor: Decor): Tod {
-  const { decl, hour: h, halfDay: D } = sunOn(date)
+export function seasonTod(date: Date, decor: Decor, hemisphere: Hemisphere = 'north'): Tod {
+  const { decl, hour: h, halfDay: D } = sunOn(date, hemisphere)
   // the day (sunrise..sunset) onto todAt's 7..19 h (an equinox with noon at 13 h), the night onto its 19..7 h: continuous, monotone
   const N = 12 - D, w = h < 12 - D ? 7 - (12 - D - h) * 6 / N : h > 12 + D ? 19 + (h - 12 - D) * 6 / N : 13 + (h - 12) * 6 / D
   const b = todAt(w), s = decl / 23.44, winter = Math.max(0, -s), summer = Math.max(0, s)
@@ -261,7 +263,7 @@ export function seasonTod(date: Date, decor: Decor): Tod {
     room: b.room * (1 - 0.45 * winter),
   }
   if (decor === 'washitsu') {
-    const snow = snowOn(date)
+    const snow = snowOn(date, hemisphere)
     tod.env *= 1 + 0.5 * snow; tod.K += 900 * snow; tod.exp *= 1 + 0.06 * snow
   }
   return tod

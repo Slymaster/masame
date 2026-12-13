@@ -58,6 +58,12 @@ export const fr: Dict = {
   candidates: 'Coups candidats', renderToggle: '3D / 2D', rendering: 'Rendu', render3d: 'Atelier vivant (3D)', render2d: 'Léger (2D)',
   view: 'Regard', study: 'Étude', contemplation: 'Contemplation',
   contemplationHint: 'Clic droit et glisser pour tourner, avec Maj ou clic molette pour déplacer, molette ou pincement pour zoomer, R ou double-clic hors du plateau pour recentrer',
+  sun: {
+    manual: 'Heure', time: 'Heure dans l’atelier', hemisphere: 'Hémisphère', north: 'Nord', south: 'Sud',
+    guide: 'Fais glisser le ciel pour fixer une heure. Auto suit l’horloge de cet appareil.',
+    keys: 'Flèches pour régler les minutes, Page précédente ou suivante pour avancer ou reculer d’une heure.',
+    seasonal: 'Saisons stylisées, sans géolocalisation.', seasons: ['Hiver', 'Printemps', 'Été', 'Automne'],
+  },
   light: 'Lumière', lights: { auto: 'Auto', morning: 'Matin', afternoon: 'Après-midi', evening: 'Soir' }, lightAutoHint: 'Suit l’heure et la saison',
   highContrast: 'Contraste élevé',
   decor: 'Décor',

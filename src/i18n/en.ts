@@ -58,6 +58,12 @@ export const en = {
   candidates: 'Candidate moves', renderToggle: '3D / 2D', rendering: 'Rendering', render3d: 'Atelier vivant (3D)', render2d: 'Light (2D)',
   view: 'View', study: 'Study', contemplation: 'Contemplation',
   contemplationHint: 'Right-drag to turn, middle- or Shift+right-drag to move, scroll or pinch to zoom, R or double-click outside the board to recentre',
+  sun: {
+    manual: 'Time', time: 'Workshop time', hemisphere: 'Hemisphere', north: 'North', south: 'South',
+    guide: 'Drag the sky to set a time. Auto follows the clock on this device.',
+    keys: 'Use the arrows to adjust minutes, or Page Up and Page Down to move one hour.',
+    seasonal: 'Stylised seasons. No location access.', seasons: ['Winter', 'Spring', 'Summer', 'Autumn'],
+  },
   light: 'Lighting', lights: { auto: 'Auto', morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' }, lightAutoHint: 'Follows the hour and the season',
   highContrast: 'High contrast',
   decor: 'Decor',

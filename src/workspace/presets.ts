@@ -1,4 +1,5 @@
 import type { Board3DOptions, TimeMode } from '../board3d/Board3D'
+import { validHemisphere, validMinute } from '../board3d/daylight'
 import type { Decor } from '../board3d/decors'
 import { readyShapes, readyWoods, type GobanShape, type Wood } from '../board3d/gobans'
 import { readyDecors, WIDE_ZOOM, type Orbit } from '../board3d/logic'
@@ -11,6 +12,8 @@ export interface Appearance {
   renderer: '2d' | '3d'
   camera: Board3DOptions['camera']
   light: TimeMode
+  hemisphere?: Board3DOptions['hemisphere']
+  sunMinute?: number
   decor: Decor | 'auto'
   stones: StoneSet
   wood: Wood
@@ -23,8 +26,9 @@ export interface Appearance {
 export interface Preset { name: string; look: Appearance; pose: Orbit }
 
 // Only presentation settings may travel in a preset, even when passed the full settings object.
-export function appearance({ renderer, camera, light, decor, stones, wood, goban, highContrast, ambientSound, depthOfField, opponentHand }: Appearance): Appearance {
-  return { renderer, camera, light, decor, stones, wood, goban, highContrast, ambientSound, depthOfField, opponentHand }
+export function appearance({ renderer, camera, light, decor, stones, wood, goban, highContrast, ambientSound, depthOfField, opponentHand, hemisphere, sunMinute }: Appearance): Appearance {
+  return { renderer, camera, light, decor, stones, wood, goban, highContrast, ambientSound, depthOfField, opponentHand,
+    ...(hemisphere === 'south' && { hemisphere }), ...(validMinute(sunMinute) && { sunMinute }) }
 }
 
 export function presetName(value: string) {
@@ -35,8 +39,10 @@ export function sameName(a: string, b: string) { return presetName(a).toLowerCas
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 const contains = (values: readonly unknown[], value: unknown) => values.includes(value)
 function validLook(x: unknown): x is Appearance {
-  return record(x) && Object.keys(x).length === 11 &&
-    contains(['2d', '3d'], x.renderer) && contains(['study', 'contemplation'], x.camera) && contains(LIGHTS, x.light) &&
+  return record(x) && Object.keys(x).length === 11 + Number('hemisphere' in x) + Number('sunMinute' in x) &&
+    (!('hemisphere' in x) || validHemisphere(x.hemisphere)) &&
+    (('sunMinute' in x || x.light === 'manual') ? validMinute(x.sunMinute) : true) &&
+    contains(['2d', '3d'], x.renderer) && contains(['study', 'contemplation'], x.camera) && (contains(LIGHTS, x.light) || x.light === 'manual') &&
     (x.decor === 'auto' || contains(readyDecors(), x.decor)) && contains(readySets(), x.stones) &&
     contains(readyWoods(), x.wood) && contains(readyShapes(), x.goban) &&
     [x.highContrast, x.ambientSound, x.depthOfField, x.opponentHand].every(v => typeof v === 'boolean')

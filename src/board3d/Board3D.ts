@@ -26,7 +26,8 @@ import type { StoneSet } from './stoneSets'
 import { groundY, legInset, shapeOf, TABLE, KAYA, woodOf, type GobanShape, type ShapeData, type Wood, type WoodData } from './gobans'
 import { centreShift } from '../board/frame'
 import { drawBlurred } from '../board/canvasBlur'
-import { ambientOn, contactAt, dofShare, AMBIENT_FPS, bowlHeap, clampOrbit, dims, DROP_MS, dropPose, dropStones, FOV, Governor, gx, gz, HOME, hoshiStep, jitter, LOOKS, orbitEye, panBy, pickPoint, qualityLadder, seatHeight, settle, SLIDE_MM, stepOrbit, SX, SZ, TGT_Y, TOD, seasonTod, wheelIntent, zoomAt, type Ground, type Look, type Orbit, type Placed, type Quality, type Rest, type TimeName, type Tod, type WheelIntent, WIDE_ZOOM, ZOOM_MM, skipPinchWheel } from './logic'
+import { ambientOn, contactAt, dofShare, AMBIENT_FPS, bowlHeap, clampOrbit, dims, DROP_MS, dropPose, dropStones, FOV, Governor, gx, gz, HOME, hoshiStep, jitter, LOOKS, orbitEye, panBy, pickPoint, qualityLadder, seatHeight, settle, SLIDE_MM, stepOrbit, SX, SZ, TGT_Y, TOD, wheelIntent, zoomAt, type Ground, type Look, type Orbit, type Placed, type Quality, type Rest, type Tod, type WheelIntent, WIDE_ZOOM, ZOOM_MM, skipPinchWheel } from './logic'
+import { daylight, lightChanged, nextLightCheck, type Sky } from './daylight'
 import { StoneSound } from './sound3d'
 import { SCENES, type Scene, type SceneCtx, type SceneGround } from './scenes'
 import { disposeKit, ghostOf, markerGeo, pendingOf, seeded, stoneKit, stoneLayer, type StoneKit } from './stones'
@@ -39,9 +40,9 @@ export interface Board3DState extends BoardState {
   captures?: { black: number; white: number }
 }
 export type CameraMode = 'study' | 'contemplation'
-export type TimeMode = TimeName | 'auto'
-export interface Board3DOptions {
-  camera: CameraMode; time: TimeMode; highContrast: boolean; decor: Decor; stones: StoneSet
+export type { TimeMode } from './daylight'
+export interface Board3DOptions extends Sky {
+  camera: CameraMode; highContrast: boolean; decor: Decor; stones: StoneSet
   /** Contemplation's depth of field, at the top quality level: beyond the board only, as the eyes lift. */
   dof?: boolean
   /** The Heirloom stones' age (0 new … 1 fully aged), shared by every set's materials as StoneCtx.patina. */
@@ -90,7 +91,7 @@ const now = () => {
   const pin = import.meta.env.DEV ? new URLSearchParams(location.search).get('clock') : null
   return pin ? new Date(pin) : new Date()
 }
-const FADE_MS = 230, OMBRE_MS = 900, AUTO_MS = 15_000, SHAKE_MS = 650 // SHAKE_MS: a refused stone trembles, then fades away
+const FADE_MS = 230, OMBRE_MS = 900, SHAKE_MS = 650 // SHAKE_MS: a refused stone trembles, then fades away
 const COLS = 'ABCDEFGHJKLMNOPQRSTUVWXYZ'
 const AO_K = 1.4 // contact-shadow quad half size, in stone radii
 // contact shadow: darkest right at the silhouette (peak per colour), a gaussian gone (≈2 %) AO_REACH radii out on the
@@ -434,7 +435,7 @@ export class Board3D {
   private orbit: Orbit = { ...HOME }
   private orbitGoal: Orbit = { ...HOME }
   private seatH = 1
-  private clock = new Date()
+  private sunlight: Tod = TOD.afternoon
   private ombreK = 0; private ombreFrom = 0; private ombreOn = false; private ombreT0 = -1e9
   private hcK = 0
   private noGrid = false // measurements only: the ink lines would pass for stone edges
@@ -492,8 +493,10 @@ export class Board3D {
   setOptions(o: Partial<Board3DOptions>) {
     const prev = { ...this.opts }
     Object.assign(this.opts, o)
-    if (prev.camera !== this.opts.camera || prev.time !== this.opts.time) void this.transition(() => this.applyOptions())
-    else if (prev.highContrast !== this.opts.highContrast) this.applyOptions()
+    if (prev.camera !== this.opts.camera || (prev.time !== this.opts.time && this.opts.time !== 'manual'))
+      void this.transition(() => this.applyOptions())
+    else if (prev.time !== this.opts.time || prev.sunMinute !== this.opts.sunMinute ||
+      prev.hemisphere !== this.opts.hemisphere || prev.highContrast !== this.opts.highContrast) this.applyOptions()
     if (prev.decor !== this.opts.decor) void this.switchDecor()
     if (prev.stones !== this.opts.stones) void this.transition(() => this.applyStones())
     // a new shape moves the ground: the décor's scene is rebuilt on it, board and scene swapped under one crossfade
@@ -616,7 +619,7 @@ export class Board3D {
   destroy() {
     this.dead = true
     cancelAnimationFrame(this.raf)
-    clearInterval(this.autoTimer); clearTimeout(this.resizeTimer)
+    clearTimeout(this.autoTimer); clearTimeout(this.resizeTimer)
     this.cleanup()
     this.sound.destroy()
     if (this.sceneOn) this.sceneRoot.remove(this.sceneOn.g)
@@ -897,7 +900,11 @@ export class Board3D {
       if (this.onPlay(v)) this.drop(v, col)
     }
     const lost = (e: Event) => { e.preventDefault(); this.fallback('context-lost') }
-    const motion = () => this.invalidate() // also: the window shown or focused again resumes a décor's animation
+    const motion = () => this.invalidate()
+    const resume = () => {
+      this.refreshLight(true)
+      this.invalidate() // the window shown or focused again resumes a décor's animation
+    }
     c.addEventListener('pointermove', move)
     c.addEventListener('pointerleave', leave)
     c.addEventListener('pointerdown', down)
@@ -911,7 +918,7 @@ export class Board3D {
     c.addEventListener('dblclick', dbl)
     c.addEventListener('webglcontextlost', lost)
     this.reducedMotion.addEventListener('change', motion)
-    document.addEventListener('visibilitychange', motion); window.addEventListener('focus', motion)
+    document.addEventListener('visibilitychange', resume); window.addEventListener('focus', resume)
     // labels need the bundled font actually loaded
     void document.fonts?.load('500 12px Manrope').then(() => { if (this.coords && !this.dead) { this.buildLabels(); this.invalidate() } })
     // devicePixelRatio changes (window moved to another display): the query only fires once, so re-arm it
@@ -937,7 +944,7 @@ export class Board3D {
       c.removeEventListener('dblclick', dbl)
       c.removeEventListener('webglcontextlost', lost)
       this.reducedMotion.removeEventListener('change', motion)
-      document.removeEventListener('visibilitychange', motion); window.removeEventListener('focus', motion)
+      document.removeEventListener('visibilitychange', resume); window.removeEventListener('focus', resume)
     }
   }
 
@@ -1003,19 +1010,26 @@ export class Board3D {
 
   private instant() { return reducedMotion(this.reducedMotion) }
 
-  /** The hour's light for a décor: "Auto" follows the clock and the season, the presets are fixed. */
-  private todFor(decor: Decor): Tod {
-    return this.opts.time === 'auto' ? seasonTod(this.clock, decor) : TOD[this.opts.time]
+  /** Cache the daylight per change, not per frame. A hidden view and a fixed light need no timer. */
+  private refreshLight(force: boolean) {
+    clearTimeout(this.autoTimer); this.autoTimer = 0
+    if (this.dead) return
+    const decor = this.decorOn ?? this.opts.decor, date = now()
+    const next = daylight(date, decor, this.opts)
+    if (force || lightChanged(this.sunlight, next)) {
+      this.sunlight = next
+      if (!force) this.invalidate()
+    }
+    if (document.hidden) return
+    const wait = nextLightCheck(date, decor, this.opts, this.sunlight)
+    if (wait !== null) this.autoTimer = window.setTimeout(() => this.refreshLight(false), wait)
   }
 
   private applyOptions() {
     const cam = this.opts.camera === 'contemplation' ? 1 : 0
     if (cam !== this.camE) { this.camE = cam; this.hover = null; this.placeFrame() }
     this.extrasOn()
-    this.clock = now()
-    clearInterval(this.autoTimer)
-    // "Auto" follows the clock in steps too small to see (a fraction of a degree, a few kelvin), applied at once
-    if (this.opts.time === 'auto') this.autoTimer = window.setInterval(() => { this.clock = now(); this.invalidate() }, AUTO_MS)
+    this.refreshLight(true)
     this.hcK = this.opts.highContrast ? 1 : 0
     this.invalidate()
   }
@@ -1211,6 +1225,7 @@ export class Board3D {
   private applyDecor(d: Decor, env: THREE.Texture) {
     const L = LOOKS[d]
     this.decorOn = d
+    this.refreshLight(true)
     this.decorEnv = env; this.scene.environment = env
     this.applyGround()
     const lamp = L.lamp > 0
@@ -1702,7 +1717,7 @@ export class Board3D {
     const ot = Math.min(1, (now - this.ombreT0) / OMBRE_MS)
     this.ombreK = lerp(this.ombreFrom, this.ombreOn ? 1 : 0, easeIO(ot))
     if (ot < 1) busy = true
-    const dk = this.decorOn ?? this.opts.decor, L = LOOKS[dk], tod = L.tod ?? this.todFor(dk), ok = this.ombreK, ce = this.camE
+    const dk = this.decorOn ?? this.opts.decor, L = LOOKS[dk], tod = this.sunlight, ok = this.ombreK, ce = this.camE
     const az = THREE.MathUtils.degToRad(tod.az), el0 = THREE.MathUtils.degToRad(tod.el)
     // Study keeps the hour's colour and direction but never lets the sun rake so low that stones shade their neighbours
     const el = lerp(Math.max(el0, THREE.MathUtils.degToRad(22)), el0, ce), lift = lerp(Math.min(1.15, Math.sin(el0) / Math.sin(el) * 1.25), 1, ce)

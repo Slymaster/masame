@@ -884,6 +884,95 @@ def new_and_mobile(browser):
     finish(page, errors)
 
 
+def sky(browser):
+    page, errors = launch(browser, mode="3d", lang="fr", network=False, strict=True)
+    stage = page.locator(".atelier")
+    sun = page.get_by_role("slider", name="Heure dans l’atelier")
+    source = board(page)
+
+    def ready():
+        page.wait_for_function("document.querySelector('canvas[data-r=\"3d\"]')?.style.opacity==='1'", timeout=90000)
+
+    def radio(label):
+        stage.get_by_role("radio", name=label, exact=True).click(timeout=20000)
+
+    def storage():
+        return page.evaluate("JSON.parse(localStorage.getItem('baduk.settings'))")
+
+    def drag(fraction):
+        sun.scroll_into_view_if_needed()
+        b = sun.bounding_box()
+        y = b["y"] + b["height"] / 2
+        page.mouse.move(b["x"] + b["width"] * .28, y)
+        page.mouse.down()
+        page.mouse.move(b["x"] + b["width"] * fraction, y, steps=3)
+
+    ready()
+    page.locator(".open-atelier").click()
+    radio("Ambiance")
+    page.wait_for_function("!!window.__badukView.autoTimer")
+    fits(page, ".sun-dial, .sky-control, .sun-dial .seg, .sky-season")
+    before = storage()
+    # Live feedback while dragging, no writes and no change to game or camera.
+    drag(.56)
+    page.wait_for_function("() => { const v = window.__badukView; return v.options.time === 'manual' && !v.autoTimer && v.options.sunMinute > 735 }")
+    assert storage() == before
+    page.keyboard.press("Escape")
+    page.mouse.up()
+    page.wait_for_function("window.__badukView.options.time === 'auto' && !!window.__badukView.autoTimer")
+    assert storage() == before
+    page.locator(".open-atelier").click()
+    radio("Ambiance")
+    drag(.68)
+    page.mouse.up()
+    expect(stage.get_by_role("radio", name="Heure", exact=True)).to_have_attribute("aria-checked", "true")
+    assert 955 < storage()["sunMinute"] < 1050
+    sun.press("End")
+    expect(sun).to_have_attribute("aria-valuetext", "23:59")
+    sun.press("Home")
+    expect(sun).to_have_attribute("aria-valuetext", "00:00")
+    sun.press("ArrowRight")
+    expect(sun).to_have_attribute("aria-valuetext", "00:01")
+    sun.press("PageUp")
+    expect(sun).to_have_attribute("aria-valuetext", "01:01")
+    sun.press("PageDown")
+    expect(sun).to_have_attribute("aria-valuetext", "00:01")
+    k = page.evaluate("window.__badukView.sunlight.K")
+    radio("Sud")
+    page.wait_for_function("window.__badukView.options.hemisphere === 'south'")
+    assert storage()["hemisphere"] == "south"
+    radio("Matin")
+    assert page.evaluate("window.__badukView.sunlight.K") != k
+    radio("Heure")
+    expect(sun).to_have_attribute("aria-valuetext", "00:01")
+    radio("Mes ateliers")
+    page.locator("#preset-name").fill("Lecture au calme")
+    page.locator("#preset-name").press("Enter")
+    recall = page.locator(".recall-look")
+    expect(recall).to_contain_text("00:01 · Sud")
+    radio("Ambiance")
+    radio("Nord")
+    radio("Auto")
+    page.wait_for_function("!!window.__badukView.autoTimer")
+    radio("Collections")
+    radio("Lanterne")
+    page.wait_for_function("window.__badukView.decorOn === 'lanterne' && !window.__badukView.autoTimer", timeout=30000)
+    radio("Ambiance")
+    expect(sun).to_have_count(0)
+    expect(stage).to_contain_text("Ce décor a sa propre lumière")
+    radio("Mes ateliers")
+    recall.click()
+    page.wait_for_function("() => { const v = window.__badukView; return v.decorOn === 'atelier' && v.options.time === 'manual' && v.options.sunMinute === 1 && v.options.hemisphere === 'south' && !v.autoTimer }", timeout=30000)
+    assert board(page) == source
+    page.reload()
+    ready()
+    assert storage()["light"] == "manual" and storage()["sunMinute"] == 1 and storage()["hemisphere"] == "south"
+    page.keyboard.press("l")
+    page.wait_for_function("window.__badukView.options.time === 'auto' && !!window.__badukView.autoTimer")
+    assert board(page) == source
+    finish(page, errors)
+
+
 def camera(browser):
     page, errors = launch(browser, mode="3d", lang="fr")
 
@@ -970,7 +1059,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, guided_counts_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, sky, guided_counts_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

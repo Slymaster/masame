@@ -52,6 +52,7 @@ import type { Decor } from './board3d/decors'
 import { readySets, type StoneSet } from './board3d/stoneSets'
 import { readyShapes, readyWoods } from './board3d/gobans'
 import { autoDecor } from './board3d/auto'
+import { validMinute } from './board3d/daylight'
 import { isMac, isMobile, shortcut } from './platform'
 import { useFullscreen, useWindowTheme } from './window'
 import { getVersion, onBackButtonPress } from '@tauri-apps/api/app'
@@ -124,7 +125,9 @@ export function loadSettings(): Settings {
     opponent: (['human', 'ai', 'ogs'] as const).includes(s.opponent) && !(isMobile && s.opponent === 'ogs') ? s.opponent : 'ai', // OGS on phones: v1.1
     ogsSpeed: (['blitz', 'rapid', 'live', 'correspondence'] as const).includes(s.ogsSpeed) ? s.ogsSpeed : 'rapid', myRank: clampRank(s.myRank), aiRank: clampRank(s.aiRank),
     renderer: j.renderer === '2d' || j.renderer === '3d' ? j.renderer : webgl2() ? '3d' : '2d',
-    camera: s.camera === 'contemplation' ? 'contemplation' : 'study', light: LIGHTS.includes(s.light) ? s.light : 'auto', highContrast: s.highContrast === true,
+    camera: s.camera === 'contemplation' ? 'contemplation' : 'study', highContrast: s.highContrast === true,
+    light: LIGHTS.includes(s.light) || s.light === 'manual' && validMinute(s.sunMinute) ? s.light : 'auto',
+    sunMinute: validMinute(s.sunMinute) ? s.sunMinute : undefined, hemisphere: s.hemisphere === 'south' ? 'south' : undefined,
     decor: s.decor === 'auto' || (readyDecors() as readonly unknown[]).includes(s.decor) ? s.decor : 'atelier', // a décor not shipped yet: the default
     stones: (readySets() as readonly unknown[]).includes(s.stones) ? s.stones : 'japonaise', // a set still to earn is kept and shown as the default (stonesOn)
     ambientSound: s.ambientSound === true, depthOfField: s.depthOfField !== false, opponentHand: s.opponentHand !== false, // on unless switched off, also for settings saved before the option
@@ -200,7 +203,7 @@ function Goban({ state: raw, onPlay, onBrowse, view, framing, mode, options, thi
     return bindStudyWheel(canvas.current!, e => !!view.current?.overGrid(e), d => latest.current.onBrowse?.(d))
   }, [mode, view, wheelEnabled])
   useEffect(() => { view.current?.update(state); if (import.meta.env.DEV) Object.assign(window, { __badukState: state }) })
-  useEffect(() => three.current?.setOptions(options), [options.camera, options.time, options.highContrast, options.decor, options.stones, options.patina, options.dof, options.goban, options.wood]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => three.current?.setOptions(options), [options.camera, options.time, options.hemisphere, options.sunMinute, options.highContrast, options.decor, options.stones, options.patina, options.dof, options.goban, options.wood]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => three.current?.setThinking(thinking), [thinking])
   useEffect(() => { // phones keep the Japanese set on kaya
     if (mode !== '2d') return
@@ -456,7 +459,10 @@ export function App() {
   const toEarn = lockedSets(reached, stonesKept.said, allStones)
   // the set on the board: a saved set still to earn shows as the Japanese one until the library says it is earned
   const stonesOn: StoneSet = toEarn.has(settings.stones) ? 'japonaise' : settings.stones
-  const look = appearance({ ...settings, renderer, stones: stonesOn })
+  // Scrub the light without writing the profile on every pointer move. Persist the final choice on release.
+  const [sunPreview, previewSun] = useState<number | null>(null)
+  const look = appearance({ ...settings, renderer, stones: stonesOn,
+    ...previewing && sunPreview !== null && { light: 'manual', sunMinute: sunPreview } })
   const cameraPose = () => view.current?.cameraPose?.() ?? framing.current ?? { ...HOME }
   const resetCamera = () => { framing.current = null; view.current?.resetCamera?.() }
   const applyLook = (patch: Partial<Appearance>, pose?: Orbit) => {
@@ -477,9 +483,10 @@ export function App() {
   /** A trainer's setOpen: opening it replaces any other; closing it closes only itself. */
   const panelOpen = (name: Panel) => (o: boolean) => setPanel(p => (o ? name : p === name ? null : p))
   // "Auto" décor: resolved at launch, at each new game and when a classic opens, never during a game
-  const [autoGame, setAutoGame] = useState(() => autoDecor(new Date()))
+  const [roomDate, setRoomDate] = useState(() => new Date())
+  const autoGame = useMemo(() => autoDecor(roomDate, undefined, { hemisphere: settings.hemisphere }), [roomDate, settings.hemisphere])
   const inClassic = panel === 'classics'
-  const autoClassic = useMemo(() => autoDecor(new Date(), undefined, { classic: true }), [inClassic])
+  const autoClassic = useMemo(() => autoDecor(new Date(), undefined, { classic: true, hemisphere: settings.hemisphere }), [inClassic, settings.hemisphere])
   const decor: Decor = settings.decor !== 'auto' ? settings.decor : inClassic ? autoClassic : autoGame
   // the card's skin follows the scene's backdrop; set before paint, and crossfaded only once the first frame is shown
   const skin = cardSkin(renderer, settings.camera, decor)
@@ -736,7 +743,7 @@ export function App() {
     if (o.ritual && !canPlayAI) return // never a two-player 9×9 in its place (the network state not known yet)
     abandon()
     if (!(await canLeave())) return
-    setAutoGame(autoDecor(new Date()))
+    setRoomDate(new Date())
     const from = o.from && { setup: o.from.info.setup, firstSign: o.from.info.firstSign }
     if (o.from) { size = o.from.info.size; o.handicap = 0; ed.close() }
     resize(size)
@@ -1640,7 +1647,7 @@ export function App() {
         <Goban
           view={view} framing={framing}
           mode={renderer}
-          options={{ camera: silent ? 'contemplation' : settings.camera, time: settings.light, highContrast: settings.highContrast || comfort.contrast, decor, stones: stonesOn, dof: settings.depthOfField, patina: heirloom, goban: settings.goban, wood: settings.wood }}
+          options={{ camera: silent ? 'contemplation' : settings.camera, time: look.light, sunMinute: look.sunMinute, hemisphere: look.hemisphere, highContrast: settings.highContrast || comfort.contrast, decor, stones: stonesOn, dof: settings.depthOfField, patina: heirloom, goban: settings.goban, wood: settings.wood }}
           thinking={thinking || ws.busy}
           // while the engine starts (OpenCL tuning loads the GPU) a slow verdict is not the hardware's: this session only
           onFallback={r => { if (r === 'context-lost' || (r === 'slow' && (engineBusy || reading))) setSession2d(true); else set('renderer', '2d'); setNote(d => d.fellBack) }}
@@ -1899,7 +1906,7 @@ export function App() {
               (fr ? 'Disponible en dehors d’une partie active ou d’une étude' : 'Available outside an active game or study')}>
             {fr ? 'Sans interface' : 'Hide controls'} <kbd>Q</kbd>
           </button>}>
-          <Atelier look={look} apply={applyLook} reset={resetCamera} pose={cameraPose} locked={toEarn}
+          <Atelier look={look} apply={applyLook} previewSun={previewSun} reset={resetCamera} pose={cameraPose} locked={toEarn}
             autoDecor={inClassic ? autoClassic : autoGame}
             renew={heirloom > 0 ? () => keepStones({ ...stonesKept, renewedAt: stoneStats.finished }) : undefined}
             presets={comfort.presets ?? []} save={presets => setComfort(c => ({ ...c, presets }))} />
