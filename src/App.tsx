@@ -12,7 +12,7 @@ import { useWorkspace, WorkspaceBar } from './workspace/useWorkspace'
 import { useKeyboardBoard } from './workspace/keyboard'
 import { applyComfort, preferences, reducedMotion } from './workspace/comfort'
 import { PracticePlan } from './today/PracticePlan'
-import { progress as firstStepsProgress } from './workspace/firstSteps'
+import { lessonTitles, progress as firstStepsProgress, STEPS } from './workspace/firstSteps'
 import './workspace/atelier.css'
 import './workspace/desktop.css'
 import { BoardView } from './board/BoardView'
@@ -1585,10 +1585,11 @@ export function App() {
   const closeAtelier = () => setSheet(atelierBack ? 'settings' : null)
   const enterSilence = () => { closeSheet(); setHeld(false); setSilent(true) }
   // Apprendre: one row per deck, then Progrès's sections; a new activity appends its own (see Panel above)
+  const reachedStep = isMobile ? 0 : firstStepsProgress()
   const decks: DeckRow[] = [
-    ...isMobile ? [] : [{ key: 'guide', introductory: firstStepsProgress() < 6, disabled: workLocked, name: fr ? 'Premiers gestes' : 'First steps',
+    ...isMobile ? [] : [{ key: 'guide', introductory: reachedStep < STEPS, disabled: workLocked, name: fr ? 'Premiers gestes' : 'First steps',
       phrase: fr ? 'Six gestes et une partie guidée sur 9 × 9, hors ligne.' : 'Six steps and a guided game on 9 × 9, offline.',
-      counts: null, off: workLocked ? (fr ? 'Après la partie' : 'After the game') : firstStepsProgress() + ' / 6',
+      counts: null, off: workLocked ? (fr ? 'Après la partie' : 'After the game') : reachedStep + ' / ' + STEPS,
       open: () => { if (!workLocked) { closeSheet(); ws.start('guide') } } }],
     { key: 'exercises', name: t.decks.exercises, phrase: t.deckPhrases.exercises, counts: ex.counts, off: canAnalyze ? undefined : t.tdOff.exercises,
       open: () => { closeSheet(); ex.start({}) } },
@@ -1614,7 +1615,8 @@ export function App() {
     <div className="cta">
       {beginner && <button className="first-route" onClick={() => ws.start('guide')}>
         <Icon name="book" /><span><b>{fr ? 'Premiers gestes' : 'First steps'}</b>
-          <small>{fr ? 'Apprendre sur un 9 × 9 hors ligne' : 'Learn offline on a 9 × 9 board'}</small></span><Icon name="chevron-right" />
+          <small>{reachedStep ? (fr ? 'Reprendre' : 'Resume') + ' · ' + lessonTitles(fr)[reachedStep]
+            : fr ? 'Apprendre sur un 9 × 9 hors ligne' : 'Learn offline on a 9 × 9 board'}</small></span><Icon name="chevron-right" />
       </button>}
       <p>{!inTauri() ? t.aiOnlyInApp : t.aiNeeds(humanNet?.complete ? null : t.mb(HUMAN_BYTES), !canAnalyze, isMobile ? t.mb(PHONE_NET_BYTES) : undefined)}</p>
       {inTauri() && <button className="btn" onClick={openSheet('nets')}>{t.openNetworks}</button>}

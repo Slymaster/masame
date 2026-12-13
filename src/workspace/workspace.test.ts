@@ -5,7 +5,7 @@ import { type Analysis, positionQuery } from '../katago'
 import { protectGame, setAssistanceBlocked } from '../ogsSafety'
 import { Study, snapshot, restore, sameOrigin } from './document'
 import { compare, prepareComparison } from './comparison'
-import { FirstSteps } from './firstSteps'
+import { FirstSteps, instructions, retryHint, STEPS } from './firstSteps'
 
 describe('independent study', () => {
   it('preserves the starting variation, annotations, unknown properties, result and collection on undo/redo', () => {
@@ -99,4 +99,60 @@ it('teaches six gestures, corrects counting and ends the guided line with a real
     if (i === 3) expect(step.game.board.getLiberties([3, 4])).toHaveLength(3)
     if (i === 4) expect(step.game.cursor).toBe(1)
   }
+})
+
+describe('reading an example on the actual lesson board', () => {
+  it('numbers real liberties, distinguishes diagonals and keeps a found point stable when toggling help', () => {
+    const first = new FirstSteps(0)
+    first.try([3, 5])
+    expect(first.marks.map(m => m.v)).toEqual([[3, 4], [2, 5], [4, 5], [3, 6]])
+    const g = new FirstSteps(1)
+    expect(g.marks).toEqual([])
+    expect(retryHint(true, g, [2, 4])).toContain('diagonale')
+    expect(retryHint(false, g, [2, 5])).toContain('occupied')
+    expect(g.try([3, 6])).toBe(true)
+    expect(g.try([3, 6])).toBe(false)
+    expect(retryHint(false, g, [3, 6])).toContain('already found')
+    expect(g.marks).toEqual([{ v: [3, 6], label: '2', tone: 'best' }])
+    g.assisted = true
+    expect(g.marks.map(m => m.label)).toEqual(['1', '2'])
+    expect(g.done).toBe(false)
+    expect(g.found).toHaveLength(1)
+    expect(g.game.cursor).toBe(0)
+  })
+
+  it('reviews the previous position without writing to the example, even for the ko refusal', () => {
+    for (const i of [2, 3, 4, STEPS]) {
+      const g = new FirstSteps(i)
+      g.compareBefore(true)
+      expect(g.before).toBeNull()
+      if (i === 2 || i === 3) {
+        expect(g.marks).toHaveLength(0)
+        g.assisted = true
+        expect(g.marks.map(m => m.v)).toEqual([[3, 4]])
+      }
+      if (i === STEPS) for (const n of [3, 2, 1]) {
+        expect(g.try(g.hints[0])).toBe(true)
+        expect(g.group?.liberties).toHaveLength(n)
+      }
+      g.try(g.hints[0])
+      expect(g.canCompare).toBe(true)
+      const sgf = saveSgf(g.game), at = g.game.cursor
+      expect(g.marks).toHaveLength(i === 3 ? 3 : i === 4 ? 1 : 0)
+      for (let k = 0; k < 2; ++k) {
+        g.compareBefore(true)
+        expect(g.displayed.cursor).toBe(at - 1)
+        expect(g.marks.map(m => m.v)).toEqual([i === 4 ? [2, 1] : [3, 4]])
+        expect(g.group?.sign).toBe(i === 3 ? 1 : -1)
+        expect(instructions(true, g).text).toContain(i === 4 ? 'C8' : 'D5')
+        expect(g.try([0, 0])).toBe(false)
+        if (i === 4) expect(g.displayed.board.signMap[1].slice(1, 3)).toEqual([-1, 0])
+        g.compareBefore(false)
+        expect(g.displayed).toBe(g.game)
+        if (i === 4) expect(g.displayed.board.signMap[1].slice(1, 3)).toEqual([0, 1])
+        expect(g.game.cursor).toBe(at)
+        expect(saveSgf(g.game)).toBe(sgf)
+      }
+    }
+  })
 })

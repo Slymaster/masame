@@ -327,6 +327,60 @@ def keep_file(browser):
         finish(page, errors)
 
 
+def first_steps(browser):
+    page, errors = launch(browser, record=None, network=False, lang="fr")
+    start = page.locator(".first-route")
+    start.click()
+    lesson = page.locator(".first-steps")
+    menu = lesson.locator("summary")
+    latest = lambda: page.evaluate("Number(localStorage.getItem('masame.firstSteps'))")
+    advance = lambda: lesson.get_by_role("button", name="Continuer", exact=True).click()
+    menu.click()
+    expect(lesson.locator(".lesson-index button:enabled")).to_have_count(0)
+    menu.click()
+    point(page, 3, 5)
+    expect(lesson.locator(".lesson-group li")).to_have_count(4)
+    advance()
+    point(page, 2, 4)
+    expect(lesson.locator(".lesson-feedback")).to_contain_text("diagonale")
+    point(page, 3, 6)
+    point(page, 3, 6)
+    expect(lesson.locator(".lesson-feedback")).to_contain_text("déjà trouvé")
+    page.get_by_role("button", name="Voir un indice").click()
+    expect(lesson.locator(".lesson-group li")).to_have_count(2)
+    assert latest() == 1
+    point(page, 3, 4)
+    advance()
+    expect(lesson).to_contain_text("Capturer")
+    assert page.evaluate("window.__badukState.marks.length") == 0
+    point(page, 3, 4)
+    expect(lesson).to_contain_text("un prisonnier")
+    before = page.get_by_role("radio", name="Avant le coup")
+    before.click()
+    expect(lesson.locator(".lesson-group")).to_contain_text("1 liberté")
+    assert page.evaluate("window.__badukState.signMap[5][3]") == -1
+    before.press("ArrowRight")
+    expect(lesson).to_contain_text("un prisonnier")
+    assert page.evaluate("window.__badukState.signMap[5][3]") == 0
+    assert latest() == 3
+    for w, h in [(900, 640), (1700, 1050)]:
+        page.set_viewport_size({"width": w, "height": h})
+        fits(page, ".first-steps, .lesson-index, .lesson-path, .lesson-text, .first-steps .seg")
+    menu.click()
+    expect(lesson.locator(".lesson-index button:enabled")).to_have_count(3)
+    lesson.locator(".lesson-index button").first.click()
+    expect(lesson).to_contain_text("1 / 6")
+    expect(menu).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(start).to_contain_text("Reprendre · Sortir de l’atari")
+    page.reload()
+    start.click()
+    expect(lesson.locator("h2")).to_have_text("Sortir de l’atari")
+    assert latest() == 3
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
 def new_and_mobile(browser):
     page, errors = launch(browser, record=None, network=False)
     page.locator(".first-route").click()
@@ -408,7 +462,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, workshop, library, keep_file, new_and_mobile]
+            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, workshop, library, keep_file, first_steps, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

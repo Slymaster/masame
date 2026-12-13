@@ -206,7 +206,7 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
     : session.only === 'ld' ? Object.values(store.p.items).some(x => x.kind === 'ld') ? t.tsDone : t.tsEmpty
     : Object.keys(store.p.items).length ? t.exDone : t.exEmpty
   const note = say ?? (!run || !x ? !canAnalyze ? t.exNeedsNet : nothing
-    : run.uncertain ? lang === 'fr' ? 'Lecture incertaine ou historique incomplet. Aucune note, votre calendrier reste intact.' : 'Uncertain reading or incomplete history. No grade or schedule change.'
+    : run.uncertain ? lang === 'fr' ? 'Lecture incertaine ou historique incomplet. Aucune note. Ton calendrier de révision reste inchangé.' : 'Uncertain reading or incomplete history. No grade or schedule change.'
     : run.error ? t.answerFailed(failureText(run.error))
     : !run.tried ? ld ? t.tsAsk(x.sign, live) : yose ? t.yoAsk(x.sign) : t.exAsk(x.sign, played ? gtp(played, x.size) : null, x.loss)
     : run.gap === null || run.line === 'reply' && replaying ? t.exChecking

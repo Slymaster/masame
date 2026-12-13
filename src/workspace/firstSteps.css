@@ -1,0 +1,42 @@
+/* The six lessons share one place on the goban. The index stays closed during a move. */
+.desktop .folio.first-steps { grid-template-columns: minmax(0, 1fr); gap: 12px }
+.lesson-index summary, .lesson-index ol button, .lesson-nav, .lesson-group span, .lesson-group li {
+  display: flex; align-items: center; gap: 8px;
+}
+.first-steps .lesson-index summary {
+  list-style: none; min-height: 32px; font: 600 11px/1.45 var(--f-ui); letter-spacing: .09em;
+  text-transform: uppercase; font-variant-numeric: tabular-nums;
+}
+.lesson-index summary::-webkit-details-marker { display: none }
+.lesson-index summary span:first-child { margin-right: auto }
+.lesson-index svg { height: 16px; width: 16px; fill: none; stroke: currentColor; stroke-width: 1.6 }
+.lesson-index[open] svg { transform: rotate(180deg) }
+.lesson-index ol, .lesson-group ol { list-style: none; margin: 0; padding: 0 }
+.lesson-index ol button {
+  width: 100%; text-align: left; min-height: 34px; font: 500 13px/1.4 var(--f-ui);
+  border: none; background: transparent; border-radius: 6px; padding: 4px 8px; cursor: pointer;
+}
+.lesson-index ol button span:first-child { min-width: 28px; font-variant-numeric: tabular-nums }
+.lesson-index ol button span:last-child:not(:first-child) { margin-left: auto }
+.first-steps .lesson-index ol button[aria-current] { background: var(--well); opacity: 1; color: var(--accent); font-weight: 600 }
+.lesson-index ol button:enabled:hover { background: var(--hover) }
+.lesson-path { display: flex; gap: 5px; margin-top: -9px }
+.lesson-path i { height: 3px; flex: 1; background: var(--rule-2); border-radius: 3px }
+.lesson-path i[data-state=complete] { background: var(--accent) }
+.lesson-path i[data-state=active] { background: color-mix(in srgb, var(--accent) 56%, transparent) }
+.first-steps :is(.lesson-text, .lesson-group) { display: grid; gap: 9px }
+.first-steps .lesson-feedback { color: var(--accent); font-size: 13px }
+.first-steps .lesson-group { align-items: center; grid-template-columns: 1fr auto; border-top: 1px solid var(--rule); padding-top: 10px; font: 550 13px/1.5 var(--f-ui); font-variant-numeric: tabular-nums }
+.lesson-group i { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 1px 2px var(--shadow), inset 0 0 0 1px var(--rule-2) }
+.lesson-group i.black { background: var(--stone-b) }
+.lesson-group i.white { background: var(--stone-w) }
+.lesson-group ol { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 6px 14px }
+.lesson-group li { gap: 5px }
+.lesson-group li span { width: 19px; height: 19px; border-radius: 50%; color: var(--sheet); background: var(--ink); justify-content: center; font-size: 11px }
+.lesson-count button { flex: 1 }
+.first-steps .seg button { white-space: normal; min-height: 32px }
+.first-steps .link { min-height: 33px; font: 550 13px/1.4 var(--f-ui); text-decoration: none; color: var(--muted) }
+.first-steps .lesson-hint { justify-self: start; color: var(--accent) }
+.first-steps .link:hover, .lesson-index summary:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 4px }
+.lesson-nav { justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--rule); padding-top: 4px }
+.first-steps :is(button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }

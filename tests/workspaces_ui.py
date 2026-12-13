@@ -83,9 +83,16 @@ def exercise(browser):
     expect(note).to_have_value("Étude D5 ] 星")
     bar.nth(3).click()
     page.get_by_text("First steps", exact=True).first.click()
-    for points in [[(3, 5)], [(3, 4), (3, 6)], [(3, 4)], [(3, 4)], [(1, 1)]]:
+    for step, points in enumerate([[(3, 5)], [(3, 4), (3, 6)], [(3, 4)], [(3, 4)], [(1, 1)]]):
         for v in points:
             point(page, *v)
+        if step >= 2:
+            after = page.evaluate("window.__badukState.signMap")
+            page.get_by_role("radio", name="Before the move").click()
+            expect(page.locator(".lesson-group")).to_contain_text("1 liberty")
+            assert page.evaluate("window.__badukState.signMap") != after
+            page.get_by_role("radio", name="After the move").click()
+            assert page.evaluate("window.__badukState.signMap") == after
         button("Continue").click()
     button("Pass").click()
     button("27").click()

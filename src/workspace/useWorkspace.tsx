@@ -12,7 +12,8 @@ import { saveSgf } from '../sgf'
 import { saveSgfFile } from '../files'
 import { noDead } from '../scoring'
 import { sameOrigin, snapshot, Study } from './document'
-import { FirstSteps, instructions, progress, remember, STEPS } from './firstSteps'
+import { FirstSteps, progress, remember, retryHint, STEPS } from './firstSteps'
+import { FirstStepsPanel } from './FirstStepsPanel'
 import { compare, prepareComparison, type Ask, type Candidates, type Comparison } from './comparison'
 
 type Mode = 'study' | 'compare' | 'guide'
@@ -67,7 +68,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const g = isGuide ? guide?.game : doc?.game
   const persist = () => {
     if (!doc || pending) return
-    if (!doc.persist()) say(frEn('Copie non enregistrée. Exportez le SGF avant de fermer.', 'Draft not saved. Export SGF before closing.'))
+    if (!doc.persist()) say(frEn('Copie non enregistrée. Exporte le SGF avant de fermer.', 'Draft not saved. Export SGF before closing.'))
   }
   const edit = (f: (s: Study) => void) => {
     if (!doc || pending) return
@@ -100,14 +101,14 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     say('')
     if (isGuide && guide) {
       const ok = guide.try(v)
-      if (!ok) say(frEn('Observez les intersections voisines et réessayez.', 'Look at the neighbouring intersections and try again.'))
+      if (!ok) say(retryHint(lang === 'fr', guide, v))
       guideProgress()
       return ok && guide.step !== 1 && guide.step !== 4
     }
     if (comparing) {
       if (!v || blocked || g.info.size > 19 || moves.every(Boolean) || g.ended) return false
       if (!g.isLegal(v) || moves.some(x => x && same(v, x))) {
-        say(frEn('Choisissez une autre intersection libre et légale.', 'Pick another legal empty intersection.')); return false
+        say(frEn('Choisis une autre intersection libre et légale.', 'Pick another legal empty intersection.')); return false
       }
       const next: Choices = moves[0] ? [moves[0], v] : [v, moves[1]]
       if (next[0] && next[1]) {
@@ -127,13 +128,13 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const none = { open: false, document: null, start, close, play: unavailable, step, save, browse, busy: false,
     board: null, keys: null, info: null, note: null, body: null, acts: null, links: [] as [string, string, () => void][] }
   if (!open || !g) return none
-  const displayed = preview?.game ?? g
+  const displayed = isGuide ? guide!.displayed : preview?.game ?? g
   const board: Partial<Board3DState> = {
     signMap: displayed.board.signMap, last: displayed.lastMove?.vertex ?? null, coords: true, toPlay: displayed.toPlay, pending: null,
     interactive: isGuide ? !guide!.done && guide!.step !== 5 : !pending && !g.ended && (!comparing || g.info.size <= 19 && !blocked && !moves.every(Boolean)),
     captures: { black: displayed.board.getCaptures(1), white: displayed.board.getCaptures(-1) },
     ownership: null, counting: isGuide && guide?.correction ? { dead: noDead(g.board.signMap), territory: guide.total.territory } : null,
-    marks: (isGuide ? guide!.hints : preview ? [] : moves).flatMap((v, i): Mark[] => v ? [{ v, label: label(i), tone: 'ok' }] : []),
+    marks: isGuide ? guide!.marks : (preview ? [] : moves).flatMap((v, i): Mark[] => v ? [{ v, label: label(i), tone: 'ok' }] : []),
   }
   const keys: Record<string, (() => void) | undefined> = { escape: close, p: isGuide || comparing ? noop : () => play(null),
     arrowleft: isGuide ? noop : () => browse(-1), arrowright: isGuide ? noop : () => browse(1),
@@ -142,23 +143,9 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const common = { ...none, open: true, document: g, play, busy, board, info: g.info, keys, note: msg }
   const back = <button className="act" onClick={close}>{t.backToGame}</button>
   if (isGuide && guide) {
-    const { title, text } = instructions(lang === 'fr', guide)
-    const jump = (i: number) => { say(''); setGuide(new FirstSteps(i)) }
-    const body = <section className="folio" aria-label={title}>
-      <div className="lab"><span>{frEn('Premiers gestes', 'First steps')}</span><span>{guide.step < STEPS ? (guide.step + 1) + ' / 6' : '9 × 9'}</span></div>
-      <h2>{title}</h2><p role="status">{text}</p>
-      {guide.step === 1 && !guide.done && <p className="quiet">{guide.found.length} / 2</p>}
-      {guide.step === 5 && !guide.done && (!g.ended ? <button className="ink-action" onClick={() => play(null)}>{t.pass}</button>
-        : <><div className="folio-row">{[9, 18, 27].map(n => <button key={n} onClick={() => { guide.count(n); guideProgress() }}>{n}</button>)}</div>
-          {guide.correction && <p>{frEn('Comptez les deux colonnes marquées, neuf points chacune.', 'Count the two marked columns, nine points each.')}</p>}</>)}
-      {guide.done && <button className="ink-action" onClick={() => guide.step === STEPS ? onStart() : jump(guide.step + 1)}>
-        {guide.step === STEPS ? frEn('Jouer en 9 × 9', 'Play on 9 × 9') : frEn('Continuer', 'Continue')}</button>}
-      <div className="folio-row">
-        {guide.step > 0 && <button onClick={() => jump(guide.step - 1)}>← {frEn('Précédent', 'Previous')}</button>}
-        <button onClick={() => jump(guide.step)}>{frEn('Recommencer', 'Try again')}</button>
-      </div>
-    </section>
-    return { ...common, body, acts: back }
+    const body = <FirstStepsPanel guide={guide} feedback={msg} pass={() => play(null)} start={onStart}
+      jump={i => { say(''); setGuide(new FirstSteps(i)) }} redraw={() => { say(''); guideProgress() }} />
+    return { ...common, note: null, body, acts: back }
   }
   if (!doc) return none
   const pos = g.nodes[g.cursor], comment = pos.data.C?.[0] ?? ''
