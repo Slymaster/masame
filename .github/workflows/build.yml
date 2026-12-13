@@ -3,7 +3,9 @@
 # Windows x64 (NSIS installer, unsigned) and Linux x86_64 (AppImage, .deb, .rpm; built on Ubuntu 22.04 for a glibc 2.35
 # baseline) on every push and pull request.
 # On a v* tag push only, the packages are uploaded as workflow artifacts and the release job turns them into a draft
-# GitHub release (with SHA256SUMS.txt) for the maintainer to review and publish by hand. Actions are pinned to commit
+# GitHub release (with SHA256SUMS.txt) for the maintainer to review and publish by hand. For confidential review,
+# an explicit public age recipient in the tagged commit replaces those public artifacts with encrypted archives.
+# Only the maintainer can then assemble the draft (docs/desktop-release.md). Actions are pinned to commit
 # SHAs (tag in the comment); pnpm's exact version comes from package.json's packageManager field.
 # Tag builds also sign the updater packages with the key held by the `release` environment (restricted to v* tags) and
 # the release job publishes latest.json, which the app's updater reads; other builds neither need nor see the key.
@@ -26,6 +28,8 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      delivery: ${{ steps.delivery.outputs.mode }}
     strategy:
       fail-fast: false
       matrix:
@@ -53,6 +57,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Select package delivery from the checked-out commit
+        id: delivery
+        shell: bash
+        run: |
+          mode=$(python -B scripts/release_review.py mode)
+          case "$mode" in standard|review) ;; *) exit 1 ;; esac
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - name: Test private delivery without signing keys
+        if: steps.delivery.outputs.mode == 'review' && !startsWith(github.ref, 'refs/tags/v')
+        run: python -B scripts/test_release_review.py --native
 
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -296,8 +311,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 5
 
+      # Public repositories expose ordinary Actions artifacts even when the release is a draft.
+      # Seal only verified packages. Neither signing credentials nor a GitHub write token are in this step.
+      - name: Encrypt packages for the maintainer
+        if: startsWith(github.ref, 'refs/tags/v') && steps.delivery.outputs.mode == 'review'
+        env:
+          ARCH: ${{ matrix.target == 'x86_64-apple-darwin' && 'x64' || 'aarch64' }}
+          REVIEW_RECIPIENT: ${{ vars.MASAME_REVIEW_RECIPIENT }}
+        run: python -B scripts/release_review.py seal
+      - name: Deliver encrypted packages only
+        if: startsWith(github.ref, 'refs/tags/v') && steps.delivery.outputs.mode == 'review'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review-${{ runner.os }}-${{ matrix.target || runner.arch }}
+          path: ${{ runner.temp }}/packages.age
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
       - name: Upload the DMG and the updater package (tags only)
-        if: startsWith(github.ref, 'refs/tags/v') && runner.os == 'macOS'
+        if: startsWith(github.ref, 'refs/tags/v') && steps.delivery.outputs.mode == 'standard' && runner.os == 'macOS'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: masame-macos-${{ matrix.target == 'x86_64-apple-darwin' && 'x64' || 'aarch64' }}
@@ -308,7 +341,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Upload the installer (tags only)
-        if: startsWith(github.ref, 'refs/tags/v') && runner.os == 'Windows'
+        if: startsWith(github.ref, 'refs/tags/v') && steps.delivery.outputs.mode == 'standard' && runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: masame-windows
@@ -318,7 +351,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Upload the Linux packages (tags only)
-        if: startsWith(github.ref, 'refs/tags/v') && runner.os == 'Linux'
+        if: startsWith(github.ref, 'refs/tags/v') && steps.delivery.outputs.mode == 'standard' && runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: masame-linux
@@ -338,7 +371,7 @@ jobs:
   # without executing them. Only the final draft command receives the GitHub token.
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.delivery == 'standard'
     runs-on: ubuntu-latest
     permissions:
       contents: write
