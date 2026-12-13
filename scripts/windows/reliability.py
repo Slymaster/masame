@@ -565,6 +565,18 @@ def restart_diagnostics(exe, data, evidence):
     copy_logs(data, evidence, "restart-diagnostic")
 
 
+def check_annotated_study(app, before):
+    check = (ROOT / "scripts/check-installed-study.js").read_text(encoding="utf-8")
+    result = app.command("POST", "/execute/async", {
+        "script": check + """
+            const done = arguments[arguments.length - 1]
+            verifyInstalledStudy(arguments[0]).then(() => done('ok'), err => done(err.message))
+        """,
+        "args": [before],
+    })
+    assert result == "ok", result
+
+
 def cancel_download(app, server, evidence):
     """Real Settings controls in the installed WebView, while the native request is pending."""
     server.mode = "cancel"
@@ -631,6 +643,7 @@ def updater_cases(temp, driver, evidence):
             with Browser(exe, driver, evidence, "update-failures") as app:
                 app.interactive(VERSION_A)
                 app.js("localStorage.setItem('masame-ci-persist','survives-update')")
+                check_annotated_study(app, True)
                 real_analysis(app, evidence, "updater-analysis-before")
                 pid = engine_pid(engine_path)
                 cancel_download(app, server, evidence)
@@ -675,6 +688,7 @@ def updater_cases(temp, driver, evidence):
             # turn a missing automatic restart into a pass; the original failure is raised after the remaining checks.
             with Browser(exe, driver, evidence, "updated") as app:
                 app.interactive(VERSION_B, expected_marker="survives-update")
+                check_annotated_study(app, False)
                 real_analysis(app, evidence, "updater-analysis-after")
             assert model.stat().st_size == COMPACT_BYTES and digest(model) == COMPACT_SHA256
             assert server.downloads == ["cancel", "signature", "interrupted", "good"], server.downloads
@@ -683,7 +697,7 @@ def updater_cases(temp, driver, evidence):
                 "invalid_signature_rejected": True, "interruption_rejected": True, "automatic_restart": restart_error is None,
                 "old_engine_exited_before_installation": True, "real_cpu_analysis_before_and_after": True,
                 "model_sha256": COMPACT_SHA256, "model_bytes": COMPACT_BYTES,
-                "data_preserved": True, "endpoint": "loopback only"}, indent=2))
+                "annotated_study_second_branch": True, "data_preserved": True, "endpoint": "loopback only"}, indent=2))
             if restart_error:
                 raise AssertionError("Automatic restart was not observed; manual version B launch and real inference passed. See restart-diagnostics.json and the startup log.") from restart_error
         finally:

@@ -52,6 +52,10 @@ loopback-only updater endpoint and an ephemeral signing key. That key is never p
 before installation. HTTP transport is enabled only by those temporary build configurations. The production config,
 production key and public `latest.json` are never changed.
 
+Before downloading the update, the study check edits a note in the second variation of a local 9×9 game.
+The updated application must show the same annotated preview, resume at move 6 and preserve the original
+branch, the marked stone, the label and the accented note. Reading the draft must leave its bytes unchanged.
+
 The updater tests reject a tampered package and interrupted response without replacing the executable or stopping
 the engine. The updater tests use the official bundled CPU KataGo and the production-pinned Compact network
 (14,466,254 bytes), downloaded from its official host and verified by SHA256 and size. KataGo must reach Ready and

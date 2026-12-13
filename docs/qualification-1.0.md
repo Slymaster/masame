@@ -133,13 +133,17 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Simuler une signature invalide, une coupure et, sous Linux, un refus d’autorisation. Aucune redirection automatique vers GitHub. Le lien manuel est réservé aux formats indisponibles ou aux échecs d’installation et ne s’affiche pas après une annulation.
 - Essayer la mise à jour complète, vérifier le numéro après redémarrage, la conservation des données et une analyse réelle. Le banc Windows utilise deux installateurs NSIS isolés et un serveur local. Il doit conserver les captures du téléchargement et de l’annulation ainsi que les résultats de la remise en route. Vérifier séparément chaque format Linux installé et les versions de distribution signées avant diffusion.
 
+Sur les profils jetables des essais Windows et AppImage, préparer une étude 9 × 9 avec deux branches, une marque et une lettre. Sur la seconde branche, modifier la note dans l’éditeur avant la mise à jour. Après celle-ci, rouvrir Étudier et vérifier l’aperçu, la pierre blanche en F7, le coup 6, les accents de la note, la présence de la première variante et l’intégrité du brouillon après consultation.
+
 #### Vérification Linux sur une demande d’intégration
 
-Le contrôle Ubuntu 22.04 construit deux AppImage de test après les vérifications des paquets ordinaires. Une clé temporaire signe la seconde en mémoire. L’application s’exécute dans un répertoire personnel vierge, sur un affichage Xvfb isolé. Seules ces deux compilations utilisent le serveur local éphémère. Elles sont exclues de toute diffusion.
+Le contrôle Ubuntu 22.04 construit deux versions de test dans les trois formats après les vérifications des paquets ordinaires. Une clé temporaire signe la seconde AppImage. L’application s’exécute dans un répertoire personnel vierge, sur un affichage Xvfb isolé. Seules ces deux compilations utilisent le serveur local éphémère. Elles sont exclues de toute diffusion.
 
-Le scénario ouvre les réglages par l’interface anglaise, attend une progression mesurée, annule pendant un transfert suspendu puis vérifie le retour du focus. La tentative suivante doit remplacer le fichier, le laisser exécutable et redémarrer la seconde version. Cette dernière ne confirme la réussite qu’après relecture du marqueur de profil et du réglage des mises à jour automatiques. Le rapport contient la capture du transfert.
+Le scénario ouvre les réglages par l’interface anglaise, attend une progression mesurée, annule pendant un transfert suspendu puis vérifie le retour du focus. La tentative suivante doit remplacer le fichier, le laisser exécutable et redémarrer la seconde version. Cette dernière ne confirme la réussite qu’après relecture du marqueur de profil, du réglage des mises à jour automatiques et du brouillon annoté. Le rapport contient la capture du transfert.
 
-Ce test couvre le mode d’extraction de l’AppImage. Le montage FUSE, les permissions de dossiers en lecture seule et la boîte de dialogue système des paquets .deb et .rpm restent à contrôler séparément. Les deux gestionnaires de paquets sont testés en simulation dans le contrôle précédent.
+Après les simulations, [le test des paquets](../scripts/test_package_upgrade.py) installe puis remplace les deux versions dans deux répertoires temporaires distincts. [dpkg](https://manpages.debian.org/bookworm/dpkg/dpkg.1.en.html) et [rpm](https://manpages.debian.org/bookworm/rpm/rpm.8.en.html) utilisent chacun leur base locale et une copie scellée du paquet, dans un [espace de noms utilisateur](https://man7.org/linux/man-pages/man1/unshare.1.html). L’essai vérifie la version installée, le changement de l’exécutable et le marqueur du format. Il n’installe rien dans le système de la machine hôte.
+
+Ces racines vides ne valident pas les dépendances d’une distribution. Le démarrage sur Debian et Fedora, le dialogue graphique d’autorisation et les permissions des dossiers restent à tester en session réelle. L’AppImage utilise le mode d’extraction sur la machine de test. Refaire le parcours avec le montage FUSE.
 
 ### Régler la lumière en 3D
 

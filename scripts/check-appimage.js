@@ -28,6 +28,7 @@ addEventListener('DOMContentLoaded', async () => {
     if (localStorage.getItem(marker) !== 'retry' || saved.autoUpdate !== false) return
   } else if (current !== before || localStorage.getItem(marker)) return
 
+  await verifyInstalledStudy(current === before)
   settingsButton.click()
   ;(await button('Check for updates')).click()
   if (current === after) return

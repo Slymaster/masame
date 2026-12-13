@@ -30,10 +30,12 @@ def build(temp, endpoint, public, version, destination):
     }
     path = temp / "config.json"
     path.write_text(json.dumps(config))
-    subprocess.run(["node", CLI, "build", "--ci", "--bundles", "appimage", "--config", path],
+    subprocess.run(["node", CLI, "build", "--ci", "--bundles", "appimage,deb,rpm", "--config", path],
                    cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-    folder = ROOT / "src-tauri/target/release/bundle/appimage"
-    shutil.move(package(folder, f"*_{version}_*.AppImage"), destination)
+    folder = ROOT / "src-tauri/target/release/bundle"
+    shutil.move(package(folder / "appimage", f"*_{version}_*.AppImage"), destination)
+    for ext in ("deb", "rpm"):
+        shutil.move(package(folder / ext, f"*{version}*.{ext}"), temp / f"{version}.{ext}")
 
 
 class Request(http.server.BaseHTTPRequestHandler):
@@ -94,7 +96,7 @@ def exercise(temp, server, original, report):
             raise RuntimeError(f"no relaunch, app status {app.poll()}, steps {server.steps}")
         if not filecmp.cmp(original, server.payload, shallow=False) or not os.access(original, os.X_OK):
             raise RuntimeError("installed image differs or is not executable")
-        print("AppImage: progress, cancellation, retry, signed replacement, relaunch and retained profile passed")
+        print("AppImage: progress, cancellation, retry, signed replacement, relaunch and annotated study on the second branch passed")
     finally:
         server.finished.set()
         server.shutdown()
@@ -111,7 +113,9 @@ def smoke(temp, report):
     html = dist / "index.html"
     tag = '<script type="module" src="/check-appimage.js"></script>'
     html.write_text(html.read_text().replace("<title>", tag + "<title>", 1))
-    shutil.copyfile(ROOT / "scripts/check-appimage.js", dist / "check-appimage.js")
+    checks = ["check-installed-study.js", "check-appimage.js"]
+    (dist / "check-appimage.js").write_text("\n".join(
+        (ROOT / "scripts" / name).read_text(encoding="utf-8") for name in checks), encoding="utf-8")
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Request) as server:
         base = f"http://127.0.0.1:{server.server_port}"
         public, signer = temporary_signer(temp)
@@ -125,6 +129,10 @@ def smoke(temp, report):
                  "signature": Path(str(server.payload) + ".sig").read_text().strip()}
         server.manifest = json.dumps({"version": AFTER, "platforms": {"linux-x86_64-appimage": entry}}).encode()
         exercise(temp, server, original, report)
+    # Only the two package managers run with a namespace-local uid 0, never the application.
+    subprocess.run(["unshare", "--user", "--map-root-user", sys.executable, "-IB",
+                    ROOT / "scripts/test_package_upgrade.py", BEFORE, AFTER], check=True, cwd=temp, timeout=180,
+                   env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "HOME": str(temp), "LANG": "C.UTF-8"})
 
 
 if __name__ == "__main__":
