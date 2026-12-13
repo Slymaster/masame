@@ -1,12 +1,12 @@
 # Masame 1.0 · Qualification avant diffusion
 
-[Prise en main bilingue](release-notes/v1.0.0.md) · [Confidentialité](../PRIVACY.md) · [Bibliothèque](library-deletion.md) · [Distribution mobile](mobile-release.md)
+[Prise en main](guide.fr.md) · [Nouveautés](release-notes/v1.0.0.md#français) · [Confidentialité](../PRIVACY.md) · [Bibliothèque](library-deletion.md) · [Distribution mobile](mobile-release.md)
 
 La version du paquet est 1.0.0. La branche de travail ne déclenche aucune publication. Les contrôles automatiques distinguent compilation, simulation de parcours et exécution native. Consigner le commit, le matériel, la version du système, la langue, le moteur graphique, le modèle KataGo et le résultat de chaque essai.
 
 ## Reproduire les contrôles
 
-Après [préparation des outils et du moteur](../README.fr.md), depuis la racine du projet, exécuter les commandes suivantes.
+Après [préparation des outils et du moteur](build.md#français), depuis la racine du projet, exécuter les commandes suivantes.
 
 ```sh
 pnpm install --frozen-lockfile
