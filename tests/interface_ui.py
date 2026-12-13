@@ -304,6 +304,134 @@ def draft_comparison(browser):
     finish(page, errors)
 
 
+def branch_reader(browser, mode="2d"):
+    record = RECORD[:-1] + "C[Depuis le coup 6](;B[de])(;B[ed];W[de]TR[df]))"
+    page, errors = launch(browser, lang="fr", record=record, mode=mode, network=False, strict=True, touch=True)
+    if mode == "3d":
+        page.wait_for_function("document.querySelector('canvas[data-r=\"3d\"]')?.style.opacity==='1'", timeout=90000)
+    else:
+        page.set_viewport_size({"width": 820, "height": 606})
+    tabs = page.locator(".workspaces button")
+    tabs.nth(1).click()
+    original = board(page)
+    read = "localStorage.getItem('masame.studyDraft')"
+    before = page.evaluate(read)
+    show = page.locator(".vm-pair")
+    dialog = page.locator("dialog.branch-reader")
+    slider = page.locator(".folio input[type=range]")
+    show.tap()
+    expect(dialog).to_be_visible()
+    expect(dialog.locator(".br-back")).to_be_focused()
+    expect(dialog.locator("figcaption strong")).to_have_text(["Coup 7 · Noir en D5 · Fin", "Coup 7 · Noir en E6"])
+    expect(dialog.locator(".br-foot p").first).to_contain_text("1 prise")
+    expect(dialog.locator("label")).to_contain_text("Différences (3)")
+    expect(dialog.locator("canvas")).to_have_count(2)
+    page.wait_for_function("""()=>[...document.querySelectorAll('.branch-reader canvas')].every(c=>
+        c.width>200 && c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data[3]===255)""")
+    def geometry():
+        return dialog.locator("canvas").evaluate_all("""els=>els.map(e=>{
+          const r=e.getBoundingClientRect()
+          return [r.x,r.y,r.width,r.height]
+        })""")
+
+    boxes = geometry()
+    assert boxes[0][2] == boxes[1][2] and boxes[0][2] > 275
+    rings = dialog.locator("input[type=checkbox]")
+    rings.uncheck()
+    page.keyboard.press("ArrowLeft")
+    expect(dialog.locator(".br-back")).to_be_disabled()
+    expect(rings).to_be_disabled()
+    expect(dialog.locator("label")).to_contain_text("(0)")
+    expect(dialog.locator(".br-foot p")).to_have_text(["Suite · Noir en D5", "Suite · Noir en E6"])
+    assert geometry() == boxes
+    page.keyboard.press("ArrowRight")
+    expect(rings).not_to_be_checked()
+    rings.check()
+    dialog.locator(".br-next").tap()
+    expect(dialog.locator(".br-next")).to_be_disabled()
+    expect(dialog.locator(".br-foot p").last).to_have_text("2 pierres · 3 libertés")
+    expect(dialog.locator("figcaption strong").last).to_contain_text("Coup 8 · Blanc en D5")
+    assert geometry() == boxes
+    fits(page, ".branch-reader, .br-step, .parallel-boards, .parallel-boards figure, .br-foot")
+    assert dialog.evaluate("el=>el.scrollHeight<=el.clientHeight+1")
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+    expect(show).to_be_focused()
+    expect(slider).to_have_value("7")
+    assert board(page) == original and page.evaluate(read) == before
+    # Select the second path from its start, then read and open its last position.
+    show.press("Enter")
+    expect(dialog).to_be_visible()
+    dialog.locator(".br-back").click()
+    dialog.locator(".br-foot button").last.click()
+    expect(slider).to_have_value("6")
+    expect(page.locator(".vm-anchor")).to_be_focused()
+    expect(page.locator(".vm-row[data-chosen]")).to_contain_text("E6")
+    assert board(page)[5][3] == -1 and board(page)[4][3] == 0
+    first = json.loads(page.evaluate(read))["work"]
+    show.click()
+    dialog.locator(".br-next").click()
+    dialog.locator(".br-foot button").last.click()
+    expect(slider).to_have_value("8")
+    expect(page.locator(".vm-cell [aria-current]")).to_be_focused()
+    assert board(page)[5][3] == board(page)[4][3] == -1 and board(page)[3][4] == 1
+    assert page.evaluate("window.__badukState.diagram.points[0].shape") == "TR"
+    last = json.loads(page.evaluate(read))["work"]
+    assert first["sgf"] == last["sgf"] and last["path"] == first["path"] and last["cursor"] == 8
+    tabs.first.click()
+    assert original == board(page)
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
+def branch_reader_3d(browser):
+    branch_reader(browser, "3d")
+
+
+def sibling_reader(browser):
+    record = "(;SZ[9];B[ee](;W[dc]C[Left];B[])(;W[dc]C[Right];C[A note];B[gg](;W[dd])(;W[hh]))(;W[];AE[ee]AB[cd]PL[W]))"
+    page, errors = launch(browser, record=record, strict=True)
+    page.locator(".workspaces button").nth(1).click()
+    note = page.locator(".folio textarea")
+    note.fill("Keep this")
+    before = page.evaluate("localStorage.getItem('masame.studyDraft')")
+    show = page.locator(".vm-pair")
+    show.click()
+    dialog = page.locator(".branch-reader")
+    expect(dialog.locator(".br-foot p")).to_have_text(["Left", "Right"])
+    expect(dialog.locator("input")).to_be_disabled()
+    page.keyboard.press("ArrowRight")
+    expect(dialog.locator(".br-foot p")).to_have_text(["Keep this", "A note"])
+    expect(dialog.locator("figcaption strong").first).to_contain_text("Move 3")
+    expect(dialog.locator("figcaption strong").last).to_contain_text("Move 2")
+    page.keyboard.press("ArrowRight")
+    expect(dialog.locator(".br-next")).to_be_disabled()
+    expect(dialog.locator("figcaption strong").last).to_contain_text("2 branches")
+    page.keyboard.press("Home")
+    expect(dialog.locator(".br-step output")).to_contain_text("Start")
+    page.keyboard.press("Shift+ArrowRight")
+    expect(dialog.locator(".br-step output")).to_contain_text("Step 3")
+    dialog.get_by_role("button", name="Next variation · right").click()
+    expect(dialog.locator(".br-switch b")).to_have_text(["1", "3"])
+    expect(dialog.locator(".br-step output")).to_contain_text("Step 1")
+    page.keyboard.press("ArrowRight")
+    expect(dialog.locator("figcaption strong").last).to_contain_text("Setup")
+    expect(dialog.locator("label")).to_contain_text("Differences (3)")
+    dialog.locator("header > button").click()
+    expect(show).to_be_focused()
+    assert page.evaluate("localStorage.getItem('masame.studyDraft')") == before
+    expect(note).to_have_value("Keep this")
+    show.click()
+    dialog.locator(".br-foot button").last.click()
+    expect(note).to_have_value("Right")
+    page.keyboard.press("Control+z")
+    expect(note).to_have_value("")
+    page.keyboard.press("Control+Shift+z")
+    expect(note).to_have_value("Right")
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
 def study_chain(browser, mode="2d"):
     fr = mode == "2d"
     record = RECORD[:-1] + "TR[df]LB[de:A]C[D4])"
@@ -2288,7 +2416,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, panel_position_3d, sky, guided_counts_3d, share_position_3d, review_course_3d, study_marks_3d, study_chain_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, study_chain, study_chain_after_passes, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, share_position, share_draft, share_touch, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, panel_position_3d, sky, guided_counts_3d, share_position_3d, review_course_3d, study_marks_3d, study_chain_3d, branch_reader_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, study_chain, study_chain_after_passes, branch_reader, sibling_reader, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, share_position, share_draft, share_touch, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

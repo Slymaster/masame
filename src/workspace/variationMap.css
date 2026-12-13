@@ -47,3 +47,5 @@
 .variation-map .vm-pages button { justify-content: center; width: 32px }
 .vm-pages svg, .vm-cell svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round }
 .vm-cell svg { color: var(--muted); width: 12px; min-width: 0; margin-left: -3px }
+.vm-heading .vm-pair { color: var(--accent); text-decoration: none; font-weight: 650; gap: 4px }
+.vm-pair svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7 }

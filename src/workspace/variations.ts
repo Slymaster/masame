@@ -47,7 +47,7 @@ export function branchPreview(game: Game, fork: Fork, index: number): Sample[] {
 
 /** Only navigate the supplied study copy. Staying on the current branch
  * must not reset a nested choice which is still ahead of the cursor. */
-export function visitSample(game: Game, fork: Fork, index: number, target: Sample) {
+export function visitSample(game: Game, fork: Fork, index: number, target: Pick<Sample, 'node' | 'at'>) {
   if (game.nodes[fork.at] !== fork.node) return
   const siblings = fork.node.children
   const selected = siblings.indexOf(game.nodes[fork.at + 1])

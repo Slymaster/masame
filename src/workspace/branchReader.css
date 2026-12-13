@@ -1,0 +1,39 @@
+.branch-reader .parallel-canvas canvas { cursor: default !important }
+.branch-reader .br-step, .br-switch, .br-foot, .br-foot button { display: flex; align-items: center; justify-content: center }
+.branch-reader .br-step {
+  margin-left: auto; padding: 3px; border-radius: 50px; border: 1px solid var(--rule-2);
+  background: var(--well); font-variant-numeric: tabular-nums;
+}
+.branch-reader .br-step output { width: 6.75em; color: var(--ink); font-weight: 650 }
+.br-step button, .br-switch button {
+  display: grid; place-items: center; border: 0; background: transparent; cursor: pointer;
+  color: var(--ink); min-height: max(34px, 2.3em); aspect-ratio: 1; border-radius: 50%;
+}
+.br-step button[aria-disabled=true] { opacity: .36; cursor: default }
+.br-step button:not([aria-disabled=true]):hover, .br-switch button:hover { color: var(--accent); background: var(--hover) }
+.branch-reader button svg {
+  width: 1.25em; height: 1.25em; stroke: currentColor; stroke-width: 1.65;
+  fill: none; stroke-linecap: round; stroke-linejoin: round;
+}
+.branch-reader .br-switch b { width: auto; min-width: 1.9em; padding: 0 .5em; border-radius: 2em }
+/* Reserve two caption lines, even before a fork label or a long coordinate appears. */
+.branch-reader .parallel-boards figcaption { min-height: 2.5em }
+.branch-reader figcaption strong { font-size: 1em; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance }
+.branch-reader .br-foot { min-width: 0; gap: .45em; flex-direction: column; justify-content: end }
+.br-foot p {
+  font: italic 500 1.32em/1.25 var(--f-title); max-width: 96%; color: var(--ink);
+  height: 1.25em; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.br-foot button { gap: .4em }
+.branch-reader .br-foot button svg { width: 1em; height: 1em }
+.branch-reader footer p { font-size: .9em; color: var(--muted) }
+@media (max-height: 730px), (max-width: 970px) {
+  .branch-reader .parallel-layout { gap: 8px }
+  .branch-reader footer { padding-top: 7px; min-height: 1.8em }
+  .br-foot p { font-size: 1.07em }
+  .branch-reader .br-foot { gap: 4px }
+  .br-foot button { font-size: .88em; padding-block: .36em }
+  .branch-reader figcaption strong { font-size: .86em }
+  .branch-reader footer p { font-size: .8em }
+}
+.branch-reader footer label:has([aria-disabled=true]), .branch-reader footer [aria-disabled=true] { color: var(--muted); cursor: default }

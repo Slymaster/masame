@@ -215,6 +215,20 @@ Depuis une partie locale en cours, toucher une zone vide, un point neutre puis u
 - Refaire le parcours dans les deux langues avec clic, toucher, flèches et Entrée. Tester une position après deux passes, une prise suivie d’une reprise sur la même intersection et un retrait par placement SGF. Le suivi s’arrête à la disparition de la pierre d’origine. Une autre pierre peut être sélectionnée séparément.
 - Une sélection seule ne crée aucun brouillon, coup ou appel au moteur. Vérifier que les repères du SGF restent intacts à l’export. La carte postale doit garder les indications affichées. Échap, Repères, une annulation qui reconstruit l’arbre ou le départ d’Étudier arrêtent le suivi. Une copie protégée d’une partie OGS en cours ne permet jamais de l’activer.
 
+### Feuilleter deux variantes déjà présentes dans le SGF
+
+Depuis Étudier, ouvrir l’œil du nombre de variantes sur cette étude originale. Le bouton reste absent dans une ligne sans bifurcation.
+
+```sgf
+(;FF[4]GM[1]SZ[9];B[cf];W[df];B[dg];W[gg];B[ef];W[fc](;B[de])(;B[ed];W[de]TR[df]))
+```
+
+- Au départ commun, D5 et E6 portent le numéro de leur branche. La première étape montre trois intersections différentes, dont D4 capturée à gauche. La seconde garde la prise au coup 7 à gauche et affiche le coup 8 à droite, avec deux pierres, trois libertés et le triangle sur D4.
+- Désactiver Différences et revenir au départ commun avec ←. La commande est alors indisponible. Repartir avec → doit fonctionner sans clic, en conservant le choix précédent. Échap rend le focus à l’œil. Le goban, l’arbre, le brouillon et les notes doivent être inchangés.
+- Ouvrir la seconde variante à l’étape 2, la retrouver au bon coup et revenir à la partie. Refaire depuis la position de départ. Dans ce cas le coup 6 doit rester affiché, avec la deuxième variante sélectionnée pour la suite.
+- Avec trois branches ou plus, changer une seule colonne avec les chevrons de son numéro. Un commentaire ou un placement avance d’une étape sans changer le numéro de coup. Une passe compte. Deux branches au même premier coup peuvent porter des commentaires différents. À la prochaine bifurcation, ouvrir la position pour en découvrir les suites. Maj avec ← ou → parcourt dix étapes au maximum. La touche Début revient au départ commun.
+- Vérifier en 2D et depuis la 3D, à 150 % et en contraste renforcé. Les diagrammes doivent garder la même échelle pendant la lecture, y compris quand une note apparaît. Sur une copie OGS protégée, Étudier reste indisponible. Aucun appel à KataGo dans le lecteur.
+
 ### Position témoin
 
 Dans une copie de test, ouvrir ce SGF puis comparer **D5** et **E6** pour Noir.

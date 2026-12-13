@@ -233,7 +233,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
       <MoveTrack label={frEn('Position étudiée', 'Study position')} g={g} go={i => browse(i - g.cursor)} />
       {!comparing ? <>
         {tools?.panel}
-        <VariationMap game={g} navigate={op => edit(s => op(s.game))} />
+        <VariationMap game={g} surface={surface} navigate={op => edit(s => op(s.game))} />
         <label>{frEn('Note de position', 'Position note')}
           <textarea value={comment} rows={3} maxLength={16000}
             onChange={e => { const value = e.currentTarget.value; edit(s => s.annotate(value, editing.current === pos)); editing.current = pos }}

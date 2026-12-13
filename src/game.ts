@@ -41,7 +41,7 @@ function passBoard(b: GoBoard): GoBoard {
 }
 
 /** The position after a node, without rule checks (a file may be slightly irregular): its setup stones, then its move. */
-function after(prev: GoBoard, { move, stones }: GameNode): GoBoard {
+export function positionAfter(prev: GoBoard, { move, stones }: GameNode): GoBoard {
   let b = prev
   if (stones) { b = passBoard(prev); for (const [v, s] of stones) b.set(v, s) }
   return move?.vertex ? b.makeMove(move.sign, move.vertex) : b !== prev || move?.setup ? b : passBoard(prev)
@@ -78,7 +78,7 @@ export class Game {
   private setLine(prefix: GameNode[]) {
     const nodes = [...prefix]
     for (let n = nodes[nodes.length - 1]; n.children[0];) nodes.push(n = n.children[0])
-    for (let i = 1; i < nodes.length; i++) nodes[i].board ??= after(nodes[i - 1].board!, nodes[i])
+    for (let i = 1; i < nodes.length; i++) nodes[i].board ??= positionAfter(nodes[i - 1].board!, nodes[i])
     this.nodes = nodes
     this.moves = nodes.slice(1).map(n => n.move!)
     this.boards = nodes.map(n => n.board!)

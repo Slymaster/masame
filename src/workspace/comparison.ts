@@ -57,7 +57,7 @@ export async function compare({ source, at, lines, ticket }: Candidates, ask: As
 }
 
 /** Compare occupancy, not just the two played coordinates. A single move may capture many stones. */
-export function differentPoints(a: Game, b: Game): Vertex[] {
+export function differentPoints(a: Pick<Game, 'board'>, b: Pick<Game, 'board'>): Vertex[] {
   const map = b.board.signMap
   const points: Vertex[] = []
   a.board.signMap.forEach((row, y) => row.forEach((sign, x) => { if (sign !== map[y][x]) points.push([x, y]) }))

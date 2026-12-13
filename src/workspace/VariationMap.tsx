@@ -1,12 +1,15 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Game, GameNode } from '../game'
 import { lang, t } from '../i18n'
 import { Icon } from '../Icon'
 import { gtp } from '../katago'
 import { BRANCHES, branchPreview, nearestFork, visitSample } from './variations'
+import type { Surface } from './CompareBoards'
 import './variationMap.css'
 
-type Props = { game: Game; navigate: (op: (g: Game) => void) => void }
+const BranchReader = lazy(() => import('./BranchReader'))
+
+type Props = { game: Game; surface: Surface; navigate: (op: (g: Game) => void) => void }
 
 function Stone({ node }: { node: GameNode }) {
   const m = node.move
@@ -29,8 +32,10 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
   row[Math.max(0, Math.min(x, row.length - 1))].focus()
 }
 
-export function VariationMap({ game, navigate }: Props) {
+export function VariationMap({ game, surface, navigate }: Props) {
   const fr = lang === 'fr'
+  const [preview, show] = useState<GameNode | null>(null)
+  const opener = useRef<HTMLButtonElement>(null)
   const [page, setPage] = useState<{ key: string; first: number } | null>(null)
   const map = useRef<HTMLElement>(null), refocus = useRef(false)
   useLayoutEffect(() => {
@@ -41,6 +46,7 @@ export function VariationMap({ game, navigate }: Props) {
     }
   })
   const fork = nearestFork(game)
+  useLayoutEffect(() => { if (preview && preview !== fork?.node) show(null) }, [preview, fork?.node])
   if (!fork) return null
   const key = [fork.at, fork.selected, game.cursor, fork.node.children.length].join('/')
   const total = fork.node.children.length
@@ -54,15 +60,23 @@ export function VariationMap({ game, navigate }: Props) {
     setPage(null)
     navigate(op)
   }
+  const count = total + (fr ? ' variantes' : ' variations')
+  const view = fr ? 'Voir deux variantes côte à côte' : 'View two variations side by side'
+  const close = () => { show(null); requestAnimationFrame(() => opener.current?.focus({ preventScroll: true })) }
   return <section className="variation-map" ref={map} aria-label={fr ? 'Arbre des variantes' : 'Variation tree'}>
     <div className="vm-heading">
       <button className="vm-anchor" aria-current={fork.node === current ? 'step' : undefined}
         aria-label={jump + ' · ' + atFork} title={jump} onClick={e => go(e, g => g.goTo(fork.at))}>
         <Stone node={fork.node} />{atFork}
       </button>
-      <span>{total} {fr ? 'variantes' : 'variations'}</span>
+      <button className="vm-pair" ref={opener} title={view} aria-label={count + ' · ' + view}
+        aria-haspopup="dialog" onClick={() => show(fork.node)}><Icon name="eye" />{count}</button>
       {!game.onMain && <button className="vm-main" onClick={e => go(e, g => g.mainLine())}>{t.mainLine}</button>}
     </div>
+    {preview === fork.node && <Suspense fallback={<p role="status">{fr ? 'Ouverture des variantes…' : 'Opening variations…'}</p>}>
+      <BranchReader game={game} fork={fork} surface={surface} other={fork.selected >= first && fork.selected < end ? fork.selected : first} close={close}
+        open={op => { show(null); setPage(null); refocus.current = true; navigate(op) }} />
+    </Suspense>}
     <div onKeyDown={moveFocus}>
       {fork.node.children.slice(first, end).map((_, i) => {
         const index = first + i, chosen = index === fork.selected

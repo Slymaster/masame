@@ -1,7 +1,7 @@
 import { Seal } from '../Seal'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BoardView } from '../board/BoardView'
+import { BoardView, type BoardState } from '../board/BoardView'
 import type { Game, Vertex } from '../game'
 import { gtp } from '../katago'
 import { lang, t } from '../i18n'
@@ -35,8 +35,9 @@ function GroupReading({ reading }: { reading: ReturnType<typeof followGroup> }) 
 }
 
 /** Two passive 2D boards, allocated only while the dialog is open. No other WebGL contexts, audio or engine calls. */
-function Position({ game, name, surface, point, track, choose, mark, differences, chain, liberties }: {
-  game: Game; name: string; surface: Surface; point: Vertex | null; track: (v: Vertex | null) => void; choose: (v: Vertex | null) => void
+export function Position({ game, name, surface, point, track, choose, mark, differences, chain, liberties, diagram }: {
+  game: Pick<Game, 'board' | 'lastMove' | 'toPlay'>; name: string; surface: Surface; diagram?: BoardState['diagram']
+  point?: Vertex | null; track?: (v: Vertex | null) => void; choose?: (v: Vertex | null) => void
   mark?: Vertex; differences?: Vertex[]; chain?: Vertex[]; liberties?: Vertex[]
 }) {
   const canvas = useRef<HTMLCanvasElement>(null), view = useRef<BoardView | null>(null)
@@ -53,12 +54,12 @@ function Position({ game, name, surface, point, track, choose, mark, differences
     b.setStones(surface.stones); b.setWood(surface.wood)
     b.update({ signMap: game.board.signMap, last: mark ? null : game.lastMove?.vertex ?? null, toPlay: game.toPlay,
       interactive: false, coords: true, sound: false, ownership: null, counting: null,
-      differences, chain, liberties, marks: mark ? [{ v: mark, label: name, tone: 'ok' }] : null,
+      differences, chain, liberties, diagram, marks: mark ? [{ v: mark, label: name, tone: 'ok' }] : null,
       frame: point ? [point[0], point[1], point[0], point[1]] : null })
-  }, [game, name, mark, surface.stones, surface.wood, point, differences, chain, liberties])
-  return <div className="parallel-canvas"><canvas ref={canvas} aria-label={name + ' · ' + t.boardLabel(game.info.size)}
-    onClick={e => choose(view.current?.pointAt(e.nativeEvent) ?? null)}
-    onPointerMove={e => { if (e.pointerType !== 'touch') track(view.current?.pointAt(e.nativeEvent) ?? null) }} onPointerLeave={() => track(null)} /></div>
+  }, [game, name, mark, surface.stones, surface.wood, point, differences, chain, liberties, diagram])
+  return <div className="parallel-canvas"><canvas ref={canvas} aria-label={name + ' · ' + t.boardLabel(game.board.signMap.length)}
+    onClick={e => choose?.(view.current?.pointAt(e.nativeEvent) ?? null)}
+    onPointerMove={e => { if (e.pointerType !== 'touch') track?.(view.current?.pointAt(e.nativeEvent) ?? null) }} onPointerLeave={() => track?.(null)} /></div>
 }
 
 /** Compare identical stages. A missing answer is different from a pass. */
