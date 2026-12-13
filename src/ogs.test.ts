@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GobanEngineConfig, protocol } from 'goban-engine'
 import { loadSgf } from './sgf'
 import * as ogs from './ogs'
@@ -6,6 +6,9 @@ import { apply, clockOf, findMatchRequest, fromOgs, gameFrom, hms, rankLabel, re
 // Recorded as a guest from public games, then anonymised: live (fixed handicap 2, Fischer), freeHandicap (3 stones,
 // byo-yomi), handicapOne (9×9), finished (fixed handicap 2, W+1.5) and its SGF from the REST API.
 import json from './ogs.fixture.json'
+
+// Protocol fixtures exercise the synchronous reducer without creating a network session.
+beforeAll(async () => { await ogs.prepareProtocol() })
 
 type Data = GobanEngineConfig & { clock: protocol.GameClock }
 const fixture = json as unknown as { live: { gamedata: Data; events: { t: number; m: unknown[] }[] }; freeHandicap: Data; handicapOne: Data; finished: Data; finishedSgf: string }

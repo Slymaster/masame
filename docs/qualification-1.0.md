@@ -46,6 +46,14 @@ python tests/study_ui.py "$url"
 
 Les tests Web utilisent des profils temporaires et des réponses simulées. Les parcours Chromium avec `--3d` demandent SwiftShader. WebKit utilise le rendu disponible sur la machine. Ils vérifient les interactions et les compteurs. Leur cadence ne mesure pas la fluidité d’une application native. En développement, ajouter `?pseudo=1` à l’adresse pour étirer les chaînes du dictionnaire et vérifier les glyphes.
 
+### Lancement hors ligne
+
+Après `pnpm build`, lancer `python tests/bundle_ui.py` dans l’environnement Playwright. Le test sert les fichiers de production sur l’interface de bouclage et refuse les requêtes externes. Il doit passer avec Chromium et WebKit.
+
+- Sur un profil sans session OGS, le premier goban ne charge ni la bibliothèque de communication OGS ni la recherche rapide. Ouvrir l’Atelier par la loupe doit charger la recherche seule.
+- Sur un profil de démonstration avec jeu de données OGS anonymisé, une seule connexion simulée doit se former. Reprendre la partie doit présenter les 116 coups de ce relevé et bloquer l’assistance du moteur.
+- Mesurer séparément le poids de tous les scripts initiaux, le moment où le goban est dimensionné et le démarrage à froid du binaire installé. La taille du fichier principal seul ne permet pas de conclure sur la fluidité. Vérifier indépendamment la reconnexion avec des comptes de test sur les systèmes visés.
+
 ### Changement de vue et endurance
 
 Le parcours Chromium `interface_ui.py --3d` vérifie aussi la libération de l’ancien moteur WebGL après un aller-retour par la 2D. Il garde une référence faible, puis demande au navigateur de libérer les objets inutilisés. Après un changement de Three.js, refaire l’essai avec le rendu matériel et vérifier les reflets et les ombres du goban.

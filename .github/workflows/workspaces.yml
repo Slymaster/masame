@@ -5,6 +5,7 @@ on:
       - 'src/**'
       - 'tests/*_ui.py'
       - 'public/**'
+      - 'vite.config.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - '.github/workflows/workspaces.yml'
@@ -32,6 +33,10 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/browser"
           "$RUNNER_TEMP/browser/bin/pip" install playwright==1.56.0
           "$RUNNER_TEMP/browser/bin/playwright" install --with-deps chromium webkit
+      - name: Check production startup offline and with an isolated OGS fixture
+        run: |
+          pnpm build
+          "$RUNNER_TEMP/browser/bin/python" tests/bundle_ui.py
       - name: Test local study, keyboard navigation, simulated touch and review
         run: |
           source "$RUNNER_TEMP/browser/bin/activate"

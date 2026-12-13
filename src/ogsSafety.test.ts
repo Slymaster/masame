@@ -1,12 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { Game } from './game'
 import { loadSgf, saveSgf } from './sgf'
 import { analyze, blockAssistance, parseAnalysis, positionQuery } from './katago'
 import { assistanceTicket, confirmFinished, protectedSource, protectGame, setAssistanceBlocked } from './ogsSafety'
 import { eligible, enqueue, loadQueue, newAuto, runJob, type Job } from './exercises/autoReview'
 import { restore } from './current'
-import { apply } from './ogs'
+import { apply, prepareProtocol } from './ogs'
 import fixture from './ogs.fixture.json'
+
+beforeAll(async () => { await prepareProtocol() })
 
 const invoke = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))

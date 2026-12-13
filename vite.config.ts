@@ -12,6 +12,10 @@ export default defineConfig({
   plugins: [react()],
   // @sabaki/sgf only needs iconv-lite/jschardet to decode legacy-encoded Buffers; we parse strings, so keep ~800 kB out.
   resolve: { alias: { 'iconv-lite': nullModule, jschardet: nullModule } },
+  // Share the same React runtime between the board and the optional tools.
+  build: { rolldownOptions: { output: { codeSplitting: {
+    groups: [{ name: 'react', test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ }],
+  } } } },
   clearScreen: false,
   // Nested worktrees under .claude/ carry their own copies of the tests.
   // Slow CI runners (Intel macOS) need more than vitest's default 5 s for the heavier tests.

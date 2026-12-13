@@ -1,7 +1,7 @@
 // OGS (online-go.com) client: protocol helpers (pure, tested) and one shared socket session.
 // OGS forbids engine help in ongoing games: nothing here talks to KataGo.
 
-import { char2num, encodeMove, GobanEngine, GobanSocket, type AdHocPackedMove, type GobanEngineConfig, type GobanEnginePhase, type GobanEngineRules, type JGOFTimeControl, type protocol } from 'goban-engine'
+import type { GobanSocket, AdHocPackedMove, GobanEngineConfig, GobanEnginePhase, GobanEngineRules, JGOFTimeControl, protocol } from 'goban-engine'
 import { Game, type Sign, type Vertex } from './game'
 import { getVersion } from '@tauri-apps/api/app'
 import { call, inTauri } from './katago'
@@ -17,10 +17,24 @@ const fail = (code: string, detail?: string) => Object.assign(new Error(code), {
 // unix seconds or ms, as OGS mixes both
 const ms = (t: number) => (t < 2e10 ? t * 1000 : t)
 
+// OGS is optional. Load its codec and socket together, only after a successful session lookup
+// (or an explicit guest connection). Live event handlers remain synchronous.
+type Protocol = typeof import('goban-engine')
+let loaded: Protocol | undefined
+export async function prepareProtocol() {
+  if (!loaded) loaded = await import('goban-engine')
+  return loaded
+}
+
+function codec(): Protocol {
+  if (!loaded) throw fail('ogs_offline')
+  return loaded
+}
+
 /** 2-letter OGS coordinates, x then y from the top-left; ".." is a pass. */
-export const toOgs = (v: Vertex | null) => (v ? encodeMove(v[0], v[1]) : '..')
+export const toOgs = (v: Vertex | null) => (v ? codec().encodeMove(v[0], v[1]) : '..')
 export function fromOgs(m: string | AdHocPackedMove): Vertex | null {
-  const [x, y] = typeof m === 'string' ? [char2num(m[0]), char2num(m[1])] : m
+  const [x, y] = typeof m === 'string' ? [codec().char2num(m[0]), codec().char2num(m[1])] : m
   return x < 0 || y < 0 ? null : [x, y]
 }
 export const stonesOf = (s: string) => (s.match(/../g) ?? []).map(fromOgs).filter((v): v is Vertex => !!v)
@@ -43,7 +57,7 @@ const freeStones = (d: GobanEngineConfig) => (d.free_handicap_placement && (d.ha
 /** The game so far; during a free placement, the stones placed yet are setup and Black is to play. */
 export const gameFrom = (data: GobanEngineConfig) => gameOf(filled(data))
 // places fixed handicap stones when initial_state is missing; Chinese rules default to free placement
-const filled = (data: GobanEngineConfig) => GobanEngine.fillDefaults(structuredClone(data))
+const filled = (data: GobanEngineConfig) => codec().GobanEngine.fillDefaults(structuredClone(data))
 function gameOf(d: GobanEngineConfig): Game {
   const size = d.width!
   if (d.height !== size) throw fail('ogs_not_square', `${d.width}×${d.height}`)
@@ -489,7 +503,7 @@ export function connect(o: { guest?: boolean } = {}): Promise<Player | null> {
   return session = (async () => {
     const signedIn = await call<string>('ogs_token').then(() => true, e => { if (o.guest && e?.code === 'ogs_login_required') return false; throw e })
     const cfg = await json<{ user_jwt: string; user: { id: number; username: string; ranking: number } }>('/api/v1/ui/config', { anon: !signedIn })
-    const version = await getVersion()
+    const [version, { GobanSocket }] = await Promise.all([getVersion(), prepareProtocol()])
     if (gen !== generation) throw fail('ogs_offline')
     guest = !signedIn
     me = signedIn ? { id: cfg.user.id, username: cfg.user.username, rank: rankLabel(cfg.user.ranking) } : null
