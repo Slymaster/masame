@@ -1,0 +1,93 @@
+.variation-chooser {
+  --vc-gap: clamp(16px, 2.1vw, 32px);
+  margin: auto; padding: 0; border: 1px solid var(--rule-2); border-radius: 16px;
+  width: min(64em, 94vw); height: min(39em, 88vh); max-width: 96vw; max-height: 92vh;
+  background: var(--sheet); color: var(--ink); box-shadow: 0 30px 90px var(--shadow);
+  font: 500 calc(15px * var(--ui-scale, 1))/1.42 var(--f-ui); font-variant-numeric: tabular-nums;
+}
+.variation-chooser::backdrop { background: rgba(30, 20, 8, .48) }
+.vc-page {
+  height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.07fr);
+  grid-template-rows: auto minmax(0, 1fr); gap: .95em var(--vc-gap); padding: 1.1em var(--vc-gap) 1.35em;
+}
+.vc-page header {
+  grid-column: 1/-1; display: flex; align-items: center; gap: 1.15em;
+  padding-bottom: .8em; border-bottom: 1px solid var(--rule);
+}
+.vc-page h2 { font: italic 500 2.14em/1.06 var(--f-title); letter-spacing: -.02em }
+.vc-page header p { color: var(--muted); font-size: .84em; margin-right: auto }
+.vc-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.vc-page header button, .vc-field button, .vc-count button {
+  flex: none; background: none; display: grid; place-items: center; border: 0; border-radius: 50%;
+  color: var(--muted); width: 1.6em; height: 1.6em; cursor: pointer; font: 400 1.48em/1 var(--f-ui);
+}
+.vc-page button:hover:enabled { color: var(--accent); background: var(--hover) }
+.vc-page svg { width: 1.3em; height: 1.3em; stroke: currentColor; fill: none; stroke-width: 1.7; flex: none }
+.vc-options { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0 }
+.vc-field {
+  display: flex; align-items: center; gap: .7em; padding: 0 .75em; min-height: 3em;
+  background: var(--seg-on); border: 1px solid var(--rule-2); border-radius: 8px; color: var(--muted);
+}
+.vc-field:focus-within { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) }
+.vc-field input {
+  min-width: 0; flex: 1; font: inherit; color: var(--ink); padding: .48em 0; background: none;
+  border: 0; outline: none !important; user-select: text; -webkit-user-select: text;
+}
+.vc-field input::placeholder { color: var(--muted); opacity: 1 }
+.vc-field button { font-size: 1.22em; margin-right: -.28em }
+.vc-hint { color: var(--muted); font-size: .83em; padding: .72em 0 .95em; text-wrap: pretty }
+.vc-options [role=listbox] { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin }
+.vc-options [role=option] {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .2em .86em;
+  cursor: pointer; min-height: 4.25em; padding: .64em .82em; border-radius: 8px;
+}
+.vc-options [aria-selected=false]:hover { background: var(--well) }
+.vc-options [aria-selected=true] { background: var(--hover); box-shadow: inset 3px 0 var(--accent) }
+.vc-num {
+  grid-row: 1/3; display: grid; place-items: center; justify-self: start; min-width: 2em; height: 2em; padding-inline: .4em;
+  font-size: .82em; border-radius: 50px; background: var(--well); color: var(--ink); font-weight: 650;
+}
+.vc-options [aria-selected=true] .vc-num { color: var(--sheet); background: var(--accent) }
+.vc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.vc-options [aria-selected=true] .vc-label, .vc-line [data-hit] { color: var(--accent); font-weight: 650 }
+.vc-line { display: flex; flex-wrap: wrap; gap: .25em 1.1em; color: var(--muted); font-size: .85em }
+.vc-line span { display: inline-flex; align-items: center; gap: .35em }
+.vc-line i { width: .86em; height: .86em; border-radius: 50%; box-shadow: 0 0 0 1px var(--rule-2), 0 1px 2px var(--shadow) }
+.vc-line i.black { background: var(--stone-b) }
+.vc-line i.white { background: var(--stone-w) }
+.vc-count {
+  display: flex; align-items: center; justify-content: center; gap: .9em; margin-top: .8em; padding-top: .6em;
+  min-height: 3em; color: var(--muted); font-size: .86em; border-top: 1px solid var(--rule);
+}
+.vc-count button { width: max(32px, 2.35em); height: max(32px, 2.35em); font-size: 1em }
+.vc-count button:disabled { cursor: default; opacity: .38 }
+.vc-preview { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .8em; min-height: 0 }
+.vc-preview figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; text-align: center }
+.vc-preview figcaption {
+  display: flex; align-items: center; justify-content: center; gap: .6em;
+  padding-top: .52em; font-size: .92em; color: var(--ink);
+}
+.vc-preview figcaption span { min-width: min(12em, 68%); text-align: center }
+.vc-preview figcaption button {
+  flex: none; border: none; border-radius: 50%; width: max(2.3em, 34px); aspect-ratio: 1; justify-content: center;
+  background: var(--well); color: var(--ink); cursor: pointer;
+}
+.vc-preview figcaption button[aria-disabled=true] { opacity: .32; background: transparent; color: var(--muted); cursor: default }
+.vc-excerpt {
+  grid-column: 2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  font-size: .84em; color: var(--muted); line-height: 1.5; margin-top: .28em; overflow: hidden; overflow-wrap: anywhere;
+}
+.vc-line [data-hit] { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 2px }
+.vc-preview .parallel-canvas canvas { cursor: default !important }
+.vc-preview button { justify-self: center; display: flex; align-items: center; gap: .42em }
+.vc-empty { color: var(--muted); text-align: center; text-wrap: balance; align-self: center; padding: 1em }
+@media (max-height: 700px), (max-width: 940px) {
+  .variation-chooser { font-size: calc(14px * var(--ui-scale, 1)); height: 89vh }
+  .vc-page { gap: .8em var(--vc-gap); padding-block: .85em 1em }
+  .vc-page header { padding-bottom: .65em }
+  .vc-page h2 { font-size: 1.8em }
+  .vc-options [role=option] { padding: .5em .65em; min-height: 3.9em }
+  .vc-line { column-gap: .8em }
+  .vc-excerpt { display: none }
+  .vc-hint { padding-block: .56em .75em }
+}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Game, GameNode, Vertex } from '../game'
 import { lang, t } from '../i18n'
 import { Icon } from '../Icon'
+import { ChooseVariation } from './ChooseVariation'
 import { gtp } from '../katago'
 import { Seal } from '../Seal'
 import { begin, nextFrame, rotate, stepReading, type Frame } from './branchReading'
@@ -184,7 +185,18 @@ export default function BranchReader({ game, fork, surface, other, close, open }
           }
           return <figure key={i} data-turned={opposite || undefined} role={opposite ? 'presentation' : undefined}>
             <figcaption>
-              <div className="br-switch">{turn(-1)}<b aria-label={branch}>{indices[i] + 1}</b>{turn(1)}</div>
+              <div className="br-switch">{turn(-1)}
+                {count > 2 ? <ChooseVariation fork={fork} size={game.info.size} surface={surface} current={indices[i]}
+                  initialStep={frame.at - fork.at - 1} side={i} except={indices[1 - i]}
+                  label={words('Choisir une variante', 'Choose a variation') + ' · ' + (i ? words('à droite', 'right') : words('à gauche', 'left')) + ' · ' + branch}
+                  onChoose={({ index, hit }) => {
+                    const pair = begin(fork, game.info.firstSign, i ? [indices[0], index] : [index, indices[1]])
+                    set(stepReading(pair, 1, hit, null))
+                  }}>
+                  <b>{indices[i] + 1}</b><Icon name="chevron-right" />
+                </ChooseVariation> : <b aria-label={branch}>{indices[i] + 1}</b>}
+                {turn(1)}
+              </div>
               <strong>{descriptions[i]}</strong>
             </figcaption>
             <Diagram frame={frame} label={branch + ' · ' + descriptions[i]} surface={surface} changes={rings && page === null ? changes : undefined}

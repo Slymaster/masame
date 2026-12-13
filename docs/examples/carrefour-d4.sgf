@@ -1,0 +1,28 @@
+(;FF[4]GM[1]CA[UTF-8]SZ[9]KM[6.5]RU[Japanese]GN[Le carrefour de D4]
+;B[cf];W[df];B[dg];W[gg];B[ef];W[fc]TR[df]C[À Noir de jouer. La pierre blanche en D4 n’a plus qu’une liberté. Dans ces sept variantes, les deux couleurs peuvent jouer D5. Avec quel effet ?
+
+Compare les variantes 4 et 5. Avance d’un coup à la fois. À quel moment les deux gobans deviennent-ils identiques ?]
+(;B[ed]N[La sortie]C[Après E6, où Blanc peut-il rejoindre D4 ?]TR[df]
+;W[de]N[Trois libertés]C[Les deux pierres blanches partagent trois libertés. Essaie de les nommer.]LB[dd:A][ce:B][ee:C]
+;B[dd]N[Deux chemins]C[Noir ferme D6. Blanc peut encore jouer C5 ou E5.]LB[ce:A][ee:B]
+;W[ce]N[Vers la gauche]C[Les trois pierres blanches ont trois libertés, en B5, C6 et E5.]LB[be:A][cd:B][ee:C])
+(;B[ed]N[Regarder ailleurs]C[Comme dans la première variante, Noir joue E6. Regarde maintenant F7.]TR[fc]
+;W[gc]N[La réponse en haut]C[Blanc relie G7 à F7. Combien de libertés reste-t-il à D4 ?]TR[df]
+;B[de]N[La prise différée]C[Noir prend D4 deux coups plus tard que dans la variante 3.]SQ[df])
+(;B[de]N[La prise immédiate]C[En D5, Noir prend tout de suite la pierre blanche en D4. Compte les pierres restées sur le goban.]SQ[df])
+(;B[dd]N[Le haut d’abord]C[Dans la variante 4, Noir ferme d’abord le haut. Cherche le coup de la variante 5 à gauche de D5.]
+;W[de]N[Ouvert à gauche]C[Deux libertés, C5 et E5. Compare leur emplacement avec la variante 5.]LB[ce:A][ee:B]
+;B[ce]N[Les deux chemins se rejoignent]C[Noir occupe C5 après D6. Les pierres des variantes 4 et 5 sont maintenant aux mêmes intersections. Le groupe blanc est en atari. Où peut-il sortir ?]TR[de][df]
+;W[ee]N[La sortie en E5]C[La chaîne blanche a deux libertés, en E6 et F5.]LB[ed:A][fe:B])
+(;B[ce]N[La gauche d’abord]C[Dans la variante 5, Noir commence à gauche. À quel coup retrouveras-tu la position de la variante 4 ?]
+;W[de]N[Ouvert en haut]C[Deux libertés, D6 et E5. Une seule est commune avec la variante 4.]LB[dd:A][ee:B]
+;B[dd]N[Les deux chemins se rejoignent]C[Noir occupe D6 après C5. Au coup 9, les positions, le trait et les prises coïncident. Les deux ordres de coups restent distincts dans le fichier.]TR[de][df]
+;W[ee]N[La sortie en E5]C[Retrouve les deux libertés du groupe blanc.]LB[ed:A][fe:B])
+(;B[ee]N[Le bord droit du groupe]C[Si Noir occupe E5, D5 reste libre. Quelles seront les deux libertés de Blanc après la sortie ?]
+;W[de]N[Les libertés du coude]C[C5 et D6 sont encore libres.]LB[ce:A][dd:B]
+;B[dd]N[Une seule issue]C[Noir ferme D6. Il reste C5.]TR[df][de]
+;W[ce]N[Deux libertés à gauche]C[La chaîne de trois pierres a deux libertés en B5 et C6.]LB[be:A][cd:B])
+(;B[]N[Et si Noir passait ?]C[Cette passe sert à observer la position sans ajouter de pierre. Elle compte comme un coup.]
+;W[de]N[La sortie après la passe]C[Blanc rejoint D4. Le groupe a trois libertés.]LB[ce:A][dd:B][ee:C]
+;B[ee]N[Fermer la droite]C[Noir enlève une liberté. Lesquelles restent ouvertes ?]
+;W[dd]N[Une ligne verticale]C[Blanc dispose de quatre libertés, C5, C6, D7 et E6. Cette étude compare des positions locales. Elle ne classe pas les coups selon leur valeur dans la partie.]LB[ce:A][cd:B][dc:C][ed:D]))

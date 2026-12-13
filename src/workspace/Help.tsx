@@ -35,6 +35,8 @@ export function Help() {
         'In Study, select Markup to mark a stone or an empty point. For an arrow, select the start and then the end. Choose Done to play again. The eye hides marks without deleting them.'}</p>
       <p className="quiet">{fr ? 'Dans l’arbre, l’œil à côté du nombre de variantes ouvre deux gobans. Avance avec →. Choisis le livre sous un goban pour lire la note complète. Échap revient aux deux variantes.' :
         'In the tree, the eye beside the variation count opens two boards. Step forward with →. Select the book under a board to read the full note. Esc returns to both variations.'}</p>
+      <p className="quiet">{fr ? 'À partir de trois variantes, clique sur le numéro au-dessus d’un goban pour en choisir une autre. Cherche un numéro, un coup comme D5 ou un mot de la note. Dans l’arbre, la loupe entre les flèches est disponible quand il y a plusieurs pages.' :
+        'With three or more variations, click the number above a board to choose a line. Search by number, a move like D5 or a word in a note. In a tree with several pages, use the search button between the page arrows.'}</p>
       <p className="quiet">{fr ? 'Dans Analyser, les cercles marquent les différences entre deux coups. Survole une pierre pour repérer les libertés du groupe sur chaque goban.' :
         'In Analyze, rings mark differences between two moves. Hover over a stone to find the group’s liberties on each board.'}</p>
     </details>

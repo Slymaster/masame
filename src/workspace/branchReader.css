@@ -74,3 +74,11 @@
   .br-text { line-height: 1.5; font-size: 1em }
   .br-text h3 { font-size: 1.5em }
 }
+
+.br-switch .choose-variation {
+  display: flex; align-items: center; gap: .04em; aspect-ratio: auto; min-height: 32px;
+  padding: 0 .46em 0 .14em; border-radius: 3em; background: var(--accent); color: var(--sheet);
+}
+.br-switch .choose-variation:hover { background: var(--accent-hover); color: var(--sheet) }
+.br-switch .choose-variation b { background: none; color: inherit; padding-right: .2em; min-width: 1.35em; height: 1.9em }
+.branch-reader .br-switch .choose-variation svg { width: 1em; height: 1em; transform: rotate(90deg) }

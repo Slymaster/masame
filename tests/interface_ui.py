@@ -545,6 +545,87 @@ def read_annotation(browser):
     finish(page, errors)
 
 
+def choose_variation(browser):
+    record = (RECORD[:-1] + "(;B[ed]N[La sortie];W[de]C[Trois libertés];B[dd])" +
+              "(;B[ed]N[Regarder ailleurs];W[gc]N[Le détour]C[À côté de F7];B[de]C[Prise];W[dd];B[ce]C[Épilogue])" +
+              "(;B[]N[小さい])" * 98 + "(;B[de]C[Prendre maintenant])(;B[ce])(;B[ee]))")
+    for lang in ("fr", "en"):
+        page, errors = launch(browser, record=record, lang=lang, network=False, touch=True, strict=True)
+        page.set_viewport_size({"width": 820, "height": 606})
+        page.locator(".workspaces button").nth(1).click()
+        note = page.locator(".folio textarea")
+        note.fill("Conserver")
+        original = board(page)
+        draft = page.evaluate("localStorage.getItem('masame.studyDraft')")
+        find = page.locator(".vm-pages .choose-variation")
+        find.tap()
+        chooser = page.locator("dialog.variation-chooser")
+        field = chooser.get_by_role("combobox")
+        expect(field).to_be_focused()
+        field.press("PageDown")
+        expect(chooser.locator(".vc-count")).to_have_text("13–24 / 103")
+        expect(chooser.locator("[aria-selected=true] .vc-num")).to_have_text("13")
+        field.press("PageUp")
+        field.press("ArrowDown")
+        field.press("ArrowRight")
+        expect(chooser.locator("figcaption")).to_contain_text("G7")
+        expect(chooser.locator("[aria-selected=true] .vc-label")).to_have_text("Le détour")
+        field.fill("a cote")
+        expect(chooser.get_by_role("option")).to_have_count(1)
+        expect(chooser.locator(".vc-num")).to_have_text("2")
+        field.press("ArrowLeft")
+        expect(chooser.locator("figcaption")).to_contain_text("G7")
+        field.fill("e6")
+        expect(chooser.get_by_role("option")).to_have_count(2)
+        chooser.get_by_role("option").last.tap()
+        chooser.get_by_role("option").first.hover()
+        expect(chooser.locator("[aria-selected=true] .vc-num")).to_have_text("2")
+        chooser.locator("figcaption button").last.click()
+        expect(chooser.locator("figcaption")).to_contain_text("G7")
+        fits(page, ".variation-chooser, .vc-page, .vc-options, .vc-preview, .vc-field, .vc-count, .vc-line")
+        page.keyboard.press("Escape")
+        expect(find).to_be_focused()
+        assert board(page) == original and page.evaluate("localStorage.getItem('masame.studyDraft')") == draft
+
+        page.locator(".vm-pair").click()
+        dialog = page.locator(".branch-reader")
+        right = dialog.locator(".choose-variation").last
+        right.click()
+        field.fill("#1")
+        expect(chooser.locator(".vc-empty")).to_contain_text("autre goban" if lang == "fr" else "other board")
+        field.fill("G7")
+        field.press("Enter")
+        expect(right).to_be_focused()
+        expect(dialog.locator(".br-step output")).to_contain_text("Étape 2" if lang == "fr" else "Step 2")
+        expect(dialog.locator(".br-foot p").last).to_contain_text("À côté de F7")
+        dialog.locator(".br-read").last.click()
+        right.press("Enter")
+        expect(chooser.locator("figcaption")).to_contain_text("G7")
+        field.fill("epilogue")
+        expect(chooser.locator("figcaption")).to_contain_text("C5")
+        field.press("Escape")
+        expect(right).to_be_focused()
+        expect(dialog.locator(".br-text")).to_contain_text("À côté de F7")
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
+        expect(page.locator(".vm-pair")).to_be_focused()
+        assert board(page) == original and page.evaluate("localStorage.getItem('masame.studyDraft')") == draft
+
+        find.press("Enter")
+        field.fill("#101")
+        field.press("Enter")
+        expect(page.locator(".vm-pages span")).to_have_text("101–103 / 103")
+        expect(page.locator(".vm-cell button[aria-current]")).to_be_focused()
+        expect(note).to_have_value("Prendre maintenant")
+        find.click()
+        field.fill("detour")
+        chooser.locator(".follow-action").click()
+        expect(page.locator(".vm-cell button[aria-current]")).to_have_text("G7")
+        expect(note).to_have_value("À côté de F7")
+        assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+        finish(page, errors)
+
+
 def sibling_reader(browser):
     record = "(;SZ[9];B[ee](;W[dc]C[Left];B[])(;W[dc]C[Right];C[A note];B[gg](;W[dd])(;W[hh]))(;W[];AE[ee]AB[cd]PL[W]))"
     page, errors = launch(browser, record=record, strict=True)
@@ -801,7 +882,7 @@ def study_marks(browser):
     page.wait_for_function("window.__badukState.diagram?.links.length===1 && !window.__badukState.last")
     assert page.evaluate("JSON.parse(localStorage.getItem('masame.studyDraft')).work.sgf") == work
     page.reload()
-    page.wait_for_function("window.__badukState.diagram?.points.length===1")
+    page.wait_for_function("window.__badukState?.diagram?.points.length===1")
     tabs.nth(1).click()
     page.wait_for_function("window.__badukState.diagram?.links.length===1")
     toggle.click()
@@ -2573,7 +2654,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, panel_position_3d, sky, guided_counts_3d, share_position_3d, review_course_3d, study_marks_3d, study_chain_3d, branch_reader_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, study_chain, study_chain_after_passes, branch_reader, read_annotation, sibling_reader, draft_comparison, draft_quota, draft_recovery, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, share_position, share_draft, share_touch, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, panel_position_3d, sky, guided_counts_3d, share_position_3d, review_course_3d, study_marks_3d, study_chain_3d, branch_reader_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, study_chain, study_chain_after_passes, branch_reader, read_annotation, choose_variation, sibling_reader, draft_comparison, draft_quota, draft_recovery, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, share_position, share_draft, share_touch, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

@@ -1,0 +1,28 @@
+(;FF[4]GM[1]CA[UTF-8]SZ[9]KM[6.5]RU[Japanese]GN[Crossroads at D4]
+;B[cf];W[df];B[dg];W[gg];B[ef];W[fc]TR[df]C[Black to play. White at D4 has just one liberty. In these seven variations, both colors get a chance to play D5. What difference does it make?
+
+Compare variations 4 and 5. Advance one move at a time. When do the boards become identical?]
+(;B[ed]N[The escape]C[After E6, where can White connect to D4?]TR[df]
+;W[de]N[Three liberties]C[The two white stones share three liberties. Can you name them?]LB[dd:A][ce:B][ee:C]
+;B[dd]N[Two ways out]C[Black closes D6. White can still play C5 or E5.]LB[ce:A][ee:B]
+;W[ce]N[To the left]C[The three white stones have three liberties at B5, C6 and E5.]LB[be:A][cd:B][ee:C])
+(;B[ed]N[Looking elsewhere]C[Black plays E6 just as in the first variation. Now look at F7.]TR[fc]
+;W[gc]N[An answer at the top]C[White connects G7 to F7. How many liberties does D4 have now?]TR[df]
+;B[de]N[The delayed capture]C[Black captures D4 two moves later than in variation 3.]SQ[df])
+(;B[de]N[The immediate capture]C[Black plays D5 and takes the white stone at D4 at once. Count the stones still on the board.]SQ[df])
+(;B[dd]N[Top first]C[In variation 4, Black closes the top first. Look for the first move of variation 5 to the left of D5.]
+;W[de]N[Open on the left]C[Two liberties, C5 and E5. Compare their locations with variation 5.]LB[ce:A][ee:B]
+;B[ce]N[The two paths meet]C[Black plays C5 after D6. The stones in variations 4 and 5 now occupy the same points. White is in atari. Where can White escape?]TR[de][df]
+;W[ee]N[Escaping at E5]C[The white chain has two liberties at E6 and F5.]LB[ed:A][fe:B])
+(;B[ce]N[Left first]C[In variation 5, Black starts on the left. When will you see the position from variation 4 again?]
+;W[de]N[Open at the top]C[Two liberties, D6 and E5. Only one is shared with variation 4.]LB[dd:A][ee:B]
+;B[dd]N[The two paths meet]C[Black plays D6 after C5. At move 9 the positions, player to move and captures are identical. The file retains both move orders.]TR[de][df]
+;W[ee]N[Escaping at E5]C[Find the two liberties of White’s group.]LB[ed:A][fe:B])
+(;B[ee]N[Closing the right side]C[If Black occupies E5, D5 is still open. Which two liberties will White have after extending?]
+;W[de]N[Liberties around the bend]C[C5 and D6 are still open.]LB[ce:A][dd:B]
+;B[dd]N[Only one way out]C[Black closes D6. Only C5 is left.]TR[df][de]
+;W[ce]N[Two liberties on the left]C[The three stones share two liberties, B5 and C6.]LB[be:A][cd:B])
+(;B[]N[What if Black passes?]C[This pass lets us examine the same position without adding a stone. It counts as a move.]
+;W[de]N[Escaping after a pass]C[White connects to D4. The group has three liberties.]LB[ce:A][dd:B][ee:C]
+;B[ee]N[Closing the right]C[Black removes one liberty. Which points are still open?]
+;W[dd]N[A vertical line]C[White has four liberties at C5, C6, D7 and E6. These examples compare local positions. They do not rank the moves by their value in the game.]LB[ce:A][cd:B][dc:C][ed:D]))

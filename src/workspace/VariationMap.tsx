@@ -2,6 +2,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState, type KeyboardEvent, 
 import type { Game, GameNode } from '../game'
 import { lang, t } from '../i18n'
 import { Icon } from '../Icon'
+import { ChooseVariation } from './ChooseVariation'
 import { gtp } from '../katago'
 import { BRANCHES, branchPreview, nearestFork, visitSample } from './variations'
 import type { Surface } from './CompareBoards'
@@ -35,11 +36,14 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
 export function VariationMap({ game, surface, navigate }: Props) {
   const fr = lang === 'fr'
   const [preview, show] = useState<GameNode | null>(null)
-  const opener = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLButtonElement>(null), returnToOpener = useRef(false)
   const [page, setPage] = useState<{ key: string; first: number } | null>(null)
   const map = useRef<HTMLElement>(null), refocus = useRef(false)
   useLayoutEffect(() => {
-    if (refocus.current) {
+    if (returnToOpener.current) {
+      returnToOpener.current = false
+      opener.current?.focus({ preventScroll: true })
+    } else if (refocus.current) {
       refocus.current = false
       const el = map.current
       ;(el?.querySelector<HTMLButtonElement>('[aria-current]') ?? el?.querySelector<HTMLButtonElement>('.vm-anchor'))?.focus()
@@ -62,7 +66,7 @@ export function VariationMap({ game, surface, navigate }: Props) {
   }
   const count = total + (fr ? ' variantes' : ' variations')
   const view = fr ? 'Voir deux variantes côte à côte' : 'View two variations side by side'
-  const close = () => { show(null); requestAnimationFrame(() => opener.current?.focus({ preventScroll: true })) }
+  const close = () => { returnToOpener.current = true; show(null) }
   return <section className="variation-map" ref={map} aria-label={fr ? 'Arbre des variantes' : 'Variation tree'}>
     <div className="vm-heading">
       <button className="vm-anchor" aria-current={fork.node === current ? 'step' : undefined}
@@ -108,7 +112,16 @@ export function VariationMap({ game, surface, navigate }: Props) {
     {total > BRANCHES && <div className="vm-pages">
       <button disabled={!first} aria-label={fr ? 'Variantes précédentes' : 'Previous variations'}
         onClick={() => setPage({ key, first: first - BRANCHES })}><Icon name="chevron-left" /></button>
-      <span aria-live="polite">{first + 1}–{end} / {total}</span>
+      <ChooseVariation fork={fork} size={game.info.size} surface={surface} current={fork.selected}
+        initialStep={game.cursor - fork.at - 1}
+        label={fr ? 'Chercher une variante' : 'Find a variation'}
+        onChoose={({ index, hit, nodes }) => {
+          refocus.current = true
+          setPage(null)
+          navigate(g => visitSample(g, fork, index, { at: fork.at + 1 + hit, node: nodes[hit] }))
+        }}>
+        <Icon name="search" /><span aria-live="polite">{first + 1}–{end} / {total}</span>
+      </ChooseVariation>
       <button disabled={end === total} aria-label={fr ? 'Variantes suivantes' : 'Next variations'}
         onClick={() => setPage({ key, first: end })}><Icon name="chevron-right" /></button>
     </div>}

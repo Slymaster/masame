@@ -49,3 +49,5 @@
 .vm-cell svg { color: var(--muted); width: 12px; min-width: 0; margin-left: -3px }
 .vm-heading .vm-pair { color: var(--accent); text-decoration: none; font-weight: 650; gap: 4px }
 .vm-pair svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7 }
+.variation-map .vm-pages .choose-variation { width: auto; color: var(--accent); font-weight: 600; padding-inline: 8px }
+.vm-loading { position: absolute; overflow: hidden; clip-path: inset(50%); width: 1px; height: 1px }

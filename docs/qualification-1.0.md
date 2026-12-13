@@ -235,6 +235,15 @@ Depuis Étudier, ouvrir l’œil du nombre de variantes sur cette étude origina
 - Avec trois branches ou plus, changer une seule colonne avec les chevrons de son numéro. Un commentaire ou un placement avance d’une étape sans changer le numéro de coup. Une passe compte. Deux branches au même premier coup peuvent porter des commentaires différents. À la prochaine bifurcation, ouvrir la position pour en découvrir les suites. Maj avec ← ou → parcourt dix étapes au maximum. La touche Début revient au départ commun.
 - Vérifier en 2D et depuis la 3D, à 150 % et en contraste renforcé. Les diagrammes doivent garder la même échelle pendant la lecture, y compris quand une note apparaît. Sur une copie OGS protégée, Étudier reste indisponible. Aucun appel à KataGo dans le lecteur.
 
+#### Choisir par numéro, coup, titre ou commentaire
+
+Ouvrir [Le carrefour de D4](examples/carrefour-d4.sgf) ou [Crossroads at D4](examples/crossroads-d4.sgf). Dans Étudier, cliquer sur la loupe entre les flèches sous l’arbre. L’aperçu ne doit pas modifier la partie ou le brouillon.
+
+- Chercher `E6`. Deux variantes commencent au même point. Leurs titres et leurs réponses diffèrent. Chercher `G7`. Seule la deuxième ligne reste affichée au coup 8. Un point mentionné dans un commentaire ou un placement de pierres ne compte pas comme un coup. `Passe` ou `Pass` doit retrouver la septième variante.
+- Saisir `gauche d’abord`, puis `#5`. Vérifier le premier coup en C5. Les chevrons sous le diagramme doivent permettre de parcourir la suite. Dans le champ vide, ← et → font de même. Avec du texte, ces flèches déplacent le curseur. Entrée ouvre la position affichée. Échap revient au bouton sans modifier la sélection.
+- Depuis l’œil, choisir la variante 4 à gauche puis la 5 à droite. Le numéro de l’autre goban est indisponible. Comparer les étapes 1, 2, 3 et 4. Les écarts attendus sont 2, 2, 0 et 0 intersections. Au coup 9, les pierres, le trait et les prises coïncident, même si les derniers coups sont différents. Ouvrir une note puis le sélecteur. Échap doit revenir à la note sans déplacer les pierres.
+- Avec une longue étude, vérifier la recherche au-delà de la quatrième position et l’accès à la variante 101 avec `101`. L’aperçu affiche au plus quatre coups autour du résultat. Les touches ↑, ↓, Page précédente et Page suivante parcourent les résultats. Une recherche s’arrête avant de choisir une branche de la bifurcation suivante. Confirmer que le fichier exporté reste intact, qu’aucun calcul moteur ne démarre et que le focus reste dans le dialogue actif.
+
 #### Lire le commentaire entier
 
 Ouvrir [Une dernière liberté](examples/derniere-liberte.sgf) ou [One last liberty](examples/last-liberty.sgf). Dans Étudier, choisir « 3 variantes ». Les deux lignes commencent par le même coup en E6. Elles conservent des titres et des commentaires distincts.
@@ -282,7 +291,7 @@ Dans **Vérifier la lecture**, l’avance est signée du point de vue du joueur 
 | Paysages et sons associés | Fiches de [bambous](../public/assets/board3d/bambous/CREDITS.md), [galets](../public/assets/board3d/galets/CREDITS.md), [hanami](../public/assets/board3d/hanami/CREDITS.md), [hanok](../public/assets/board3d/hanok/CREDITS.md), [honinbo](../public/assets/board3d/honinbo/CREDITS.md), [neige](../public/assets/board3d/neige/CREDITS.md), [nuages](../public/assets/board3d/nuages/CREDITS.md), [pavillon](../public/assets/board3d/pavillon/CREDITS.md), [pluie](../public/assets/board3d/pluie/CREDITS.md) et [verre](../public/assets/board3d/verre/CREDITS.md). |
 | Main de l’adversaire | [Modèle MakeHuman, composants CC0 et procédé de fabrication](../src-tauri/assets/hand/CREDITS.md). |
 | Parties anciennes | [Provenance des 21 parties d’Edo](../public/assets/classics/SOURCES.md). Coups et informations factuelles, sans reprendre les commentaires des sources. Réexaminer la provenance avant tout ajout. |
-| Enseignement | [Initiation originale](../src/workspace/firstSteps.ts), [comptages guidés](../src/count/examples.ts) et position témoin ci-dessus. Les deux versions de la leçon « Une dernière liberté » et leurs commentaires sont des créations originales pour Masame. [Générateur local](../scripts/joseki/generate.ts) des arbres de joseki et de fuseki. Les exercices personnels proviennent des parties du joueur. |
+| Enseignement | [Initiation originale](../src/workspace/firstSteps.ts), [comptages guidés](../src/count/examples.ts) et position témoin ci-dessus. Les deux leçons « Une dernière liberté » et « Le carrefour de D4 », leurs versions anglaises et leurs commentaires sont des créations originales pour Masame. [Générateur local](../scripts/joseki/generate.ts) des arbres de joseki et de fuseki. Les exercices personnels proviennent des parties du joueur. |
 
 ## Premier lancement sur ordinateur
 
