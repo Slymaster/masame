@@ -52,6 +52,8 @@ Dans la loupe, saisir « panneau » ou « left panel ». Le choix actuel doit pr
 
 Sur un écran large, les commandes se rapprochent du goban quand il reste de l’espace autour de lui. Vérifier les deux côtés, une fenêtre réduite à 820 × 606 à 150 %, le zoom du système et un déplacement physique de la fenêtre entre deux moniteurs de densités différentes. Les dimensions émulées par les tests de parcours ne suffisent pas à valider ce dernier point.
 
+À 150 %, tester le pointage sur le cadran solaire et sur les repères du bilan. Un clic à mi-course dans le ciel doit donner midi à quelques minutes près. Les deux repères de la partie de test doivent conduire respectivement aux coups 12 et 35. Vérifier dans les deux dispositions sur les moteurs disponibles. Les [anciennes mesures de rectangles dans WebKit](https://bugs.webkit.org/show_bug.cgi?id=77998) peuvent utiliser une autre unité que les coordonnées de la souris. Pour comparer des éléments à des échelles différentes dans Playwright, utiliser les boîtes du navigateur exprimées en pixels de fenêtre.
+
 ### Lancement hors ligne
 
 Après `pnpm build`, lancer `python tests/bundle_ui.py` dans l’environnement Playwright. Le test sert les fichiers de production sur l’interface de bouclage et refuse les requêtes externes. Il doit passer avec Chromium et WebKit.

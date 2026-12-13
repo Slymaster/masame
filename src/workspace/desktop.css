@@ -166,8 +166,11 @@
   .desktop.preview .card, .desktop.preview .board-wrap > :is(.note, .board-cursor) { display: none }
   .desktop.preview canvas[data-r="3d"] { cursor: grab !important }
   .desktop.preview canvas[data-r="3d"]:active { cursor: grabbing !important }
-  .desktop ~ .studio-back { pointer-events: none; background: none; animation: none }
-  .desktop ~ .studio-back .sheet { width: calc(var(--studio-size) / var(--ui-scale, 1)); pointer-events: auto }
+  /* Resolve vw once on the unscaled parent. Older WebKit divides it by the
+     zoom again inside the sheet, leaving a gap beside the workshop. */
+  .desktop ~ .studio-back { left: auto; width: var(--studio-size); pointer-events: none; background: none; animation: none }
+  .desktop[data-panel-left] ~ .studio-back { left: 0; right: auto }
+  .desktop ~ .studio-back .sheet { width: 100%; pointer-events: auto }
   .atelier { display: grid; gap: 15px; container-type: inline-size }
   .atelier .camera-hint { font-size: 12px }
   .atelier .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 19px 14px; padding: 6px 0; margin: 0; overflow: visible; scroll-padding: 0 }
@@ -224,7 +227,7 @@
   .desktop { --pad: 26px; --desk-scale: min(1.25, var(--ui-scale, 1)) }
   .desktop ~ .studio-back { --sheet-pad: 22px }
   #root { --studio-size: min(calc(415px * var(--ui-scale, 1)), 48vw) }
-  .desktop ~ .studio-back .sheet { zoom: min(1.25, var(--ui-scale, 1)); width: calc(var(--studio-size) / min(1.25, var(--ui-scale, 1))) }
+  .desktop ~ .studio-back .sheet { zoom: min(1.25, var(--ui-scale, 1)) }
 }
 @media screen and (max-width: 900px), screen and (max-height: 700px) {
   .desktop { padding-block: 36px 17px; --pad: 19px; gap: 20px }
@@ -241,7 +244,7 @@
 }
 @media screen and (max-width: 820px) {
   .desktop { --desk-scale: min(1.1, var(--ui-scale, 1)) }
-  .desktop ~ .studio-back .sheet { zoom: 1; width: var(--studio-size) }
+  .desktop ~ .studio-back .sheet { zoom: 1 }
 }
 @media screen and (max-height: 610px) {
   .desktop .camera-hint { display: none }

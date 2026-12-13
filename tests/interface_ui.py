@@ -539,14 +539,18 @@ def panel_position(browser, mode="2d"):
     assert board(page) == initial
     bounds = page.locator(".card").bounding_box()
     assert abs(bounds["x"] + start["x"] + start["width"] - page.viewport_size["width"]) < 2
+    panel_end = bounds["x"] + bounds["width"]
     if mode == "3d":
         assert page.evaluate("window.__badukView.cameraPose()") == orbit
-        page.wait_for_function("window.__badukView.debug.project(0,0)[0]>document.querySelector('.card').getBoundingClientRect().right")
+        page.wait_for_function("edge=>window.__badukView.debug.project(0,0)[0]>edge", arg=panel_end)
     else:
-        assert page.evaluate("document.querySelector('canvas').getBoundingClientRect().left>document.querySelector('.card').getBoundingClientRect().right")
+        assert page.locator("canvas").bounding_box()["x"] > panel_end
     page.locator(".open-atelier").click()
-    assert sheet.bounding_box()["x"] == 0
-    assert page.evaluate("document.querySelector('.sheet').getBoundingClientRect().right<=document.querySelector('.board-wrap').getBoundingClientRect().left")
+    dock = sheet.bounding_box()
+    assert dock["x"] == 0
+    expected_width = 430 if mode == "3d" else 900 * .48  # 150% on a 900 px window
+    assert abs(dock["width"] - expected_width) <= 1, dock
+    assert dock["width"] <= page.locator(".board-wrap").bounding_box()["x"]
     page.keyboard.press("Escape")
     page.locator(".panel-toggle").click()
     expect(page.locator(".card.off")).to_be_visible()
@@ -572,15 +576,17 @@ def panel_position(browser, mode="2d"):
             page.set_viewport_size({"width": w, "height": h})
             page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
             fits(page, ".desktop, .card, .workspaces")
+            # WebKit 26 reports getBoundingClientRect in the zoomed element's
+            # own units. Compare the panel and canvas in Playwright viewport pixels.
             pane = page.locator(".card").bounding_box()
-            gap, centre, note = page.evaluate('''()=>{
-              const box = s=>document.querySelector(s).getBoundingClientRect()
-              const c=box('canvas'), t=box('.board-wrap > .note')
-              return [c.left-box('.card').right, c.left+c.width/2, t.left+t.width/2]
-            }''')
-            assert pane["x"] > 0 and gap > 10 and abs(centre-note)<2
+            canvas = page.locator("canvas").bounding_box()
+            gap = canvas["x"] - pane["x"] - pane["width"]
+            centre = canvas["x"] + canvas["width"] / 2
+            note = page.locator(".board-wrap > .note").evaluate(
+                "el=>{const box=el.getBoundingClientRect(); return box.left+box.width/2}")
+            assert pane["x"] > 0 and gap > 10 and abs(centre-note)<2, (w, gap, centre, note)
             if w >= 2560:
-                assert abs(centre-w/2) <= 2 and gap < 100
+                assert abs(centre-w/2) <= 2 and gap < 100, (w, gap, centre)
     settings.click()
     assert sheet.bounding_box()["x"] == 0
     expect(choices.first).to_be_checked()
@@ -1674,6 +1680,14 @@ def review_course(browser, mode="2d"):
     cached = page.evaluate("window.__badukMock.calls.find(c=>c.cmd==='library_sidecar_write' && c.args.name==='review').args.json")
     requests = "window.__badukMock.calls.filter(c=>c.cmd==='engine_analyze').length"
     assert page.evaluate(requests) == len(replies)
+    # Hit both notches in viewport pixels. At 150% older WebKit returned
+    # their unzoomed DOMRects, so every click used to select the last one.
+    band = course.locator(".band")
+    band.scroll_into_view_if_needed()
+    for cursor in (13, 36):
+        box = band.bounding_box()
+        page.mouse.click(box["x"] + cursor / 42 * box["width"], box["y"] + box["height"] / 2)
+        expect(track).to_have_value(str(cursor))
     peaks.nth(1).click()
     expect(track).to_have_value("13")  # the display counts moves, the range visits the extra note
     expect(track).to_have_attribute("aria-valuetext", "Coup 12 · Blanc en H6 · Avant Blanc +1,5 · Après Noir +5")
@@ -1796,7 +1810,11 @@ def sky(browser):
         page.mouse.move(b["x"] + b["width"] * fraction, y, steps=3)
 
     ready()
+    page.locator(".doors button").last.click()
+    page.get_by_role("radio", name="150%", exact=True).click()
+    page.keyboard.press("Escape")
     page.locator(".open-atelier").click()
+    assert abs(page.locator(".studio-back .sheet").bounding_box()["width"] - 645) <= 1
     radio("Ambiance")
     page.wait_for_function("!!window.__badukView.autoTimer")
     fits(page, ".sun-dial, .sky-control, .sun-dial .seg, .sky-season")

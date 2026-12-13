@@ -4,6 +4,7 @@ import { sunOn, type Hemisphere, type TimeName } from '../board3d/logic'
 import { t } from '../i18n'
 import { Seg } from '../Seg'
 import type { Appearance } from './presets'
+import { controlFraction } from './pointer'
 import './sunDial.css'
 
 const presets: Record<TimeName, number> = { morning: 9 * 60, afternoon: 14 * 60, evening: 19 * 60 }
@@ -68,8 +69,7 @@ function SkyStrip({ day, minute, mode, hemisphere }: { day: Date; minute: number
 // Align input with the drawn rail, including zoom and either end cap. In WebKit a
 // captured pointer stops driving the native range thumb after the first click.
 function minuteAt(e: PointerEvent<HTMLInputElement>) {
-  const { left, width } = e.currentTarget.getBoundingClientRect()
-  return Math.round(1439 * clamp(((e.clientX - left) * 360 / width - 11) / 338))
+  return Math.round(1439 * clamp((controlFraction(e.currentTarget, e.clientX) * 360 - 11) / 338))
 }
 
 export function SunDial({ look, apply, preview, fixed }: {

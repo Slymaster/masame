@@ -6,6 +6,7 @@ import type { Game } from './game'
 import { isMobile } from './platform'
 import { lang, t } from './i18n'
 import { Icon } from './Icon'
+import { controlFraction } from './workspace/pointer'
 import { RecordNotes } from './workspace/RecordNotes'
 
 /**
@@ -47,7 +48,7 @@ export function MoveTrack({ g, floor = 0, go, auto, toggleAuto, live, ticks, lab
   // the band: a click goes to the nearest notable move; keys step through them (Enter/Space: the next one, wrapping)
   const band = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!e.detail) return step(1, true)
-    const r = e.currentTarget.getBoundingClientRect(), i = floor + (e.clientX - r.left) / r.width * (total - floor)
+    const i = floor + controlFraction(e.currentTarget, e.clientX) * (total - floor)
     go(ticks!.reduce((a, k) => (Math.abs(k.at - i) < Math.abs(a.at - i) ? k : a)).at)
   }
   const step = (d: 1 | -1, wrap = false) => {
