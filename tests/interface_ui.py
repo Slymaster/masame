@@ -10,7 +10,7 @@ RECORD = "(;FF[4]GM[1]SZ[9]RU[Chinese];B[cf];W[df];B[dg];W[gg];B[ef];W[fc])"
 BRANCHES = "(;SZ[9];B[ab];W[bb](;B[cc])(;B[gg];C[notes];W[aa](;B[dc])(;B[ff];W[hh]))(;B[dd]))"
 
 
-def launch(browser, record=RECORD, lang="en", mode="2d", commands=None, mobile=False, network=True, platform=None, strict=False):
+def launch(browser, record=RECORD, lang="en", mode="2d", commands=None, mobile=False, network=True, platform=None, strict=False, touch=False):
     profile = {"lang": lang, "langChosen": True, "renderer": mode, "camera": "study",
                "coords": True, "opponent": "human" if network else "ai", "autoUpdate": False, "opponentHand": False}
     calls = {"take_opened": {"ok": {"name": "example.sgf", "text": record} if record else None},
@@ -18,7 +18,7 @@ def launch(browser, record=RECORD, lang="en", mode="2d", commands=None, mobile=F
              "engine_status": {"ok": {"state": "ready" if network else "idle"}},
              "library_current_read": {"ok": None}, "library_list": {"ok": []},
              "plugin:app|version": {"ok": "1.0.0"}, **(commands or {})}
-    device = {"is_mobile": True, "has_touch": True, "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"} if mobile else {}
+    device = {"is_mobile": True, "has_touch": True, "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"} if mobile else {"has_touch": True} if touch else {}
     width, height = (390, 844) if mobile else (1440, 900) if mode == "3d" else (900, 640)
     page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce", **device)
     errors = []
@@ -83,7 +83,7 @@ def compare(browser):
     dialog = page.locator("dialog.parallel")
     expect(dialog.locator("canvas")).to_have_count(2)
     expect(dialog.locator("footer label")).to_contain_text("(3)")  # includes the capture on D4
-    for width, height in [(900, 640), (2560, 1080)]:
+    for width, height in [(820, 606), (900, 640), (1280, 720), (2560, 1080)]:
         page.set_viewport_size({"width": width, "height": height})
         page.wait_for_function("""() => {
           const [a,b] = document.querySelectorAll('dialog canvas')
@@ -98,11 +98,23 @@ def compare(browser):
         expect(dialog.locator("output")).to_contain_text(text)
     page.keyboard.press("ArrowDown")
     expect(dialog.locator("output")).to_contain_text("B · White")
+    page.keyboard.press("Enter")
+    reading = dialog.locator("figure .chain-reading")
+    expect(reading.first).to_contain_text("Group captured")
+    expect(reading.last).to_contain_text("1 liberty")
+    expect(reading.last).to_contain_text("Atari")
     dialog.get_by_role("checkbox").uncheck()
     dialog.get_by_role("radio", name="Possible reply").click()
     expect(dialog.locator("figcaption").first).to_contain_text("H8")
+    expect(reading.first).to_contain_text("Group captured")
+    expect(dialog.locator("output")).to_contain_text("At the start · White · 1 liberty")
     dialog.get_by_role("radio", name="Start").click()
+    expect(reading.first).to_contain_text("Atari")
+    expect(reading.last).to_contain_text("Atari")
     expect(dialog.get_by_role("checkbox")).to_be_disabled()
+    page.keyboard.press("Escape")
+    expect(dialog.locator(".parallel-boards")).to_be_focused()
+    expect(dialog.get_by_role("button", name="Follow D4")).to_be_visible()
     page.keyboard.press("Alt+1")
     page.keyboard.press("p")
     expect(dialog).to_be_visible()
@@ -794,6 +806,92 @@ def personal_counts(browser):
     finish(page, errors)
 
 
+def follow_group(browser):
+    page, errors = launch(browser, lang="fr", network=False, strict=True, touch=True)
+    original = board(page)
+    page.locator(".workspaces button").nth(2).click()
+    point(page, 3, 4)
+    point(page, 4, 3)
+    page.locator(".compare-together").click()
+    dialog = page.locator("dialog.parallel")
+    area = dialog.locator(".parallel-boards")
+    figures = dialog.locator("figure")
+    first = figures.first.locator(".chain-reading")
+    other = figures.last.locator(".chain-reading")
+    start = dialog.get_by_role("radio", name="Départ")
+    played = dialog.get_by_role("radio", name="Coup proposé")
+    suggest = dialog.get_by_role("button", name="Suivre D4")
+    expect(suggest).to_be_visible()
+    canvas = dialog.locator("canvas")
+    for width, height in [(900, 640), (820, 606), (2048, 1152)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_function("""() => [...document.querySelectorAll('dialog canvas')].every(c =>
+          c.clientWidth===Math.floor(Math.min(c.parentElement.clientWidth,c.parentElement.clientHeight)))""")
+        widths = canvas.evaluate_all("els=>els.map(e=>e.clientWidth)")
+        assert widths[0] == widths[1] and widths[0] > 250
+        suggest.click()
+        page.mouse.move(5, 5)
+        expect(area).to_have_attribute("data-following", "")
+        expect(first).to_have_text("Groupe capturé")
+        expect(other).to_contain_text("1 liberté")
+        expect(other).to_contain_text("Atari")
+        start.click()
+        expect(first).to_contain_text("1 pierre")
+        expect(other).to_contain_text("1 liberté")
+        played.click()
+        expect(first).to_have_text("Groupe capturé")
+        fits(page, "dialog.parallel, .parallel-layout, .parallel-boards, dialog header, dialog footer, dialog figure, dialog figure .chain-reading")
+        assert canvas.evaluate_all("els=>els.map(e=>e.clientWidth)") == widths
+        dialog.get_by_role("button", name="Quitter le suivi").click()
+        expect(area).to_be_focused()
+
+    def at(target, x, y):
+        return target.evaluate("""async (c,[x,y]) => {
+          const {geom} = await import('/src/board/BoardView.ts')
+          const g = geom(c.clientWidth,9,true,devicePixelRatio)
+          return {x:g.P[x], y:g.P[y]}
+        }""", [x, y])
+
+    # Either side is selectable, even the one from which D4 has disappeared.
+    canvas.first.tap(position=at(canvas.first, 3, 5))
+    expect(first).to_have_text("Groupe capturé")
+    canvas.last.hover(position=at(canvas.last, 3, 4))
+    expect(first).to_have_text("Groupe capturé")
+    canvas.last.click(position=at(canvas.last, 3, 5))
+    expect(suggest).to_be_visible()
+    canvas.first.click(position=at(canvas.first, 3, 4))
+    expect(first).to_contain_text("4 libertés")
+    expect(other).to_have_text("Intersection vide")
+    expect(dialog.locator("output")).to_contain_text("Au départ · vide")
+    page.keyboard.press("Escape")
+    expect(area).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Space")
+    expect(first).to_have_text("Groupe capturé")
+    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
+    expect(page.locator(".compare-together")).to_be_focused()
+    page.locator(".workspaces button").first.click()
+    assert board(page) == original
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze' || c.cmd==='library_write')")
+    finish(page, errors)
+
+    # A connection joins the G4 stone to four more stones via G5. No engine is involved.
+    page, errors = launch(browser, record="(;SZ[9]AW[gf][he][hd][hc][hb]AB[gd][gg]PL[W])", network=False, strict=True)
+    page.locator(".workspaces button").nth(2).click()
+    point(page, 5, 4)
+    point(page, 6, 4)
+    page.locator(".compare-together").click()
+    dialog = page.locator("dialog.parallel")
+    dialog.get_by_role("button", name="Follow G4").click()
+    sides = dialog.locator("figure .chain-reading")
+    expect(sides.first).to_contain_text("White · 1 stone")
+    expect(sides.last).to_contain_text("White · 6 stones")
+    expect(dialog.locator("output")).to_contain_text("At the start · White · 3 liberties")
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
 def offline_play(browser):
     """Walk out of Play, finish one transfer in the background and resume the other."""
     presets = [dict(name=name, key=key, bytes=n, createdAt="2026-07-01T00:00:00Z", section="recommended")
@@ -1303,7 +1401,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, sky, guided_counts_3d, review_course_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, sky, guided_counts_3d, review_course_3d] if "--3d" in sys.argv else [compare, offline, follow_group, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

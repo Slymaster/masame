@@ -33,6 +33,8 @@ export interface BoardState {
   focus?: [number, number, number, number] | null
   /** Points where the side-by-side boards differ, including stones taken off the board. */
   differences?: Vertex[]
+  /** Stones of the group explicitly followed across the comparison boards. */
+  chain?: Vertex[]
   /** Empty neighbours of the inspected group on one comparison board. */
   liberties?: Vertex[]
   /** A stone shown in half-tone on an empty point: the move the mentor stopped. */
@@ -736,6 +738,20 @@ export class BoardView {
         c.beginPath(); c.arc(x, y, g.cell * (stone ? .44 : .36), 0, TAU)
         c.strokeStyle = '#f9f4eb'; c.lineWidth = w * 1.75; c.stroke()
         c.strokeStyle = '#8a2f22'; c.lineWidth = w; c.stroke()
+      }
+      c.restore()
+    }
+    if (s.chain?.length) {
+      // A diamond on stones, a disc on empty liberties. Do not cover outer rings or rely on colour.
+      c.save()
+      c.lineWidth = Math.max(1, g.cell * .035)
+      const r = Math.max(1.55, g.cell * .115)
+      for (const [i, j] of s.chain) {
+        const [x, y] = this.at(i, j)
+        const dark = s.signMap[j][i] === 1
+        c.fillStyle = dark ? '#f9f1dd' : '#185347'; c.strokeStyle = dark ? '#163b33' : '#fff9ed'
+        c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y)
+        c.closePath(); c.fill(); c.stroke()
       }
       c.restore()
     }

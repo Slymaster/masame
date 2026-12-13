@@ -23,7 +23,7 @@
   width: 100%; height: 100%; display: grid; grid-template-columns: 1fr 1fr; min-height: 264px;
   align-items: center; justify-content: center; justify-self: center; column-gap: clamp(24px, 4vw, 90px); max-width: 2000px;
 }
-.parallel-boards figure { height: 100%; display: grid; grid-template-rows: auto 1fr; gap: 10px; min-width: 0 }
+.parallel-boards figure { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; min-width: 0 }
 .parallel-boards figcaption { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 2em; font-variant-numeric: tabular-nums }
 .parallel-boards figcaption strong { font-size: 1.15em; font-weight: 600 }
 .parallel-boards figcaption b { display: grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: 50%; color: var(--sheet); background: var(--accent) }
@@ -37,7 +37,7 @@
   .parallel-layout header { gap: 8px }
   .parallel-layout .seg button { padding-inline: .4em }
   .parallel-layout h2 { font-size: 26px }
-  .parallel-layout header .seg { flex-basis: 22em }
+  .parallel-layout header .seg { flex-basis: auto }
   .parallel-boards figcaption { gap: 6px }
 }
 @media (max-height: 725px) {
@@ -52,4 +52,43 @@
 .parallel-layout footer output { justify-content: start; min-width: min(28em, 56vw) }
 @media (max-width: 1100px) {
   .parallel-layout footer output { font-size: .84em; max-width: 56vw; line-height: 1.25; min-height: 2.5em }
+}
+
+/* Both boards share one reading line. A connection or capture must never change just one scale. */
+.parallel-layout .chain-reading {
+  display: flex; gap: 6px 18px; align-items: center; justify-content: center; flex-wrap: wrap;
+  font-size: 1em; font-variant-numeric: tabular-nums; min-height: 2em; line-height: 1.35;
+}
+.chain-reading strong { color: var(--accent); font-weight: 650 }
+.chain-stones, .chain-liberties { white-space: nowrap }
+.chain-stones::before, .chain-liberties::before {
+  content: ''; display: inline-block; vertical-align: .04em; background: #185347; margin-right: .55em;
+  width: .58em; height: .58em;
+}
+.chain-stones::before { transform: rotate(45deg); background: var(--ink); width: .51em; height: .51em }
+.chain-liberties::before { border-radius: 50% }
+[data-skin="laque"] .chain-liberties::before { background: #9fd7c8 }
+.parallel-layout footer {
+  padding-top: 13px; border-top: 1px solid var(--rule); width: 100%; max-width: 2000px; min-height: calc(2.5em + 13px);
+  justify-content: space-between; gap: 6px 12px;
+}
+.parallel-layout footer output { justify-content: center; flex: 1; min-width: 0; gap: 5px 1.25em }
+.parallel-layout .group-spoken { position: absolute; overflow: hidden; clip-path: inset(50%); width: 1px; height: 1px }
+.follow-action {
+  color: var(--accent); font: 600 .95em/1.25 var(--f-ui); font-variant-numeric: tabular-nums;
+  border: 1px solid var(--rule-2); border-radius: 7px; padding: .55em 1em;
+  cursor: pointer; background: transparent;
+}
+.follow-action:hover { background: var(--hover); border-color: var(--accent) }
+.follow-action kbd { font: 500 .89em var(--f-ui); color: var(--muted); margin-left: .75em }
+@media (max-width: 1100px), (max-height: 690px) {
+  .parallel-layout .chain-reading { gap: 2px 11px; font-size: .82em; min-height: 2em }
+  .parallel-layout footer { padding-top: 9px }
+  .follow-action { font-size: .84em; padding: .52em .7em }
+  .follow-action kbd { display: none }
+}
+
+@supports (grid-template-rows: subgrid) {
+  .parallel-boards { grid-template-rows: auto minmax(0, 1fr) auto }
+  .parallel-boards figure { grid-row: span 3; grid-template-rows: subgrid }
 }
