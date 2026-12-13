@@ -756,7 +756,15 @@ def camera(browser):
     if browser.browser_type.name == "chromium":
         page.evaluate("window.formerRenderer = new WeakRef(window.__badukView.renderer); void 0")
     page.locator(".camera-line .seg button").first.click()
-    page.locator('canvas[data-r="2d"]').wait_for()
+    # React inserts the canvas before detaching WebGL, fitting the new view and
+    # drawing the wood. Wait for a painted 2D board, including under software GL.
+    page.wait_for_function("""() => {
+      const c = document.querySelector('canvas[data-r="2d"]')
+      const v = window.__badukView
+      if (!c || v?.canvas !== c || !v.S || v.raf || !v.woodKey) return false
+      return c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] === 255
+    }""", timeout=30000)
+    assert board(page) == original
     page.locator(".open-atelier").click()
     page.get_by_role("radio", name="Mes ateliers").click()
     page.locator(".recall-look").click()
