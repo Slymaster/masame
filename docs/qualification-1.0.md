@@ -117,6 +117,14 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Simuler une signature invalide, une coupure et, sous Linux, un refus d’autorisation. Aucune redirection automatique vers GitHub. Le lien manuel est réservé aux formats indisponibles ou aux échecs d’installation et ne s’affiche pas après une annulation.
 - Essayer la mise à jour complète, vérifier le numéro après redémarrage, la conservation des données et une analyse réelle. Le banc Windows utilise deux installateurs NSIS isolés et un serveur local. Il doit conserver les captures du téléchargement et de l’annulation ainsi que les résultats de la remise en route. Vérifier séparément chaque format Linux installé et les versions de distribution signées avant diffusion.
 
+#### Vérification Linux sur une demande d’intégration
+
+Le contrôle Ubuntu 22.04 construit deux AppImage de test après les vérifications des paquets ordinaires. Une clé temporaire signe la seconde en mémoire. L’application s’exécute dans un répertoire personnel vierge, sur un affichage Xvfb isolé. Seules ces deux compilations utilisent le serveur local éphémère. Elles sont exclues de toute diffusion.
+
+Le scénario ouvre les réglages par l’interface anglaise, attend une progression mesurée, annule pendant un transfert suspendu puis vérifie le retour du focus. La tentative suivante doit remplacer le fichier, le laisser exécutable et redémarrer la seconde version. Cette dernière ne confirme la réussite qu’après relecture du marqueur de profil et du réglage des mises à jour automatiques. Le rapport contient la capture du transfert.
+
+Ce test couvre le mode d’extraction de l’AppImage. Le montage FUSE, les permissions de dossiers en lecture seule et la boîte de dialogue système des paquets .deb et .rpm restent à contrôler séparément. Les deux gestionnaires de paquets sont testés en simulation dans le contrôle précédent.
+
 ### Régler la lumière en 3D
 
 - Dans **Atelier → Ambiance**, garder le décor Atelier et faire glisser le ciel sans lâcher. L’image et l’heure doivent suivre le pointeur. Relâcher pour retenir le choix, ou presser Échap pendant le geste pour fermer sans le conserver. La partie et sa pendule restent indépendantes de ce réglage.

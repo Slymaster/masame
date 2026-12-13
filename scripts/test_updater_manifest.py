@@ -15,7 +15,7 @@ import tempfile
 from updater_manifest import CLI, ROOT, manifest, package, sign, sign_linux
 
 
-def rehearse(temp, bundle):
+def temporary_signer(temp):
     # Do not inherit any credentials. Capture both streams, including on a CLI failure.
     env = {"PATH": os.environ["PATH"], "HOME": str(temp), "CI": "true"}
     output = subprocess.run(["node", CLI, "signer", "generate", "--ci"], env=env, stdin=subprocess.DEVNULL,
@@ -31,6 +31,11 @@ def rehearse(temp, bundle):
     if len(keys) != 2:
         raise ValueError("could not obtain temporary signing keys")
     env.update(TAURI_SIGNING_PRIVATE_KEY=keys["private"], TAURI_SIGNING_PRIVATE_KEY_PASSWORD="")
+    return keys["public"], env
+
+
+def rehearse(temp, bundle):
+    public, env = temporary_signer(temp)
     version = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text())["version"]
     expected = {
         "darwin-aarch64": "Masame_aarch64.app.tar.gz", "darwin-x86_64": "Masame_x64.app.tar.gz",
@@ -59,7 +64,7 @@ def rehearse(temp, bundle):
             file.rename(temp / file.name)
 
     def verify():
-        return manifest(temp, keys["public"], version, "test/masame", "v" + version)
+        return manifest(temp, public, version, "test/masame", "v" + version)
 
     expected["linux-x86_64"] = expected["linux-x86_64-appimage"]
     result = verify()
