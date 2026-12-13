@@ -557,16 +557,17 @@ export class BoardView {
     this.hover = null
     const N = this.placedN, p = v[1] * N + v[0] // the bot's drop arrives before its state update: put the stone down now
     if (N && this.placed.get(p)?.c !== c) { this.placed.delete(p); this.place(N, p, c) }
-    if (!reducedMotion(this.reducedMotion)) this.anim = { x: v[0], y: v[1], c, start: performance.now() }
+    // The first AudioContext can take longer to open than the entire drop animation.
     if (this.state?.sound) playClack(this.snd())
+    if (!reducedMotion(this.reducedMotion)) this.anim = { x: v[0], y: v[1], c, start: performance.now() }
     this.req()
   }
 
   /** A refused stone (replaying from memory): it trembles and disappears; the position doesn't change. */
   shake(v: Vertex, c: Sign) {
     this.hover = null
-    this.shook = { x: v[0], y: v[1], c, start: performance.now() }
     if (this.state?.sound) playTap(this.snd())
+    this.shook = { x: v[0], y: v[1], c, start: performance.now() }
     this.req()
   }
 

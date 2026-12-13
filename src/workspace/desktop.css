@@ -17,8 +17,10 @@
   .desktop .body { scrollbar-gutter: auto; overscroll-behavior: contain }
   .desktop .body.paired { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 7px; grid-auto-rows: max-content }
   .desktop .paired > :not(.pc) { grid-column: 1 / -1 }
-  .desktop .paired .pc { padding: 14px 10px 14px 14px; min-height: 90px }
-  .desktop .paired .lbl { margin-right: 30px; min-height: 18px; align-items: center }
+  /* Only names need clipping. Clipping the counters and turn marker to both rounded
+     cards stalls the first turn changes on Chromium's software renderer. */
+  .desktop .paired .pc { padding: 14px 10px 14px 14px; min-width: 0; min-height: 90px; overflow: visible }
+  .desktop .paired .lbl { margin-right: 30px; min-height: 18px; align-items: center; overflow: hidden }
   .desktop .paired .cap { top: 10px; right: 10px; width: 23px; height: 23px }
   .desktop .paired .wm { bottom: 8px; right: 6px; font-size: 41px; opacity: .065 }
   .desktop .paired .state { font-size: 23px; margin-top: 11px; line-height: 1.07; text-wrap: balance }

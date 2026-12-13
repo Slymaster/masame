@@ -381,6 +381,24 @@ def first_steps(browser):
     finish(page, errors)
 
 
+def player_cards(browser):
+    # On a narrow sidebar long imported names must give way to both capture counters.
+    record = RECORD.replace("RU[Chinese]", "RU[Chinese]PB[" + "L" * 55 + "]PW[" + "星" * 80 + "]")
+    page, errors = launch(browser, record=record, lang="fr")
+    for width, height in [(900, 640), (1200, 800), (1920, 1080)]:
+        page.set_viewport_size({"width": width, "height": height})
+        players = page.locator(".paired .pc")
+        expect(players).to_have_count(2)
+        fits(page, ".paired .pc, .paired .lbl, .paired .state")
+        assert players.evaluate_all("""cards => cards.every(card => {
+          const name = card.querySelector('.nm'), cap = card.querySelector('.cap').getBoundingClientRect()
+          return name.clientWidth > 0 && name.scrollWidth > name.clientWidth &&
+            getComputedStyle(name).textOverflow === 'ellipsis' &&
+            name.getBoundingClientRect().right < cap.left && cap.right <= card.getBoundingClientRect().right
+        })""")
+    finish(page, errors)
+
+
 def new_and_mobile(browser):
     page, errors = launch(browser, record=None, network=False)
     page.locator(".first-route").click()
@@ -462,7 +480,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, workshop, library, keep_file, first_steps, new_and_mobile]
+            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, workshop, library, keep_file, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)
