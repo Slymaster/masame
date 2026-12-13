@@ -1090,8 +1090,19 @@ export function App() {
   const toReport = () => openMoment(-1, 'try')
   const compareBefore = (at: number) => {
     if (workLocked || thinking || !review) return
+    const moment = review.moments?.find(m => m.at === at)
+    const judged = review.judged?.[at], id = reviewId.current
     leaveReview()
-    ws.start('compare', at)
+    ws.start('compare', {
+      at, played: game.moves[at]?.vertex,
+      alternative: moment ? moment.better[0] : judged?.best ?? judged?.pv[0],
+      lesson: !!review.branch,
+      back: () => {
+        if (id !== reviewId.current) return
+        setReview(review); changed()
+        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.rv .course-compare, .rv .lesson-compare')?.focus())
+      },
+    })
   }
   /** Retry on a judged move: its lesson, from the moments or from a deep check of that move alone. */
   const retryAt = (i: number) => {
@@ -1229,7 +1240,7 @@ export function App() {
   // tiny queries), at a lower priority than them; stored only for the player's own side
   const rankSide = !endgamePractice && review?.moments && review.side && canPlayAI ? review.side : 0
   useEffect(() => {
-    if (!rankSide) return
+    if (!rankSide || review?.rank !== undefined) return
     let live = true
     const valid = library.guard(library.idOf(game)), alive = () => live && valid() && library.active(game)
     readRank(game, rankSide, ar.ranksOf(game), (g, q) => analyze(g, { ...q, priority: -1 }), alive).then(r => {
@@ -1885,7 +1896,7 @@ export function App() {
                     </>}
                   </> : m && <>
                     <p className="state">{t.moment(review.k + 1, review.moments!.length, game.moveNumber(m.at) + 1, m.loss)}</p>
-                    {!isMobile && !workLocked && <button className="link" disabled={thinking} onClick={() => compareBefore(m.at)}>{fr ? 'Comparer deux coups à ce moment' : 'Compare two moves here'}</button>}
+                    {!isMobile && !workLocked && <button className="link lesson-compare" disabled={thinking} onClick={() => compareBefore(m.at)}>{fr ? 'Comparer deux coups à ce moment' : 'Compare two moves here'}</button>}
                     {!isMobile && review.moments!.length > 3 ? (
                       <select className="course-choose" value={review.k} aria-label={t.moments}
                         onChange={e => openMoment(Number(e.target.value), 'try')}>

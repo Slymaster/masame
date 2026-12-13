@@ -1617,6 +1617,14 @@ def review_course(browser, mode="2d"):
     expect(page.locator(".rv .state")).to_contain_text("coup 12")
     page.get_by_role("radio", name="Coup 35", exact=True).click()
     expect(page.locator(".rv .state")).to_contain_text("coup 35")
+    lesson = board(page)
+    page.locator(".lesson-compare").click()
+    expect(page.locator(".review-pair")).to_be_focused()
+    expect(page.locator(".review-pair")).to_contain_text("J1")
+    page.get_by_role("button", name="Retour à la leçon").click()
+    expect(page.locator(".lesson-compare")).to_be_focused()
+    expect(page.locator(".rv .state")).to_contain_text("coup 35")
+    assert board(page) == lesson and page.evaluate(requests) == len(replies)
     page.keyboard.press("Escape")
     expect(track).to_have_value("42")
     assert board(page) == original
@@ -1627,7 +1635,7 @@ def review_course(browser, mode="2d"):
         return
     for mobile in (False, True):
         page, errors = launch(browser, record=source, strict=True, mobile=mobile, commands={
-            **data, "library_sidecar_read": {"ok": cached}})
+            **data, "library_sidecar_read": {"ok": cached}, "engine_analyze": replies[-4:]})
         page.get_by_role("button", name="Review the game", exact=True).last.click()
         if mobile:
             expect(page.locator(".rv-report")).to_be_visible()
@@ -1639,14 +1647,28 @@ def review_course(browser, mode="2d"):
             expect(page.locator(".lead-numbers")).to_contain_text("White +3")
             after, raw = board(page), seed_draft(page)
             page.get_by_role("button", name="Compare alternatives before move 35").click()
-            expect(page.locator(".candidate")).to_have_count(2)
+            pair = page.locator(".review-pair")
+            expect(pair).to_be_focused()
+            expect(page.locator(".folio h2")).to_contain_text("Before move 35")
+            expect(pair).to_contain_text("D4")
+            expect(pair).to_contain_text("J1")
             expect(page.locator(".study-turn")).to_contain_text("Black to play")
             assert after[5][3] == 1 and board(page)[5][3] == 0
+            page.locator(".folio .tl input[type=range]").press("ArrowLeft")
+            expect(pair).to_have_count(0)
+            page.locator(".to-start").click()
+            expect(pair).to_have_count(1)
+            assert page.evaluate(requests) == 0
+            pair.click()
+            expect(page.locator(".verdict")).to_be_visible()
+            expect(page.locator(".candidate").first).to_contain_text("D4")
+            expect(page.locator(".candidate").last).to_contain_text("J1")
             page.keyboard.press("Escape")
-            expect(page.locator(".candidate")).to_have_count(0)
+            expect(page.locator(".course-compare")).to_be_focused()
+            expect(page.locator(".course-peaks button").last).to_have_attribute("aria-current", "true")
             assert board(page) == after
             assert page.evaluate("localStorage.getItem('masame.studyDraft')") == raw
-        assert page.evaluate(requests) == 0
+        assert page.evaluate(requests) == (0 if mobile else 4)
         finish(page, errors)
 
 

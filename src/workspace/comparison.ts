@@ -9,6 +9,15 @@ export type Candidates = { source: Game; at: number; ticket: number; lines: Pair
 export type Comparison = { probe: Pair<Reading>; deep: Pair<Reading>; delta: number; stable: boolean }
 export type Ask = (g: Game, q: Record<string, unknown>) => Promise<Analysis>
 
+/** Only offer the reviewed pair at its exact turn. A pass or another branch must not supply a substitute. */
+export function reviewChoices(game: Game, played: Vertex | null | undefined, alternative: Vertex | null | undefined): Pair<Vertex> | null {
+  const next = game.moves[game.cursor]
+  if (!played || !alternative || !next?.vertex || next.setup || next.sign !== game.toPlay || game.ended || game.info.size > 19) return null
+  if (!played.every((x, i) => x === next.vertex![i]) || played.every((x, i) => x === alternative[i])) return null
+  if (![played, alternative].every(v => v.every(x => Number.isInteger(x) && x >= 0 && x < game.info.size) && game.isLegal(v))) return null
+  return [played, alternative]
+}
+
 export function evidence(probe: Pair<Reading>, deep: Pair<Reading>): Comparison {
   const a = probe[1].lead - probe[0].lead, b = deep[1].lead - deep[0].lead
   const stable = [probe, deep].every((pair, i) => pair.every(r => Number.isFinite(r.lead) && r.visits >= (i ? 400 : 100)))

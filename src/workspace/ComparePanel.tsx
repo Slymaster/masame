@@ -15,8 +15,9 @@ const num = (n: number, digits = 1) => Number.isFinite(n)
   ? n.toLocaleString(lang, { maximumFractionDigits: digits, minimumFractionDigits: digits, signDisplay: 'exceptZero' }) : '—'
 
 /** A and B keep their identity when replacing one choice. Only compare two forced moves at the same turn. */
-export function ComparePanel({ game, surface, network, openNetworks, moves, chooseAgain, busy, failed, run, cancel, candidates, proof, preview, show, explore }: {
+export function ComparePanel({ game, surface, network, openNetworks, moves, suggested, choose, chooseAgain, busy, failed, run, cancel, candidates, proof, preview, show, explore }: {
   game: Game; surface: Surface; network: string | null; openNetworks: () => void
+  suggested: Pair<Vertex> | null; choose: (moves: Choices) => void
   moves: Choices; chooseAgain: (i: Index) => void; busy: boolean; failed: string
   run: (pair: Candidates) => void; cancel: () => void; candidates: Candidates | null; proof: Comparison | null
   preview: Preview | null; show: (i: Index | null) => void; explore: (v: Vertex) => void
@@ -35,9 +36,15 @@ export function ComparePanel({ game, surface, network, openNetworks, moves, choo
     : game.ended ? fr ? 'Reviens avant les deux passes pour proposer un coup.' : 'Return to a position before both passes.' : null
 
   return <>
-    <h2>{fr ? 'Comparer deux coups' : 'Compare two moves'}</h2>
+    <h2>{suggested
+      ? fr ? `Avant le coup ${game.moveNumber() + 1}` : `Before move ${game.moveNumber() + 1}`
+      : fr ? 'Comparer deux coups' : 'Compare two moves'}</h2>
     {reason ? <p>{reason}</p> : <>
-      <div className="candidate-pair">
+      {suggested ? <button className="review-pair" onClick={() => choose(suggested)}>
+        <span>{fr ? 'Comparer les coups du bilan' : 'Compare moves from the report'}</span>
+        <span>A · {fr ? 'Partie' : 'Played'} <b>{move(suggested[0])}</b></span>
+        <span>B · {fr ? 'Suggestion' : 'Suggested'} <b>{move(suggested[1])}</b></span>
+      </button> : <div className="candidate-pair">
         {indices.map(i => {
           const v = moves[i]
           return <div key={i} className="candidate" data-ready={!!v || undefined} data-next={!v && label(i) === next || undefined}>
@@ -46,8 +53,10 @@ export function ComparePanel({ game, surface, network, openNetworks, moves, choo
             {v && !busy && <button className="link" title={change(i)} aria-label={change(i)} onClick={() => chooseAgain(i)}>{fr ? 'Changer' : 'Change'}</button>}
           </div>
         })}
-      </div>
-      {!candidates ? <p role="status">{fr ? `Choisis ${next} sur le goban.${!moves[0] && !moves[1] ? ' Les deux coups partent de cette position.' : ''}`
+      </div>}
+      {!candidates ? <p role="status">{suggested
+          ? fr ? 'Ou choisis A puis B sur le goban.' : 'Or choose A, then B on the board.'
+          : fr ? `Choisis ${next} sur le goban.${!moves[0] && !moves[1] ? ' Les deux coups partent de cette position.' : ''}`
         : `Choose ${next} on the board.${!moves[0] && !moves[1] ? ' Both moves start from this position.' : ''}`}</p> : <>
         {busy && <p role="status">{fr ? 'KataGo compare les deux suites…' : 'KataGo is reading both lines…'}</p>}
         {failed && <div className="read-error">

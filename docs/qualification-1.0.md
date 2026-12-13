@@ -111,6 +111,7 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 ### Comparer sans perdre le brouillon
 
 - Dans Étudier, annoter une position 13 × 13 avec un triangle et une note. Charger une autre partie en 9 × 9. Depuis son bilan, comparer deux coups avant un tournant puis parcourir la ligne, revenir au départ et ouvrir les deux gobans. Le brouillon 13 × 13 doit rester inchangé.
+- Au départ, si une suggestion légale différente existe, vérifier les deux coordonnées proposées. A reprend le coup joué et B la suggestion. Aucune analyse ne doit partir avant le choix. Vérifier qu’un déplacement dans la frise masque le raccourci, puis que Départ le retrouve. Échap revient à la courbe ou à la leçon, avec le focus sur Comparer, sans refaire le bilan.
 - Explorer A. Le grand goban montre la nouvelle position et la miniature identifie celle du brouillon. Annuler le remplacement puis exporter le brouillon. Vérifier la taille 13 × 13, le triangle et la note dans le SGF exporté. Reprendre le brouillon puis revenir à la partie 9 × 9. Vérifier également en fenêtre de 900 × 640 à 150 %.
 - Sur un profil de test, accepter explicitement le remplacement et relancer. Seule la nouvelle étude doit désormais être proposée. Le fichier exporté reste indépendant.
 

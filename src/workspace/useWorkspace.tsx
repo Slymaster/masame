@@ -16,10 +16,13 @@ import { noDead } from '../scoring'
 import { sameOrigin, snapshot, Study } from './document'
 import { FirstSteps, progress, remember, retryHint, STEPS } from './firstSteps'
 import { FirstStepsPanel } from './FirstStepsPanel'
-import { compare, prepareComparison, type Ask, type Candidates, type Comparison } from './comparison'
+import { compare, prepareComparison, reviewChoices, type Ask, type Candidates, type Comparison } from './comparison'
 
 const DraftPreview = lazy(() => import('./DraftPreview'))
 
+type ReviewLink = {
+  at: number; played?: Vertex | null; alternative?: Vertex | null; lesson: boolean; back: () => void
+}
 type Mode = 'study' | 'compare' | 'guide'
 const frEn = (a: string, b: string) => lang === 'fr' ? a : b
 const label = (i: number) => i === 0 ? 'A' : 'B'
@@ -34,6 +37,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
 }) {
   const [doc, setDoc] = useState<Study | null>(null)
   const [guide, setGuide] = useState<FirstSteps | null>(null)
+  const [review, setReview] = useState<ReviewLink | null>(null)
   const [pending, setPending] = useState<Study | null>(null)
   const [moves, setMoves] = useState<Choices>([null, null])
   const [failed, fail] = useState('')
@@ -51,10 +55,22 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   useLayoutEffect(() => { cancel(); if (mode && blocked) enter(null); return () => { generation.current++ } }, [mode, blocked, network, source])
   // The study owns its position. A replacement game must never inherit the previous document.
   useEffect(() => { setDoc(null); bound.current = null; setPending(null) }, [source])
-  const close = () => { cancel(); enter(null) }
-  const start = (target: Mode, at?: number) => {
+  // Leaving Compare by another route (including a lock or game switch) discards the return path.
+  useLayoutEffect(() => {
+    if (mode !== 'compare' || blocked || bound.current !== source) setReview(null)
+  }, [mode, blocked, source])
+  useLayoutEffect(() => {
+    const panel = folio.current?.closest('.body')
+    if (panel) panel.scrollTop = 0
+    if (mode === 'compare' && review) folio.current?.querySelector<HTMLButtonElement>('.review-pair')?.focus({ preventScroll: true })
+  }, [mode, review])
+  const returning = mode === 'compare' && !blocked && bound.current === source ? review : null
+  const close = () => { cancel(); enter(null); returning?.back() }
+  const start = (target: Mode, fromReview?: ReviewLink) => {
     if (blocked) return
     cancel()
+    setReview(fromReview ?? null)
+    const at = fromReview?.at
     if (target === 'guide') setGuide(new FirstSteps(progress()))
     else if (!doc || !mode && (bound.current !== source || !sameOrigin(doc.origin, snapshot(source))) || at !== undefined) {
       const draft = Study.resume()
@@ -116,6 +132,18 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     finally { if (live()) setBusy(false) }
   }
   const guideProgress = () => { if (guide?.done) remember(Math.min(STEPS, guide.step + 1)); draw() }
+  const choose = (next: Choices) => {
+    if (!g || !comparing || blocked || busy) return
+    say('')
+    if (next[0] && next[1]) {
+      try {
+        const pair = prepareComparison(g, [next[0], next[1]])
+        setCandidates(pair)
+        if (network) void run(pair)
+      } catch (error) { say(failureText(error)); return }
+    }
+    setMoves(next)
+  }
   const play = (v: Vertex | null) => {
     if (!open || !g || busy || choosing) return false
     say('')
@@ -134,15 +162,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
       if (!g.isLegal(v) || moves.some(x => x && same(v, x))) {
         say(frEn('Choisis une autre intersection libre et légale.', 'Pick another legal empty intersection.')); return false
       }
-      const next: Choices = moves[0] ? [moves[0], v] : [v, moves[1]]
-      if (next[0] && next[1]) {
-        try {
-          const pair = prepareComparison(g, [next[0], next[1]])
-          setCandidates(pair)
-          if (network) void run(pair)
-        } catch (error) { say(failureText(error)); return false }
-      }
-      setMoves(next)
+      choose(moves[0] ? [moves[0], v] : [v, moves[1]])
       return false
     }
     let ok = false
@@ -166,7 +186,9 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     arrowup: isGuide ? noop : () => variation(-1), arrowdown: isGuide ? noop : () => variation(1),
     home: isGuide ? noop : () => browse(-g.cursor), end: isGuide ? noop : () => browse(g.moves.length), ' ': undefined }
   const common = { ...none, open: true, navigable: !choosing && !busy, document: g, play, busy, board, info: g.info, keys, note: msg }
-  const back = <button className="act" onClick={close}>{t.backToGame}</button>
+  const back = <button className="act" onClick={close}>{returning
+    ? returning.lesson ? frEn('Retour à la leçon', 'Back to the lesson') : t.toReport
+    : t.backToGame}</button>
   if (isGuide && guide) {
     const body = <FirstStepsPanel guide={guide} feedback={msg} pass={() => play(null)} start={onStart}
       jump={i => { say(''); setGuide(new FirstSteps(i)) }} redraw={() => { say(''); guideProgress() }} />
@@ -187,6 +209,8 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     })
     folio.current?.querySelector<HTMLInputElement>('.tl input[type=range]')?.focus({ preventScroll: true })
   }
+  const suggested = returning && doc.atStart && !moves.some(Boolean)
+    ? reviewChoices(g, returning.played, returning.alternative) : null
   const body = <section className="folio" ref={folio}>
     <div className="study-turn"><i aria-hidden="true" className={g.toPlay === 1 ? 'black' : 'white'} />
       {frEn(`${t.color(g.toPlay)} au trait`, `${t.color(g.toPlay)} to play`)}
@@ -216,7 +240,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
           <button disabled={!doc.canRedo} onClick={() => step(true)}>{frEn('Rétablir', 'Redo')}</button>
           <button disabled={g.ended || !!tools?.drawing} onClick={() => play(null)}>{t.pass}</button></div>
       </> : <ComparePanel game={g} surface={surface} network={network} openNetworks={openNetworks} busy={busy} failed={failed}
-          moves={moves} candidates={candidates} proof={proof} preview={preview} show={show} run={run} cancel={cancel}
+          moves={moves} suggested={suggested} choose={choose} candidates={candidates} proof={proof} preview={preview} show={show} run={run} cancel={cancel}
           chooseAgain={i => { cancel(); setMoves(i ? [moves[0], null] : [null, moves[1]]) }}
           explore={v => { edit(s => s.play(v)); enter('study') }} />}
       {comparing && pending && !candidates && <p className="quiet draft-kept">{frEn('Ton brouillon reste intact dans Étudier.', 'Your draft is safe in Study.')}</p>}

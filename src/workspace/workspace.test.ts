@@ -4,7 +4,7 @@ import { loadSgf, saveSgf } from '../sgf'
 import { type Analysis, positionQuery } from '../katago'
 import { protectGame, setAssistanceBlocked } from '../ogsSafety'
 import { Study, snapshot, restore, sameOrigin } from './document'
-import { compare, prepareComparison } from './comparison'
+import { compare, prepareComparison, reviewChoices } from './comparison'
 import { FirstSteps, instructions, retryHint, STEPS } from './firstSteps'
 
 describe('independent study', () => {
@@ -106,6 +106,25 @@ describe('local comparison', () => {
   const moves: [Vertex, Vertex] = [[3, 4], [4, 3]]
   const source = () => loadSgf('(;SZ[9]RU[Chinese];B[cf];W[df];B[dg];W[gg];B[ef];W[fc])')
   const read = (scores: number[], visits = 400) => async () => ({ rootVisits: visits, scoreLead: scores.shift(), pv: [[1, 1]] } as Analysis)
+  it('offers the recorded move and the reviewed alternative only at the matching legal turn', () => {
+    const g = source(), [d5, e6] = moves
+    g.play(d5)
+    g.goTo(6)
+    expect(reviewChoices(g, d5, e6)).toEqual([d5, e6])
+    for (const v of [undefined, null, d5, [3, 5], [0, 9], [-1, 0]] as const) {
+      expect(reviewChoices(g, d5, v ? [v[0], v[1]] : v)).toBeNull()
+    }
+    expect(reviewChoices(g, e6, d5)).toBeNull()
+    g.goTo(7)
+    expect(reviewChoices(g, d5, e6)).toBeNull()
+  })
+  it('never fabricates a comparison for a pass, setup or wrong player', () => {
+    for (const node of ['B[]', 'AB[de]', 'W[de]']) {
+      const g = loadSgf(`(;SZ[9]PL[B];${node})`)
+      g.goTo(0)
+      expect(reviewChoices(g, ...moves)).toBeNull()
+    }
+  })
   it('replays the same history and rules for A and B and records the immediate capture', async () => {
     const g = source(), calls: number[] = []
     const candidates = prepareComparison(g, moves)

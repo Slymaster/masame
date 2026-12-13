@@ -241,6 +241,15 @@
 .desktop .folio .tl[data-empty] { display: flex }
 .desktop .folio .tl[data-empty] .track input { opacity: .6; cursor: default }
 .desktop .folio .tl .chev:disabled { opacity: .4 }
+.review-pair {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); place-items: center; gap: 4px 8px;
+  padding: 10px 0; border: 0; background: var(--accent); color: var(--sheet); border-radius: 7px;
+  font-size: 12px; line-height: 1.4; cursor: pointer;
+}
+.review-pair span:first-child { grid-column: 1 / -1; font-size: 14px; font-weight: 600 }
+.review-pair span b { font-size: 14px; margin-left: 2px; letter-spacing: .02em }
+.review-pair:hover { background: var(--accent-hover) }
+.desktop .folio .review-pair:focus-visible { outline-offset: 2px }
 .candidate-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
 .candidate { display: flex; gap: 8px; align-items: center; border: 1px solid var(--rule); border-radius: 7px; padding: 9px 8px }
 .candidate[data-next] { border-color: var(--accent); background: var(--hover) }
