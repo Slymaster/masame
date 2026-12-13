@@ -25,10 +25,12 @@ export function Help() {
     <details><summary>{fr ? 'Explorer la caméra et les variantes' : 'Explore the camera and variations'}</summary>
       <p className="quiet">{fr ? 'En caméra libre, maintiens le bouton droit pour tourner et ajoute Maj pour déplacer le cadrage. Dans l’Atelier, le bouton gauche fonctionne aussi. Enregistre ta vue dans Mes ateliers.' :
         'In Free camera, right-drag to turn and add Shift to pan. In the Workshop you can also left-drag. Save the view in My workshops.'}</p>
-      <p className="quiet">{fr ? `Avec ${shortcut('K')}, cherche un outil, un numéro de coup ou une intersection comme D5. Essaie aussi « prises », « notes » ou « passes ». Les flèches parcourent les aperçus de la branche ouverte.` :
-        `Use ${shortcut('K')} to find a tool, move number or point such as D5. Try “captures”, “notes” or “passes” too. Use the arrow keys to preview positions on this branch.`}</p>
+      <p className="quiet">{fr ? `Avec ${shortcut('K')}, cherche un outil, un numéro de coup ou une intersection comme D5. Essaie aussi « prises », « notes », « repères » ou « passes ». Les flèches parcourent les aperçus de la branche ouverte.` :
+        `Use ${shortcut('K')} to find a tool, move number or point such as D5. Try “captures”, “notes”, “markup” or “passes” too. Use the arrow keys to preview positions on this branch.`}</p>
       <p className="quiet">{fr ? 'Clique sur le numéro du coup pour t’y rendre. Dans l’arbre, les flèches parcourent les variantes et Entrée affiche la position.' :
         'Click the move number to jump. In the tree, use the arrows to browse variations and Enter to show the position.'}</p>
+      <p className="quiet">{fr ? 'Dans Étudier, ouvre Repères pour marquer une pierre ou un point libre. Pour une flèche, choisis le départ puis l’arrivée. Terminer permet de rejouer. L’œil masque les repères sans les effacer.' :
+        'In Study, select Markup to mark a stone or an empty point. For an arrow, select the start and then the end. Choose Done to play again. The eye hides marks without deleting them.'}</p>
       <p className="quiet">{fr ? 'Côte à côte, les cercles marquent les différences. Survole une pierre pour repérer les libertés du groupe sur chaque goban.' :
         'In the side-by-side view, rings mark differences. Hover over a stone to find the group’s liberties on each board.'}</p>
     </details>

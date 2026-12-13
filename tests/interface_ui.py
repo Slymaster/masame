@@ -240,6 +240,146 @@ def study(browser):
     finish(page, errors)
 
 
+def study_marks(browser):
+    record = RECORD[:-1] + "SQ[fc]C[À étudier])"
+    page, errors = launch(browser, record=record, lang="fr", network=False, strict=True, touch=True)
+    original = board(page)
+    tabs = page.locator(".workspaces button")
+    toggle = page.locator(".markup-toggle")
+    tools = page.locator(".markup-options button")
+    slider = page.locator(".folio input[type=range]")
+    canvas = page.locator("canvas")
+    page.wait_for_function("window.__badukState.diagram?.points[0]?.shape==='SQ' && !window.__badukState.last")
+    tabs.nth(1).click()
+    toggle.click()
+    expect(tools).to_have_count(8)
+    expect(tools.first).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".folio-row button").last).to_be_disabled()
+    point(page, 3, 5)  # White is already on D4. A symbol here must not attempt a move.
+    page.wait_for_function("window.__badukState.diagram.points.some(p=>p.shape==='TR' && String(p.at)==='3,5')")
+    tools.nth(4).click()
+    canvas.focus()
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("Enter")
+    expect(page.locator(".board-cursor")).to_contain_text("D5 · vide · A")
+    point(page, 4, 3)
+    field = page.locator(".markup-help input")
+    expect(field).to_have_attribute("placeholder", "C")
+    field.fill("a:b")
+    expect(field).to_have_attribute("aria-invalid", "true")
+    point(page, 6, 6)
+    expect(field).to_have_value("a:b")
+    field.fill("星")
+    # An actual touch on a stone adds a mark immediately, with no second tap.
+    xy = canvas.evaluate("""async c=>{
+        const {geom}=await import('/src/board/BoardView.ts')
+        const g=geom(c.clientWidth,9,true,devicePixelRatio)
+        return {x:g.P[6],y:g.P[6]}
+    }""")
+    canvas.tap(position=xy)
+    page.wait_for_function("window.__badukState.diagram.points.some(p=>p.label==='星' && p.at[0]===6)")
+    tools.nth(5).click()
+    point(page, 3, 5)
+    expect(page.locator(".markup-help")).to_contain_text("D4")
+    page.keyboard.press("Escape")
+    expect(tools.nth(5)).to_have_attribute("aria-pressed", "true")
+    assert not page.evaluate("window.__badukState.diagram.anchor")
+    point(page, 3, 5)
+    point(page, 3, 4)
+    page.wait_for_function("window.__badukState.diagram.links.length===1")
+    page.keyboard.press("Control+z")
+    page.wait_for_function("window.__badukState.diagram.links.length===0")
+    page.keyboard.press("Control+Shift+z")
+    page.wait_for_function("window.__badukState.diagram.links.length===1")
+    fits(page, ".folio, .study-heading, .markup-options, .markup-help")
+    page.keyboard.press("p")
+    expect(slider).to_have_value("6")
+    assert original == board(page)
+    work = page.evaluate("JSON.parse(localStorage.getItem('masame.studyDraft')).work.sgf")
+    for fragment in ["SQ[fc]", "C[À étudier]", "TR[df]", "LB[de:A][ed:B][gg:星]", "AR[df:de]"]:
+        assert fragment in work, fragment
+    point(page, 0, 0)
+    slider.press("ArrowLeft")
+    page.wait_for_function("!window.__badukState.diagram")
+    page.keyboard.press("Escape")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    page.locator(".find-trigger").click()
+    entry = page.locator(".quick-find input")
+    entry.fill("repères")
+    expect(page.locator(".quick-find [role=option]")).to_have_count(1)
+    expect(page.locator(".lib-diagram image")).to_have_count(1)
+    entry.press("Enter")
+    expect(slider).to_have_value("6")
+    assert original == board(page)
+    page.get_by_role("button", name="Masquer les repères").click()
+    page.wait_for_function("!window.__badukState.diagram && window.__badukState.last")
+    page.get_by_role("button", name="Afficher les repères").click()
+    page.wait_for_function("window.__badukState.diagram?.links.length===1 && !window.__badukState.last")
+    assert page.evaluate("JSON.parse(localStorage.getItem('masame.studyDraft')).work.sgf") == work
+    page.reload()
+    page.wait_for_function("window.__badukState.diagram?.points.length===1")
+    tabs.nth(1).click()
+    page.wait_for_function("window.__badukState.diagram?.links.length===1")
+    toggle.click()
+    tools.last.click()
+    point(page, 3, 5)
+    page.wait_for_function("window.__badukState.diagram.links.length===0 && window.__badukState.diagram.points.length===4")
+    assert original == board(page)
+    tabs.first.click()
+    page.wait_for_function("window.__badukState.diagram?.points.length===1 && !window.__badukState.drawing")
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='analyze')")
+    finish(page, errors)
+
+
+def study_marks_3d(browser):
+    page, errors = launch(browser, mode="3d", network=False, strict=True)
+    page.wait_for_function("document.querySelector('canvas[data-r=\"3d\"]')?.style.opacity==='1'", timeout=90000)
+    original = board(page)
+    tabs = page.locator(".workspaces button")
+    tabs.nth(1).click()
+    toggle = page.locator(".markup-toggle")
+    expect(toggle).to_have_text("Markup")
+
+    def ink_pixels():
+        return page.evaluate("""async()=>{
+            const view=window.__badukView, image=new Image()
+            const url=URL.createObjectURL(await view.snapshot())
+            try {
+              image.src=url
+              await image.decode()
+              const c=document.createElement('canvas')
+              c.width=c.height=480
+              const x=c.getContext('2d')
+              x.drawImage(image,0,0,480,480)
+              const pix=x.getImageData(0,0,480,480).data
+              let count=0
+              for(let i=0;i<pix.length;i+=4) {
+                if(pix[i]>118 && pix[i]>pix[i+1]*2.4 && pix[i+1]<76 && pix[i+2]<79) count++
+              }
+              return count
+            } finally { URL.revokeObjectURL(url) }
+        }""")
+
+    before = ink_pixels()
+    toggle.click()
+    point(page, 3, 5)
+    page.get_by_role("button", name="Arrow", exact=True).click()
+    point(page, 3, 5)
+    point(page, 3, 4)
+    page.wait_for_function("window.__badukState.diagram?.links.length===1")
+    assert ink_pixels() > before + 20
+    page.locator(".camera-line .seg button").last.click()
+    page.wait_for_function("window.__badukView.options.camera==='contemplation'")
+    assert board(page) == original
+    expect(toggle).to_have_text("Done")
+    toggle.click()
+    assert ink_pixels() > 20
+    tabs.nth(2).click()
+    page.wait_for_function("!window.__badukState.diagram && !window.__badukView.ink")
+    assert board(page) == original
+    finish(page, errors)
+
+
 def fullscreen(browser):
     for platform in ("Win32", "Linux x86_64", "MacIntel"):
         page, errors = launch(browser, platform=platform, strict=True)
@@ -1504,7 +1644,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, sky, guided_counts_3d, review_course_3d] if "--3d" in sys.argv else [quick_find, compare, offline, follow_group, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, compare, offline, follow_group, study, study_return, study_marks, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

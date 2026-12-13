@@ -9,6 +9,7 @@ import { StudioControls } from './StudioControls'
 import { ProfilePanel, SaveWarning } from './ProfilePanel'
 import { writePortable } from './profileSave'
 import { useWorkspace, WorkspaceBar } from './workspace/useWorkspace'
+import { diagram, hasMarkup, markedAt } from './workspace/markup'
 import { useKeyboardBoard } from './workspace/keyboard'
 import { applyComfort, preferences, reducedMotion } from './workspace/comfort'
 import { PracticePlan } from './today/PracticePlan'
@@ -1720,6 +1721,10 @@ export function App() {
     return available
   }
   const openedFile = openedFiles.current.has(game)
+  const readNotes = !isMobile && !review && !assistanceBlocked && !countingNow && !online && !cands
+    && (openedFile || shownEntry?.source === 'file' || shownEntry?.source === 'position')
+  const recordData = readNotes && !tr.open && !silent && !bot && !shownOwn ? shown.nodes[shown.cursor].data : null
+  const recordMarks = useMemo(() => recordData && hasMarkup(recordData) ? diagram(recordData, shown.info.size) : undefined, [recordData, shown.info.size])
   const welcome = !workLocked && !review && !panel && !playingLocal && !result && !online && !bot && !clock &&
     !openedFile && !positions.current.has(game) && !isLocal(game) && !library.idOf(game) && !game.moves.length
   const setupGame = () => { netsFrom.current = 'game'; setSheet('game') }
@@ -1769,7 +1774,8 @@ export function App() {
           onFallback={r => { if (r === 'context-lost' || (r === 'slow' && (engineBusy || reading))) setSession2d(true); else set('renderer', '2d'); setNote(d => d.fellBack) }}
           state={{
             signMap: ghost ? board.signMap.map((r, y) => r.map((c, x) => (x === ghost.v[0] && y === ghost.v[1] ? 0 : c))) : board.signMap,
-            last: ghost ? null : last?.vertex ?? null, pending: ghost, toPlay, coords, sound,
+            last: ghost || markedAt(recordMarks, last?.vertex) ? null : last?.vertex ?? null, pending: ghost, toPlay, coords, sound,
+            diagram: recordMarks,
             interactive: removal ? !onlineInputLocked : countingNow ? !result : review ? lessonPlayable : !game.ended && !locked && humanTurn,
             // ② and ③: what changed hands, until the player explores
             ownership: countingNow ? null : review ? (m && !review.explored ? review.step === 'punish' ? m.lost : review.step === 'better' ? m.kept : null : null)
@@ -1783,7 +1789,7 @@ export function App() {
             ...tr.board,
             ...(cands && { marks: cands.flatMap(c => c.v ? [{ v: c.v, label: c.label, tone: tone(c.loss) }] : []) }),
             ...((silent || previewing) && { interactive: false, frameOnly: true }),
-            ...(silent && { coords: false, last: null, marks: null, ownership: null, counting: null, pending: null, lastCat: null }),
+            ...(silent && { coords: false, last: null, marks: null, diagram: undefined, drawing: undefined, ownership: null, counting: null, pending: null, lastCat: null }),
           }}
           onPlay={v => !silent && !previewing && play(v)}
           onBrowse={silent || previewing ? undefined : ws.open && panel !== 'guide' ? ws.browse : canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
@@ -1922,9 +1928,7 @@ export function App() {
                 )
               })}
               {desktopSetup ? startHere : (isMobile ? !review : welcome) && cta}
-              {!course && <Timeline {...timeline}
-                readNotes={!isMobile && !review && !assistanceBlocked && !countingNow && !online && !cands
-                  && (openedFile || shownEntry?.source === 'file' || shownEntry?.source === 'position')} />}
+              {!course && <Timeline {...timeline} readNotes={readNotes} />}
               {inPanel && <div className="replay-actions">{links.filter(([id]) => id !== 'review').map(([id, label, act]) =>
                 <button key={id} data-act={id} className="link" onClick={() => { refocus.current = id; act() }}>{label}</button>)}</div>}
               {settings.territory && !review && !assistanceBlocked && (

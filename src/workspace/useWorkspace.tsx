@@ -1,6 +1,7 @@
 import type { Surface } from './CompareBoards'
 import { MoveTrack } from '../Timeline'
 import { Icon } from '../Icon'
+import { useStudyTools } from './StudyTools'
 import { VariationMap } from './VariationMap'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import type { Game, Vertex } from '../game'
@@ -74,6 +75,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     if (!doc || pending) return
     cancel(); f(doc); persist(); draw()
   }
+  const tools = useStudyTools(open && mode === 'study' && !pending ? doc : null, edit)
   const browse = (d: number) => {
     if (!doc) return
     const at = Math.min(doc.game.moves.length, Math.max(0, doc.game.cursor + d))
@@ -99,6 +101,10 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const play = (v: Vertex | null) => {
     if (!open || !g || busy || !isGuide && pending) return false
     say('')
+    if (tools?.drawing) {
+      if (v) tools.apply(v)
+      return false
+    }
     if (isGuide && guide) {
       const ok = guide.try(v)
       if (!ok) say(retryHint(lang === 'fr', guide, v))
@@ -130,13 +136,14 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   if (!open || !g) return none
   const displayed = isGuide ? guide!.displayed : preview?.game ?? g
   const board: Partial<Board3DState> = {
-    signMap: displayed.board.signMap, last: displayed.lastMove?.vertex ?? null, coords: true, toPlay: displayed.toPlay, pending: null,
-    interactive: isGuide ? !guide!.done && guide!.step !== 5 : !pending && !g.ended && (!comparing || g.info.size <= 19 && !blocked && !moves.every(Boolean)),
+    signMap: displayed.board.signMap, last: tools?.onLast ? null : displayed.lastMove?.vertex ?? null, coords: true, toPlay: displayed.toPlay, pending: null,
+    diagram: tools?.ink, drawing: tools?.drawing,
+    interactive: !!tools?.drawing || (isGuide ? !guide!.done && guide!.step !== 5 : !pending && !g.ended && (!comparing || g.info.size <= 19 && !blocked && !moves.every(Boolean))),
     captures: { black: displayed.board.getCaptures(1), white: displayed.board.getCaptures(-1) },
     ownership: null, counting: isGuide && guide?.correction ? { dead: noDead(g.board.signMap), territory: guide.total.territory } : null,
     marks: isGuide ? guide!.marks : (preview ? [] : moves).flatMap((v, i): Mark[] => v ? [{ v, label: label(i), tone: 'ok' }] : []),
   }
-  const keys: Record<string, (() => void) | undefined> = { escape: close, p: isGuide || comparing ? noop : () => play(null),
+  const keys: Record<string, (() => void) | undefined> = { escape: tools?.drawing ? tools.escape : close, p: isGuide || comparing || tools?.drawing ? noop : () => play(null),
     arrowleft: isGuide ? noop : () => browse(-1), arrowright: isGuide ? noop : () => browse(1),
     arrowup: isGuide ? noop : () => variation(-1), arrowdown: isGuide ? noop : () => variation(1),
     home: isGuide ? noop : () => browse(-g.cursor), end: isGuide ? noop : () => browse(g.moves.length), ' ': undefined }
@@ -177,8 +184,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     </> : <>
       <MoveTrack label={frEn('Position étudiée', 'Study position')} g={g} go={i => browse(i - g.cursor)} />
       {!comparing ? <>
-        <h2>{g.onMain ? frEn('Ligne principale', 'Main line') : frEn('Variation', 'Variation')}</h2>
-        <p className="quiet">{frEn('Joue une autre suite sur cette copie.', 'Try a different line on this copy.')}</p>
+        {tools?.panel}
         <VariationMap game={g} navigate={op => edit(s => op(s.game))} />
         <label>{frEn('Note de position', 'Position note')}
           <textarea value={comment} rows={3} maxLength={16000}
@@ -188,7 +194,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
         </label>
         <div className="folio-row"><button disabled={!doc.canUndo} onClick={() => step()}>{t.undo}</button>
           <button disabled={!doc.canRedo} onClick={() => step(true)}>{frEn('Rétablir', 'Redo')}</button>
-          <button disabled={g.ended} onClick={() => play(null)}>{t.pass}</button></div>
+          <button disabled={g.ended || !!tools?.drawing} onClick={() => play(null)}>{t.pass}</button></div>
       </> : <ComparePanel game={g} surface={surface} network={network} openNetworks={openNetworks} busy={busy} failed={failed}
           moves={moves} candidates={candidates} proof={proof} preview={preview} show={show} run={run} cancel={cancel}
           chooseAgain={i => { cancel(); setMoves(i ? [moves[0], null] : [null, moves[1]]) }}

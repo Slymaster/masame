@@ -8,6 +8,7 @@ import { reducedMotion } from '../workspace/comfort'
 // the parts that would need a TSL rewrite.
 
 import * as THREE from 'three'
+import { DiagramLayer } from './DiagramLayer'
 import { recordFrame } from '../studioMetrics'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -380,6 +381,7 @@ export class Board3D {
   private board: THREE.Mesh | null = null
   private labels: THREE.Mesh | null = null
   private marks: THREE.Mesh | null = null
+  private ink?: DiagramLayer
   private marksKey = ''
   private bowlMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.26, 0.15, 0.09), roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.16 })
   private decor = new THREE.Group()
@@ -557,7 +559,9 @@ export class Board3D {
 
   update(state: Board3DState) {
     if (this.dead) return
-    if (!state.interactive || state.counting) this.hover = null
+    if (!!state.drawing !== !!this.state?.drawing) this.canvas.style.cursor = 'default'
+    if (!state.interactive || state.counting || state.drawing) this.hover = null
+    if (this.ink && !state.diagram) { this.ink.dispose(); this.ink = undefined }
     this.sound.setEnabled(state.sound)
     const N = state.signMap.length
     if (N !== this.N || state.coords !== this.coords) {
@@ -635,6 +639,7 @@ export class Board3D {
     for (const t of [...Object.values(this.maps ?? {}), ...this.badgeTex.values()]) t.dispose()
     for (const g of Object.values(this.grounds)) { g.map.dispose(); g.bump?.dispose() }
     this.tableMat.alphaMap?.dispose()
+    this.ink?.dispose(); this.ink = undefined
     this.owTex.dispose(); this.shojiTex.dispose()
     for (const l of [this.key, this.lamp, this.shoji, this.spot]) l.shadow.map?.dispose() // render targets the renderer doesn't free
     for (const e of this.envs.values()) void e.then(t => t.dispose(), () => {})
@@ -857,6 +862,10 @@ export class Board3D {
         return
       }
       const v = this.pick(e), s = this.state
+      if (s?.drawing) {
+        c.style.cursor = v && s.interactive ? 'crosshair' : 'default'
+        return
+      }
       if (s?.counting) {
         c.style.cursor = v && s.interactive && (s.counting.areas ? !s.signMap[v[1]][v[0]] : s.signMap[v[1]][v[0]]) ? 'pointer' : 'default'
         if (this.hover) { this.hover = null; this.invalidate() }
@@ -895,7 +904,7 @@ export class Board3D {
     const click = (e: MouseEvent) => {
       const v = this.pick(e), s = this.state
       if (!v || !s?.interactive) return
-      if (s.counting) { this.onPlay(v); return }
+      if (s.counting || s.drawing) { this.onPlay(v); return }
       const col = s.toPlay
       if (this.onPlay(v)) this.drop(v, col)
     }
@@ -1827,6 +1836,10 @@ export class Board3D {
     ;(this.composer.passes[0] as RenderPass).camera = cam
     this.postFor(cam)
     this.composer.render()
+    if (this.state?.diagram) {
+      this.ink ??= new DiagramLayer()
+      this.ink.render(this.renderer, cam, this.state.diagram, this.state.signMap, this.stones, this.kit.spec.shBot + this.kit.spec.shTop)
+    }
   }
 
   /** Depth of field for this frame: top level, Contemplation's seated camera, opts.dof; the blur grows as the eyes lift. */

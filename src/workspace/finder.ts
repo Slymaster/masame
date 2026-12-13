@@ -1,6 +1,7 @@
 import type { Game } from '../game'
 import type { IconName } from '../Icon'
 import { gtp } from '../katago'
+import { hasMarkup } from './markup'
 import { searchText } from '../searchText'
 
 // Destinations only. No move, undo, resignation, matchmaking, transfer or destructive operation.
@@ -11,7 +12,7 @@ const sections = {
 type Entry = [string, keyof typeof sections, IconName, string, string, string, string?]
 const index = [
   ['games', 'play', 'library', 'Mes parties', 'My games', 'bibliothèque favoris import sgf library favourites favorites', 'B'],
-  ['study', 'study', 'book', 'Étudier la position', 'Study the position', 'sgf éditeur arbre commentaire variantes editor tree variations notes', 'Alt+2'],
+  ['study', 'study', 'book', 'Étudier la position', 'Study the position', 'sgf éditeur arbre commentaire variantes symboles flèche triangle editor tree variations notes symbols arrow draw', 'Alt+2'],
   ['compare', 'study', 'target', 'Comparer deux coups', 'Compare two moves', 'analyser variantes groupes libertés analyse side by side analysis analyze liberties groups', 'Alt+3'],
   ['today', 'learn', 'calendar', 'Séance du jour', 'Today’s practice', 's’entraîner exercices rituel tsumego joseki fuseki comptage révisions daily exercises count', 'D'],
   ['free', 'view', 'cube', 'Caméra libre', 'Free camera', '3d contemplation tourner bouger angle zoom rotate move orbit cadrage'],
@@ -44,7 +45,8 @@ function findMoves(q: string, { game, go }: Line, fr: boolean): Match[] | null {
   const captures = /^(?:prises?|captures?)$/.test(q)
   const passes = /^pass(?:es|e)?$/.test(q)
   const notes = /^(?:notes?|commentaires?|comments?)$/.test(q)
-  if (!number && !coordinate && !captures && !passes && !notes) return null
+  const ink = /^(?:reperes?|annotations?|marques?|marks?|markup)$/.test(q)
+  if (!number && !coordinate && !captures && !passes && !notes && !ink) return null
   const rows: Match[] = []
   const { moves, info: { size } } = game
   const add = (n: number, at: number, taken = 0) => {
@@ -53,6 +55,7 @@ function findMoves(q: string, { game, go }: Line, fr: boolean): Match[] | null {
     const color = move?.sign === 1 ? fr ? 'Noir' : 'Black' : fr ? 'Blanc' : 'White'
     const point = move?.vertex ? gtp(move.vertex, size) : fr ? 'passe' : 'pass'
     let section = move ? color + ' · ' + point : 'Position'
+    if (ink) section += fr ? ' · Repères' : ' · Markup'
     if (taken) section += ' · ' + taken + (fr ? ' prise' : ' capture') + (taken > 1 ? 's' : '')
     rows.push({ id: 'at-' + at, title, section, icon: 'target', at, stone: move?.sign || undefined, run: () => go(at) })
   }
@@ -65,10 +68,11 @@ function findMoves(q: string, { game, go }: Line, fr: boolean): Match[] | null {
   // All occurrences in the selected branch, including later plays on a captured point.
   // Count actual moves just once. A setup can change the map but is never a capture or a pass.
   let n = 0
-  if (notes && game.root.data.C?.[0]?.trim()) add(0, 0)
+  const selected = (i: number) => notes && game.nodes[i].data.C?.[0]?.trim() || ink && hasMarkup(game.nodes[i].data)
+  if (selected(0)) add(0, 0)
   moves.forEach((m, i) => {
     if (!m.setup) n++
-    if (notes && game.nodes[i + 1].data.C?.[0]?.trim()) add(n, i + 1)
+    if (selected(i + 1)) add(n, i + 1)
     if (m.setup) return
     if (captures && m.vertex) {
       const taken = game.boards[i + 1].getCaptures(m.sign) - game.boards[i].getCaptures(m.sign)

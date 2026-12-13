@@ -10,6 +10,8 @@ import { recordFrame } from '../studioMetrics'
 import { contactAt, gx, gz, jitter, settle, type Placed } from '../board3d/logic'
 import { postcardCanvas, signatureFonts, toPng } from '../postcard'
 import { tap } from './frame'
+import { paintDiagram } from './diagram'
+import type { Diagram, Tool } from '../workspace/markup'
 import type { Cat } from '../classify'
 import { CAT_COLORS, CAT_SYMBOLS } from '../cats'
 import { drawBlurred } from './canvasBlur'
@@ -29,6 +31,9 @@ export interface BoardState {
   counting: { dead: boolean[][]; territory: Sign[][]; areas?: boolean } | null
   /** Lettered markers on empty points (the joseki trainer): best and ok filled, a mistake as a ring. */
   marks?: Mark[] | null
+  /** SGF annotations in a study. A drawing tool may target both stones and empty points. */
+  diagram?: Diagram
+  drawing?: Tool
   /** Grid rectangle [x0, y0, x1, y1] left clear; a light veil covers the rest of the board. */
   focus?: [number, number, number, number] | null
   /** Points where the side-by-side boards differ, including stones taken off the board. */
@@ -483,6 +488,10 @@ export class BoardView {
     const move = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return // a finger has no hover: its ghost comes from tap()
       const v = this.pick(e), s = this.state
+      if (s?.drawing) {
+        canvas.style.cursor = v && s.interactive ? 'crosshair' : 'default'
+        return
+      }
       if (s?.counting) {
         canvas.style.cursor = v && s.interactive && (s.counting.areas ? !s.signMap[v[1]][v[0]] : s.signMap[v[1]][v[0]]) ? 'pointer' : 'default'
         return
@@ -500,7 +509,7 @@ export class BoardView {
       const touch = this.pointer !== 'mouse', v = this.pick(e, touch), s = this.state
       if (!v || !s?.interactive) return
       if (!this.onPlay) return
-      if (s.counting) { this.onPlay(v); return }
+      if (s.counting || s.drawing) { this.onPlay(v); return }
       const r = tap(this.hover, v, this.pointer)
       if (!r.play) { this.hover = s.signMap[v[1]][v[0]] ? null : [v[0], v[1]]; this.req(); return } // no ghost on a stone
       const c = s.toPlay
@@ -597,7 +606,8 @@ export class BoardView {
   update(state: BoardState) {
     // a finger's ghost waits for its second tap only on the position it was put on (compared by content: trainers rebuild maps)
     const pos = state.signMap.map(r => r.join('')).join('/')
-    if (!state.interactive || state.counting || this.pointer !== 'mouse' && pos !== this.pos) this.hover = null
+    if (!!this.state?.drawing !== !!state.drawing) this.canvas.style.cursor = 'default'
+    if (!state.interactive || state.counting || state.drawing || this.pointer !== 'mouse' && pos !== this.pos) this.hover = null
     this.pos = pos
     this.reconcile(state)
     const a = this.anim, l = state.last
@@ -788,6 +798,10 @@ export class BoardView {
     if (h && s.interactive && !s.signMap[h[1]]?.[h[0]]) {
       c.globalAlpha = 0.35; stone(c, g, h[0], h[1], s.toPlay, 1, undefined, sk); c.globalAlpha = 1
     }
+    if (s.diagram) paintDiagram(c, s.diagram, ([i, j]) => {
+      const [x, y] = this.at(i, j)
+      return { x, y, cell: g.cell, sign: s.signMap[j][i] }
+    })
     if (this.onPlay) recordFrame('2D', now, !!(a || this.shook))
     if (a || this.shook) this.req()
   }

@@ -1,6 +1,7 @@
 import { readPortable, writePortable } from '../profileSave'
 import type { Game, Vertex } from '../game'
 import { loadSgf, saveSgf } from '../sgf'
+import { drawMark, type Stroke } from './markup'
 import { protectedSource } from '../ogsSafety'
 
 export interface Snapshot { sgf: string; path: number[]; cursor: number }
@@ -60,6 +61,14 @@ export class Study {
     const before = snapshot(this.game), r = this.game.play(v)
     if (r === 'ok') this.record(before)
     return r
+  }
+  mark(stroke: Stroke) {
+    const g = this.game, node = g.nodes[g.cursor]
+    const next = drawMark(node.data, g.info.size, stroke)
+    if (next === node.data) return false
+    this.record(snapshot(g))
+    node.data = next
+    return true
   }
   annotate(text: string, continuing = false) {
     const g = this.game, data = g.nodes[g.cursor].data
