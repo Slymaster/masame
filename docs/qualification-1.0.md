@@ -44,7 +44,19 @@ python tests/first_lesson_ui.py "$url"
 python tests/study_ui.py "$url"
 ```
 
-Les tests Web utilisent des profils temporaires, des réponses simulées et, en 3D, un rendu logiciel. Ils vérifient les interactions et les compteurs. Leur cadence ne mesure pas la fluidité d’une application native. En développement, ajouter `?pseudo=1` à l’adresse pour étirer les chaînes du dictionnaire et vérifier les glyphes.
+Les tests Web utilisent des profils temporaires et des réponses simulées. Les parcours Chromium avec `--3d` demandent SwiftShader. WebKit utilise le rendu disponible sur la machine. Ils vérifient les interactions et les compteurs. Leur cadence ne mesure pas la fluidité d’une application native. En développement, ajouter `?pseudo=1` à l’adresse pour étirer les chaînes du dictionnaire et vérifier les glyphes.
+
+### Changement de vue et endurance
+
+Le parcours Chromium `interface_ui.py --3d` vérifie aussi la libération de l’ancien moteur WebGL après un aller-retour par la 2D. Il garde une référence faible, puis demande au navigateur de libérer les objets inutilisés. Après un changement de Three.js, refaire l’essai avec le rendu matériel et vérifier les reflets et les ombres du goban.
+
+Pour une session manuelle de quatre heures, utiliser le même serveur de développement local et choisir un nouveau fichier de résultats. Une répétition courte est possible avec `--seconds 60 --cycles 6`. L’option `--software` force SwiftShader sur la machine d’essai.
+
+```sh
+python tests/endurance_ui.py "$url" endurance.jsonl
+```
+
+Le scénario alterne six décors en 3D, le mode sans interface, les deux coups de la position témoin, le retour à la source et le journal de pratique sur un profil temporaire. Il contrôle la position après chaque retour et laisse le goban au repos en 2D ou 3D fixe. Six cycles de chauffe précèdent 48 cycles mesurés. Comparer les échantillons `rest` et `after-rest` de chaque cycle pour compter les images supplémentaires. Comparer `baseline` et `end` après récupération mémoire dans le même mode. Le fichier indique le moteur de rendu, les temps CPU cumulés des processus présents, le tas JavaScript et, quand disponible, la mémoire résidente des processus du navigateur. Cette dernière peut inclure des pages partagées. Elle ne mesure pas la mémoire vidéo. KataGo et l’application native demandent des essais distincts.
 
 ## Seize contrôles fonctionnels
 

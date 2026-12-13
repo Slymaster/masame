@@ -153,6 +153,14 @@ const mkCanvas = (w: number, h: number) => Object.assign(document.createElement(
 
 interface Mounted { s: Scene; g: THREE.Group; cookie: THREE.Texture | null; ground: SceneGround | null; lampColor: THREE.Color | null; lampPose: { pos: THREE.Vector3; target: THREE.Vector3 } | null; env: THREE.WebGLRenderTarget | null }
 
+/** A scene owns its meshes. The view owns the optional ground and prefiltered sky. */
+function freeScene(rec: Mounted | null) {
+  if (!rec) return
+  rec.s.dispose()
+  if (rec.ground) freeGround(rec.ground)
+  rec.env?.dispose()
+}
+
 interface Stone extends Placed {
   p: number; c: Sign; seed: number; rotY: number
   t0: number; landed: boolean; captured: Stone[]
@@ -360,6 +368,7 @@ export class Board3D {
   private badge = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, toneMapped: false }))
   private badgeTex = new Map<Cat, THREE.CanvasTexture>()
   private boardMat!: THREE.MeshPhysicalMaterial
+  private dfgLUT?: THREE.IUniform<THREE.Texture | null>
   /** Pale golden kaya (the scan, barely graded): readability comes from the stones' contact shadow and rim, not dark wood. */
   private woodTone = new THREE.Color(...KAYA_TONE)
   private boardU = { uInk: { value: new THREE.Color(0x120c07) }, uLim: { value: 9 }, uStep: { value: 6 }, uFive: { value: 0 }, uHalf: { value: 0.5 }, uRelief: { value: 0 }, uWobble: { value: 0 }, uInkRough: { value: 0.45 }, uPatina: { value: 0 }, uWarm: { value: 0 },
@@ -610,7 +619,9 @@ export class Board3D {
     clearInterval(this.autoTimer); clearTimeout(this.resizeTimer)
     this.cleanup()
     this.sound.destroy()
-    this.sceneOn?.s.dispose(); this.sceneOn?.env?.dispose()
+    if (this.sceneOn) this.sceneRoot.remove(this.sceneOn.g)
+    freeScene(this.sceneOn)
+    this.sceneOn = null
     this.setHand(null) // the hand outlives this view: keep its meshes out of the disposal below
     if (!this.renderer) return
     this.scene.traverse(o => {
@@ -625,7 +636,13 @@ export class Board3D {
     for (const l of [this.key, this.lamp, this.shoji, this.spot]) l.shadow.map?.dispose() // render targets the renderer doesn't free
     for (const e of this.envs.values()) void e.then(t => t.dispose(), () => {})
     this.endFade(); this.fadeMat.dispose(); (this.fadeScene.children[0] as THREE.Mesh).geometry.dispose()
-    this.composer.dispose(); this.dofPass.dispose()
+    // EffectComposer owns its two buffers and the copy pass, not the added passes.
+    for (const pass of this.composer.passes) pass.dispose()
+    this.composer.dispose()
+    // Three r186 shares one DFG texture across physical materials. Its dispose
+    // listener keeps this renderer and its WebGL context alive across 3D → 2D.
+    // Release it before the renderer forgets the texture's GPU allocation.
+    this.dfgLUT?.value?.dispose()
     this.renderer.dispose()
   }
 
@@ -718,6 +735,8 @@ export class Board3D {
       normalScale: new THREE.Vector2(0.6, 0.6), clearcoat: 0.18, clearcoatRoughness: 0.4, specularIntensity: 0.5,
     })
     this.boardMat.onBeforeCompile = sh => {
+      // Three assigns the shared texture later, on the first physical draw.
+      if (!this.dfgLUT?.value) this.dfgLUT = sh.uniforms.dfgLUT
       Object.assign(sh.uniforms, this.boardU)
       // a wood's grading (WOOD_GRADE), its own pattern (WOOD_GL, woods/<id>.gl.ts) and a folding board's seam (GOBAN_FOLD)
       // are compiled in only when used: the table board in kaya keeps v0.5's shader
@@ -942,7 +961,7 @@ export class Board3D {
       setMaps(maps)
       if (!this.N) { this.N = 19; this.D = dims(19, false); this.buildBoard() }
       const sc = await this.loadScene(decor)
-      if (this.dead) { sc?.s.dispose(); return }
+      if (this.dead) { freeScene(sc); return }
       this.applyDecor(decor, env)
       this.mountScene(sc)
       this.updateScene(performance.now())
@@ -950,9 +969,10 @@ export class Board3D {
       this.renderer.setRenderTarget(this.composer.readBuffer)
       this.decor.visible = true
       await this.renderer.compileAsync(this.scene, this.ortho)
-      await this.renderer.compileAsync(this.scene, this.persp)
-      this.renderer.setRenderTarget(null)
       if (this.dead) return
+      await this.renderer.compileAsync(this.scene, this.persp)
+      if (this.dead) return
+      this.renderer.setRenderTarget(null)
       this.warmUp() // still invisible: quality is decided here, once
       // sharp close-ups on capable GPUs: swap in the 4K scan, uploaded before the fade-in (decided once, here)
       const big = this.q.kaya4k && this.renderer.capabilities.maxTextureSize >= 4096 ? await kaya('_4k').catch(() => null) : null
@@ -969,6 +989,7 @@ export class Board3D {
       requestAnimationFrame(() => { this.canvas.style.opacity = '1' })
       if (this.opts.decor !== decor) void this.switchDecor()
     } catch (e) {
+      if (this.dead) return // a cancelled load must not switch the next board back to 2D
       console.error('Board3D: failed to start', e)
       this.fallback('webgl2')
     }
@@ -1048,7 +1069,7 @@ export class Board3D {
     if (!this.ready) return // boot picks up opts.decor
     const job = ++this.decorJob, d = this.opts.decor
     const [env, sc] = await Promise.all([this.envFor(LOOKS[d].sky).then(t => t.texture), this.loadScene(d)])
-    if (job !== this.decorJob || this.dead || (d === this.decorOn && !force)) { sc?.s.dispose(); return }
+    if (job !== this.decorJob || this.dead || (d === this.decorOn && !force)) { freeScene(sc); return }
     await this.transition(() => { if (this.N && shapeOf(this.opts.goban) !== this.shape) this.buildBoard(); this.applyDecor(d, env); this.mountScene(sc) })
   }
 
@@ -1056,8 +1077,12 @@ export class Board3D {
   private async loadScene(d: Decor, make?: () => Scene): Promise<Mounted | null> {
     const f = SCENES[d], fx = this.q.fx
     if ((!f && !make) || fx < 1) return null
+    let created: Mounted | null = null
     try {
-      const s = make ? make() : (await f!()).default(), rec: Mounted = { s, g: new THREE.Group(), cookie: null, ground: null, lampColor: null, lampPose: null, env: null }
+      const s = make ? make() : (await f!()).default()
+      if (this.dead) { s.dispose(); return null }
+      const rec: Mounted = { s, g: new THREE.Group(), cookie: null, ground: null, lampColor: null, lampPose: null, env: null }
+      created = rec
       const ctx: SceneCtx = {
         root: rec.g, renderer: this.renderer, key: this.key, base: this.base, fx: fx as 1 | 2, board: { BW: this.D.BW, BD: this.D.BD, groundY: groundY(shapeOf(this.opts.goban)) },
         setCookie: t => { rec.cookie = t; if (this.sceneOn === rec) this.shoji.map = t ?? this.shojiTex },
@@ -1066,21 +1091,30 @@ export class Board3D {
         setLampColor: c => { rec.lampColor = c; this.invalidate() },
         setEnvironment: tex => {
           rec.env?.dispose(); rec.env = null
-          if (tex) { const pm = new THREE.PMREMGenerator(this.renderer); tex.mapping = THREE.EquirectangularReflectionMapping; rec.env = pm.fromEquirectangular(tex); pm.dispose() }
+          if (tex && !this.dead) {
+            const pm = new THREE.PMREMGenerator(this.renderer)
+            tex.mapping = THREE.EquirectangularReflectionMapping
+            try { rec.env = pm.fromEquirectangular(tex) } finally { pm.dispose() }
+          }
           if (this.sceneOn === rec) this.scene.environment = rec.env?.texture ?? this.decorEnv
         },
         setLampPose: (pos, target) => { rec.lampPose = pos ? { pos: pos.clone(), target: (target ?? new THREE.Vector3()).clone() } : null; this.invalidate() },
       }
       await s.build(ctx)
       return rec
-    } catch (e) { console.error(`Board3D: the ${d} scene failed`, e); return null }
+    } catch (e) {
+      freeScene(created)
+      if (!this.dead) console.error(`Board3D: the ${d} scene failed`, e)
+      return null
+    }
   }
 
   /** Swaps the mounted scene (inside transition()), freeing the previous one. */
   private mountScene(rec: Mounted | null) {
     const old = this.sceneOn
     this.scene.environment = rec?.env?.texture ?? this.decorEnv // a scene's own sky (a starfield) or the Look's
-    if (old) { this.sceneRoot.remove(old.g); old.s.dispose(); if (old.ground) freeGround(old.ground); old.env?.dispose() }
+    if (old) this.sceneRoot.remove(old.g)
+    freeScene(old)
     this.sceneOn = rec; this.ambT = 0; this.ambLast = 0
     if (rec) this.sceneRoot.add(rec.g)
     this.shoji.map = rec?.cookie ?? this.shojiTex

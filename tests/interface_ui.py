@@ -556,6 +556,8 @@ def camera(browser):
     page.keyboard.press("Escape")
     page.keyboard.press("r")
     page.wait_for_function("p => JSON.stringify(window.__badukView.cameraPose()) === JSON.stringify(p)", arg=home)
+    if browser.browser_type.name == "chromium":
+        page.evaluate("window.formerRenderer = new WeakRef(window.__badukView.renderer); void 0")
     page.locator(".camera-line .seg button").first.click()
     page.locator('canvas[data-r="2d"]').wait_for()
     page.locator(".open-atelier").click()
@@ -564,6 +566,19 @@ def camera(browser):
     ready()
     assert pose() == saved
     assert board(page) == original
+    if browser.browser_type.name == "chromium":
+        # Three's shared lighting texture used to retain every discarded renderer.
+        client = page.context.new_cdp_session(page)
+        try:
+            for _ in range(4):
+                client.send("HeapProfiler.collectGarbage")
+                if page.evaluate("window.formerRenderer.deref() === undefined"):
+                    break
+                page.wait_for_timeout(200)
+            else:
+                raise AssertionError("Discarded WebGL renderer still reachable after returning to 3D")
+        finally:
+            client.detach()
     finish(page, errors)
 
 

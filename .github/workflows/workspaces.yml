@@ -44,6 +44,7 @@ jobs:
           python tests/workspaces_ui.py "$url" --webkit
           python tests/interface_ui.py "$url"
           python tests/interface_ui.py "$url" --webkit
+          python tests/interface_ui.py "$url" --3d
           python tests/performance_ui.py "$url"
           python tests/performance_ui.py "$url" --webkit
           python tests/joseki_ritual_ui.py "$url"
