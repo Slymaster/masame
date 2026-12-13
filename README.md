@@ -164,7 +164,7 @@ Tests: `pnpm test` (TypeScript) and `cargo test --manifest-path src-tauri/Cargo.
 
 ## Networks
 
-Masame ships no neural network. On first use, the network manager reads the catalogue from the katagotraining.org API and downloads the networks you choose from `media.katagotraining.org`, the official KataGo distribution site. Each file is checked against its published sha256 (or, for the human SL network, a sha256 pinned in the app) before it is used, and a corrupted download is deleted. Networks are stored locally, in the app's data folder: `~/Library/Application Support/com.sylvainrey.masame/models/` on macOS.
+Masame ships no neural network. On desktop, **Play against AI** offers two models, about 193 MB in total for a fresh installation. Masame keeps your current analysis model if you already have one. For study only, open **Choose or verify a model** and select a single analysis model. The recommended list is available offline. Masame checks the live katagotraining.org catalogue on request on desktop and when you open the network manager on phones. Masame downloads the networks you choose from `media.katagotraining.org`, the official KataGo distribution site. Each file is checked against its published sha256 (or, for the human SL network, a sha256 pinned in the app) before it is used, and a corrupted download is deleted. Networks are stored locally, in the app's data folder: `~/Library/Application Support/com.sylvainrey.masame/models/` on macOS.
 
 The networks are published by the KataGo project under the [KataGo Neural Network License](https://katagotraining.org/network_license/).
 

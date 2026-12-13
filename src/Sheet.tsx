@@ -14,7 +14,16 @@ export function Sheet({ title, onClose, onEscape, opener, focus, preview, headin
     if (page !== undefined && ref.current) ref.current.scrollTop = 0
   }, [page])
   useEffect(() => {
-    ;(focus && ref.current?.querySelector<HTMLElement>(focus) || ref.current)?.focus({ preventScroll: true })
+    const box = ref.current
+    const target = focus && box?.querySelector<HTMLElement>(focus)
+    ;(target || box)?.focus({ preventScroll: true })
+    if (!isMobile && target && box) {
+      const rect = target.getBoundingClientRect()
+      const header = box.querySelector('header')?.getBoundingClientRect()
+      if (rect.bottom > box.getBoundingClientRect().bottom || rect.top < (header?.bottom ?? 0)) {
+        target.scrollIntoView({ block: 'nearest' })
+      }
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || ref.current?.querySelector('dialog[open]')) return
       if (e.key === 'Escape') { e.stopPropagation(); close.current(); return }

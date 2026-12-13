@@ -4,57 +4,66 @@ import { call, inTauri, type NetEntry, type NetState, type Progress } from './ka
 import { failureText, lang, pick, t } from './i18n'
 import { isMobile } from './platform'
 import { Sheet } from './Sheet'
+import { askFirst } from './files'
+import { modelStatus, setupStatus } from './networkPlan'
+import { Plate } from './today/Activities'
 
-interface Props { nets: NetState | null; progress: Record<string, Progress>; onClose: () => void; onChanged: () => void; opener: HTMLElement | null }
-
-const link = (which: string) => (e: React.MouseEvent) => { e.preventDefault(); void call('open_link', { which }) }
-
-export function preparation(entries: NetEntry[], nets: NetState) {
-  const human = entries.find(e => e.name === nets.human), standard = entries.find(e => e.key === 'balanced')
-  return [!nets.active ? standard : undefined, human].filter((e): e is NetEntry =>
-    !!e && !nets.installed.some(i => i.name === e.name && i.complete))
+interface Props {
+  nets: NetState | null; progress: Record<string, Progress>; onClose: () => void; onChanged: () => void; opener: HTMLElement | null
+  damaged: ReadonlySet<string>; checkedModel: (name: string, valid: boolean) => void
+  game?: { configure: () => void; size: number }; scanError: string | null
 }
 
-export function Networks({ nets, progress, onClose, onChanged, opener }: Props) {
+const link = (which: string) => (e: React.MouseEvent) => { e.preventDefault(); void call('open_link', { which }) }
+const label = (e: NetEntry) => pick(t.labels, e.key) ?? e.name
+const size = (n: number) => n > 0 && n < 500_000 ? '< ' + t.mb(1_000_000) : t.mb(n)
+
+export function Networks({ nets, progress, onClose, onChanged, opener, scanError, game, damaged, checkedModel }: Props) {
   const [entries, setEntries] = useState<NetEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState(false)
+  const fr = lang === 'fr'
+  const catalogue = () => {
+    setChecking(true); setError(null)
+    call<{ entries: NetEntry[]; error: unknown }>('networks_catalog')
+      .then(r => { setEntries(r.entries); setChecked(true); setError(r.error ? failureText(r.error) : null) }, e => setError(failureText(e)))
+      .finally(() => setChecking(false))
+  }
   useEffect(() => {
     if (!inTauri()) return setError(t.managerInAppOnly)
-    void call<NetEntry[]>('networks_presets').then(list => setEntries(current => current ?? list), () => {})
-    call<{ entries: NetEntry[]; error: unknown }>('networks_catalog')
-      .then(r => { setEntries(r.entries); setError(r.error ? failureText(r.error) : null) }, e => setError(failureText(e)))
+    // The pinned presets are local. Visiting the desktop sheet never requests live ratings.
+    void call<NetEntry[]>('networks_presets').then(list => setEntries(current => current ?? list), e => { if (!isMobile) setError(failureText(e)) })
+    if (isMobile) catalogue()
   }, [])
-  const [preparing, setPreparing] = useState(false)
-  const needed = !isMobile && entries && nets ? preparation(entries, nets) : []
-  const busy = needed.some(e => nets?.downloading.includes(e.name) || ['downloading', 'verifying'].includes(progress[e.name]?.state))
-  const prepare = async () => {
-    setPreparing(true)
-    try { for (const e of needed) await call('network_download', { name: e.name }) }
-    catch (e) { setError(failureText(e)) }
-    finally { onChanged(); setPreparing(false) }
-  }
   const top = Math.max(0, ...(entries ?? []).map(e => e.elo ?? 0))
-
+  const models = entries && (['recommended', 'current'] as const).map(id => {
+    const list = entries.filter(e => e.section === id)
+    return list.length > 0 && (
+      <section key={id}>
+        <div className="lab"><span>{t.sections[id]}</span><span /></div>
+        {list.map(e => <Row key={e.name} e={e} top={top} nets={nets} p={progress[e.name]} onChanged={onChanged} damaged={damaged.has(e.name)} checkedModel={checkedModel} />)}
+      </section>
+    )
+  })
   return (
-    <Sheet title={t.networks} onClose={onClose} opener={opener}>
-      <p className="quiet">{t.humanRequired}</p>
-      {needed.length > 0 && <div className="opts">
-        <button className="btn accent" disabled={busy || preparing} onClick={prepare}>
-          {lang === 'fr' ? 'Préparer le jeu hors ligne' : 'Prepare offline play'} · {t.mb(needed.reduce((n, e) => n + e.bytes, 0))}
-        </button>
-        <p className="quiet">{needed.map(e => pick(t.labels, e.key) ?? e.name).join(' + ')}</p>
-      </div>}
-      {error && <p className="note">{error}</p>}
+    <Sheet title={game ? (fr ? 'Jouer contre l’IA' : 'Play against AI') : t.networks} onClose={onClose} opener={opener}>
+      {isMobile && <p className="quiet">{t.humanRequired}</p>}
+      {scanError && !isMobile && <p className="net-err" role="alert">{scanError} <button className="link" onClick={onChanged}>{t.retry}</button></p>}
       {!entries && !error && <p className="quiet">{t.loading}</p>}
-      {entries && (['recommended', 'current'] as const).map(id => {
-        const list = entries.filter(e => e.section === id)
-        return list.length > 0 && (
-          <section key={id}>
-            <div className="lab"><span>{t.sections[id]}</span><span /></div>
-            {list.map(e => <Row key={e.key} e={e} top={top} nets={nets} p={progress[e.name]} onChanged={onChanged} />)}
-          </section>
-        )
-      })}
+      {!isMobile && entries && nets && !scanError && <OfflinePlay entries={entries} nets={nets} progress={progress} onChanged={onChanged} game={game} damaged={damaged} />}
+      {error && (isMobile || !entries) && <p role="alert" className="net-err">{error}</p>}
+      {isMobile ? models : inTauri() && <>
+        <details className="model-options">
+          <summary>{fr ? 'Choisir ou vérifier un modèle' : 'Choose or verify a model'}</summary>
+          <p className="quiet">{fr ? 'Pour étudier seulement, un modèle d’analyse suffit. Le modèle Léger occupe le moins de place.'
+            : 'For study alone, you only need an analysis model. Light uses the least disk space.'}</p>
+          {models}
+          {error && entries && <p role="alert" className="net-err">{error}</p>}
+          <button className="btn" onClick={catalogue} disabled={checking}>{checking ? t.loading : checked
+            ? (fr ? 'Actualiser le catalogue' : 'Refresh catalogue') : (fr ? 'Consulter le catalogue en ligne' : 'Check the online catalogue')}</button>
+        </details>
+      </>}
       <footer className="foot credits">
         <a href="#" onClick={link('katago')}>{t.creditsKataGo}</a> {t.creditsMid} <a href="#" onClick={link('license')}>{t.creditsLicense}</a>
       </footer>
@@ -62,34 +71,111 @@ export function Networks({ nets, progress, onClose, onChanged, opener }: Props) 
   )
 }
 
-function Row({ e, top, nets, p, onChanged }: { e: NetEntry; top: number; nets: NetState | null; p?: Progress; onChanged: () => void }) {
+function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick<Props, 'progress' | 'onChanged' | 'game' | 'damaged'> & { entries: NetEntry[]; nets: NetState }) {
+  const [starting, setStarting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const fr = lang === 'fr'
+  const plan = setupStatus(entries, nets, progress, damaged)
+  const prepare = async () => {
+    if (starting || plan.busy) return
+    setStarting(true); setError(null)
+    try {
+      for (const e of plan.needed) await call('network_download', { name: e.name })
+    } catch (e) { setError(failureText(e)) }
+    finally { onChanged(); setStarting(false) }
+  }
+  const cancel = (name: string) => {
+    setError(null)
+    void call('network_cancel', { name }).catch(e => setError(failureText(e)))
+  }
+  return <section className="offline-play">
+    <div className="model-intro">
+      <Plate name="opponent" />
+      <div>
+        <h3 role="status">{plan.ready ? (fr ? 'Modèles installés' : 'Models installed') : (fr ? 'Jouer hors ligne' : 'Play offline')}</h3>
+        <p className="quiet">{fr ? 'KataGo joue à ton niveau et analyse tes coups sur cet ordinateur.' : 'KataGo plays at your level and analyses your moves on this computer.'}</p>
+      </div>
+    </div>
+    {[plan.analysis, nets.human].map((name, i) => {
+      if (!name) return null
+      const entry = entries.find(e => e.name === name)
+      const p = progress[name], m = entry && modelStatus(entry, nets, p)
+      const installed = !damaged.has(name) && (!i ? !!nets.active : !!m?.installed)
+      const title = i ? (fr ? 'Adversaire' : 'Opponent') : (fr ? 'Analyse' : 'Analysis')
+      const description = entry ? label(entry) : name
+      const status = m?.verifying ? t.verifying : m?.busy ? (m.received ? t.percent(m.percent) : t.downloadingNow)
+        : damaged.has(name) ? (fr ? 'À réparer' : 'Needs repair') : installed ? t.installed : m?.received ? t.interruptedAt(m.percent) : entry ? size(entry.bytes) : ''
+      return <div className="model-part" key={name}>
+        <div>
+          <span aria-hidden="true" className={i ? 'model-white' : 'model-black'} />
+          <span>{title}<small>{description}</small></span>
+          {m?.busy && !m.verifying && <button className="link" aria-label={t.cancel + ' · ' + description} onClick={() => cancel(name)}>{t.cancel}</button>}
+          <span className={installed ? 'installed' : undefined}>{status}</span>
+        </div>
+        {m?.busy && <ProgressBar label={title} value={m.percent} />}
+        {!m?.busy && !installed && p?.state === 'error' && p.error && <p role="alert" className="net-err">{failureText(p.error)}</p>}
+      </div>
+    })}
+    {error && <p className="net-err" role="alert">{error}</p>}
+    {plan.ready ? game && <button className="btn accent" onClick={game.configure}>
+      {fr ? 'Configurer la partie' : 'Set up game'} · {game.size}×{game.size}
+    </button> : plan.needed.length > 0 && <>
+      <button className="btn accent" aria-disabled={plan.busy || starting || undefined} onClick={prepare}>
+        {plan.busy || starting ? (fr ? 'Préparation en cours…' : 'Setting up…')
+          : plan.remaining === 0 ? (fr ? 'Vérifier les fichiers' : 'Verify files')
+          : (plan.resume ? t.resume : plan.repair ? (fr ? 'Réparer' : 'Repair') : t.download) + ' · ' + (plan.resume ? '≈ ' : '') + size(plan.remaining)}
+      </button>
+      <p className="quiet">{plan.busy || starting ? (fr ? 'Tu peux fermer ce volet. Masame continue tant que l’application reste ouverte.' : 'You can close this panel. Setup continues while Masame stays open.')
+        : (fr ? 'Masame vérifie chaque fichier avant de l’utiliser.' : 'Masame verifies each file before using it.')}</p>
+    </>}
+  </section>
+}
+
+function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 'nets' | 'onChanged' | 'checkedModel'> & {
+  e: NetEntry; top: number; p?: Progress; damaged: boolean
+}) {
   const [err, setErr] = useState<string | null>(null)
   const [check, setCheck] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle')
   const fr = lang === 'fr'
   const verify = async () => {
     setCheck('checking'); setErr(null)
-    try { await call('network_verify', { name: e.name }); setCheck('valid') }
-    catch (e) { setCheck('invalid'); setErr(failureText(e)) }
+    try { await call('network_verify', { name: e.name }); setCheck('valid'); checkedModel(e.name, true) }
+    catch (failure) {
+      setCheck('invalid')
+      const code = (failure as { code?: string })?.code
+      if (!isMobile && (code === 'hash_mismatch' || code === 'size_mismatch' || code === 'file_missing')) {
+        checkedModel(e.name, false)
+        setErr(fr ? 'Le fichier installé ne correspond pas au modèle attendu. Répare-le avant de jouer.'
+          : 'The installed file does not match the expected model. Repair it before playing.')
+      } else setErr(failureText(failure))
+    }
   }
   useEffect(() => { setCheck('idle'); setErr(null) }, [e.name, p?.state])
-  const inst = nets?.installed.find(i => i.name === e.name)
+  const inst = nets?.installed.find(i => i.name === e.name && i.complete) ?? nets?.installed.find(i => i.name === e.name)
   const human = e.name === nets?.human
-  const busy = p ? p.state === 'downloading' || p.state === 'verifying' : !!nets?.downloading.includes(e.name)
+  const { busy, repairing } = modelStatus(e, nets, p)
   const act = (cmd: string) => { setErr(null); call(cmd, { name: e.name }).then(onChanged, x => setErr(failureText(x))) }
+  const remove = async () => {
+    try {
+      if (isMobile || await askFirst(fr ? `Supprimer le modèle « ${label(e)} » de cet ordinateur ?` : `Remove the ${label(e)} model from this computer?`, t.remove)) act('network_delete')
+    } catch (e) { setErr(failureText(e)) }
+  }
   const pct = (n: number, d: number) => Math.floor((100 * n) / Math.max(1, d))
   const rating = e.elo == null || e.evaluating ? null : Math.round(e.elo) // a fresh net's Elo is noise until it has rating games
   const strength = rating == null ? 0 : Math.max(0.06, Math.min(1, (rating - (top - 1000)) / 1000))
 
   let status: string
   if (p?.state === 'verifying') status = t.verifying
-  else if (busy && p) status = t.progress(pct(p.received, p.total), t.mb(p.received), t.mb(p.total))
+  else if (busy && p?.state === 'downloading') status = t.progress(pct(p.received, p.total), t.mb(p.received), t.mb(p.total))
   else if (busy) status = t.downloadingNow
   else if (check === 'checking') status = t.verifying
   else if (check === 'valid') status = fr ? 'Intégrité vérifiée' : 'Integrity verified'
+  else if (damaged) status = fr ? 'À réparer' : 'Needs repair'
   else if (inst?.complete) status = t.installed
+  else if (repairing && !isMobile) status = fr ? 'À réparer' : 'Needs repair'
   else if (inst) status = t.interruptedAt(pct(inst.bytes, e.bytes))
   else status = '' // the size is on the details line
-  const message = err ?? (p?.state === 'error' && p.error ? failureText(p.error) : null)
+  const message = err ?? (!busy && p?.state === 'error' && p.error ? failureText(p.error) : null)
 
   return (
     <div className={`net${inst?.complete ? ' on' : ''}`}>
@@ -108,21 +194,21 @@ function Row({ e, top, nets, p, onChanged }: { e: NetEntry; top: number; nets: N
         )}
         <span className="dim">{t.mb(e.bytes)} · {t.month(e.createdAt)}</span>
       </div>
-      {busy && p && <ProgressBar label={pick(t.labels, e.key) ?? e.name} value={p.total ? pct(p.received, p.total) : null} />}
+      {busy && (p?.state === 'downloading' || p?.state === 'verifying') && <ProgressBar label={pick(t.labels, e.key) ?? e.name} value={p.total ? pct(p.received, p.total) : null} />}
       {message && <p className="net-err">{message}</p>}
       <div className="net-acts">
         {busy ? <button className="link" onClick={() => act('network_cancel')} disabled={p?.state === 'verifying'}>{t.cancel}</button>
           : inst?.complete ? <>
             {!human && (
               <label className="use">
-                <input type="radio" name="active-net" checked={nets?.active === e.name} onChange={() => act('network_set_active')} />
+                <input type="radio" name="active-net" checked={nets?.active === e.name} disabled={damaged} onChange={() => act('network_set_active')} />
                 {t.useForAnalysis}
               </label>
             )}
-            {check === 'invalid'
+            {check === 'invalid' || damaged
               ? <button className="link accent" onClick={() => act('network_download')}>{fr ? 'Réparer' : 'Repair'} · {t.mb(e.bytes)}</button>
               : <button className="link" disabled={check === 'checking'} onClick={verify}>{fr ? 'Vérifier' : 'Verify'}</button>}
-            <button className="link" disabled={check === 'checking'} onClick={() => act('network_delete')}>{t.remove}</button>
+            <button className="link" disabled={check === 'checking'} onClick={remove}>{t.remove}</button>
           </>
           : <button className="link accent" onClick={() => act('network_download')}>{inst ? (fr ? 'Reprendre ou réparer' : 'Resume or repair') : t.download}</button>}
       </div>

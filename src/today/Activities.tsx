@@ -7,6 +7,8 @@ import './activities.css'
 // Tiny original vignettes, drawn as stones on the paper of the sheet. Each field is a crop.
 const plates = {
   guide: ['.....', '.....', '.XOX.', '..X..', '.....'],
+  local: ['.....', '.X.O.', '.....', '.O.X.', '.....'],
+  opponent: ['.....', '...X.', '..XO.', '..O..', '.....'],
   count: ['.X.O.', '.X.O.', 'XX.OO', '.X.O.', '.X.O.'],
   joseki: ['.....', '.....', '...O.', '..X..', '.....'],
   fuseki: ['.....', '.O.X.', '.....', '.X...', '.....'],

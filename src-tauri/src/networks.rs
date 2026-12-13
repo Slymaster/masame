@@ -224,7 +224,11 @@ fn part(dir: &Path, name: &str) -> PathBuf { dir.join(format!("{name}{}.part", e
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Installed { pub name: String, pub bytes: u64, pub complete: bool }
+pub struct Installed {
+    pub name: String, pub bytes: u64, pub complete: bool,
+    /// An incomplete final file (truncated or corrupted) cannot be resumed. Only the .part can.
+    pub partial: bool,
+}
 
 /// Cheap discovery never hashes models on the UI thread. A truncated preset cannot be selected.
 pub fn usable(dir: &Path, name: &str) -> bool {
@@ -264,7 +268,10 @@ pub fn installed(dir: &Path) -> Vec<Installed> {
         let f = e.file_name().into_string().ok()?;
         let (f, complete) = match f.strip_suffix(".part") { Some(n) => (n, false), None => (f.as_str(), true) };
         let name = f.strip_suffix(".bin.gz").or_else(|| f.strip_suffix(".txt.gz"))?;
-        (valid_name(name) && f.ends_with(ext(name))).then(|| Installed { name: name.into(), bytes: e.metadata().map_or(0, |m| m.len()), complete: complete && usable(dir, name) })
+        (valid_name(name) && f.ends_with(ext(name))).then(|| Installed {
+            name: name.into(), bytes: e.metadata().map_or(0, |m| m.len()),
+            complete: complete && usable(dir, name), partial: !complete,
+        })
     }).collect();
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
@@ -436,8 +443,8 @@ mod tests {
         for f in [format!("{COMPACT}.txt.gz"), format!("{FAST}.bin.gz.part"), "kata1-x.txt.gz".into(), format!("{COMPACT}.bin.gz")] {
             std::fs::write(dir.join(f), "x").unwrap();
         }
-        let inst: Vec<_> = installed(&dir).into_iter().map(|i| (i.name, i.complete)).collect();
-        assert_eq!(inst, [(COMPACT.to_string(), false), (FAST.to_string(), false)], "a .txt.gz under another name, or the text net as .bin.gz, is ignored");
+        let inst: Vec<_> = installed(&dir).into_iter().map(|i| (i.name, i.complete, i.partial)).collect();
+        assert_eq!(inst, [(COMPACT.to_string(), false, false), (FAST.to_string(), false, true)], "a .txt.gz under another name, or the text net as .bin.gz, is ignored");
         remove(&dir, COMPACT).unwrap();
         assert!(!file(&dir, COMPACT).exists());
         std::fs::remove_dir_all(&dir).unwrap();

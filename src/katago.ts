@@ -15,7 +15,7 @@ export interface NetEntry {
   bytes: number; sha256: string; createdAt: string; elo: number | null; games: number | null; evaluating: boolean
 }
 export interface NetState {
-  installed: { name: string; bytes: number; complete: boolean }[]
+  installed: { name: string; bytes: number; complete: boolean; partial?: boolean }[]
   active: string | null
   activeKey: string | null // preset key of the active net, if it is one
   downloading: string[]

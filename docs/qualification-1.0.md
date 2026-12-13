@@ -164,3 +164,14 @@ Dans **Vérifier la lecture**, l’avance est signée du point de vue du joueur 
 | Main de l’adversaire | [Modèle MakeHuman, composants CC0 et procédé de fabrication](../src-tauri/assets/hand/CREDITS.md). |
 | Parties anciennes | [Provenance des 21 parties d’Edo](../public/assets/classics/SOURCES.md). Coups et informations factuelles, sans reprendre les commentaires des sources. Réexaminer la provenance avant tout ajout. |
 | Enseignement | [Initiation originale](../src/workspace/firstSteps.ts), [comptages guidés](../src/count/examples.ts) et position témoin ci-dessus. [Générateur local](../scripts/joseki/generate.ts) des arbres de joseki et de fuseki. Les exercices personnels proviennent des parties du joueur. |
+
+## Premier lancement sur ordinateur
+
+Sur un profil vierge, ouvrir **Jouer à deux** puis revenir avec Échap. **Premiers gestes** et le jeu à deux doivent fonctionner sans connexion. Depuis Jouer, choisir un goban de 13 × 13 et une pendule. **Préparer l’IA** doit montrer Équilibré et Humain, environ 193 Mo, sans requête de catalogue ni téléchargement. Revenir au clavier, puis rouvrir le volet. Vérifier les deux choix et le focus.
+
+- Sur un profil de test, interrompre le transfert d’un modèle, laisser finir l’autre et vérifier la reprise proposée. Le volume restant est estimé à partir des fichiers partiels. Le serveur peut choisir de renvoyer un fichier entier. Un fichier final tronqué doit être réparé.
+- Conserver un modèle d’analyse différent. Seul Humain doit être proposé si ce modèle d’analyse est actif. Vérifier le modèle puis annuler la confirmation de suppression et contrôler qu’il est toujours présent.
+- Éditer une position en 9 × 9, choisir de la jouer contre l’IA et faire le même aller-retour. Les pierres et le trait doivent être conservés sans ajout de handicap. Aucune partie ne commence avant **Commencer**.
+- Répéter à 150 % sur une petite fenêtre. Vérifier le retour dans Réglages si le gestionnaire est ouvert depuis **Moteur et profil**. Sur mobile, conserver le sélecteur de modèles propre à la plateforme.
+
+Les essais de parcours de `interface_ui.py` simulent les réponses du moteur, les téléchargements et la confirmation native. La vérification sur fichiers réels reste distincte.

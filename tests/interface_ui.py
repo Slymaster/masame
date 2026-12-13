@@ -794,6 +794,142 @@ def personal_counts(browser):
     finish(page, errors)
 
 
+def offline_play(browser):
+    """Walk out of Play, finish one transfer in the background and resume the other."""
+    presets = [dict(name=name, key=key, bytes=n, createdAt="2026-07-01T00:00:00Z", section="recommended")
+               for key, name, n in [("human", "opponent", 99066230), ("balanced", "analysis", 94281753), ("light", "tiny", 38245507)]]
+    empty = dict(human="opponent", active=None, installed=[], downloading=[])
+    commands = {"networks_presets": {"ok": presets}, "networks_state": {"ok": empty}, "network_download": {"ok": None},
+                "networks_catalog": {"ok": {"entries": presets, "error": {"code": "catalog_offline"}}}, "network_cancel": {"ok": None},
+                "network_verify": [{"ok": None}, {"err": {"code": "hash_mismatch"}}], "plugin:dialog|message": [{"ok": "Cancel"}, {"ok": "Delete"}], "network_delete": {"ok": None}}
+    page, errors = launch(browser, record=None, network=False, commands=commands, strict=True)
+    calls = lambda cmd: page.evaluate("cmd=>window.__badukMock.calls.filter(c=>c.cmd===cmd).map(c=>c.args.name)", cmd)
+    choices = page.locator(".card .play-setup")
+    expect(choices.locator("button")).to_have_count(3)
+    assert page.locator(".body").evaluate("n=>n.scrollHeight <= n.clientHeight + 1")
+    choices.locator("button").nth(1).click()
+    sheet = page.locator(".sheet")
+    expect(sheet.get_by_role("radio", name="Two players")).to_be_checked()
+    page.keyboard.press("Escape")
+    expect(choices.locator("button").nth(1)).to_be_focused()
+    assert not calls("network_download")
+    choices.locator("[data-setup]").click()
+    expect(sheet.get_by_role("button", name="Download · 193 MB")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(choices.locator("[data-setup]")).to_be_focused()
+    page.locator(".doors button").first.click()
+    size = sheet.get_by_role("radio", name="13×13")
+    clock = sheet.get_by_role("radiogroup", name="Clock").get_by_role("radio").nth(2)
+    size.click()
+    clock.click()
+    sheet.locator("[data-setup]").click()
+    page.keyboard.press("Escape")
+    expect(sheet.locator("[data-setup]")).to_be_focused()
+    expect(size).to_be_checked()
+    expect(clock).to_be_checked()
+    page.keyboard.press("Enter")
+    setup = page.locator(".offline-play")
+    primary = setup.locator(":scope > .btn")
+    expect(primary).to_have_text("Download · 193 MB")
+    fits(page, ".sheet, .model-part, .offline-play, .model-intro")
+    assert not calls("networks_catalog") and not calls("network_download")
+    page.evaluate("""() => {
+      const invoke = window.__TAURI_INTERNALS__.invoke
+      window.__TAURI_INTERNALS__.invoke = (cmd,args) => cmd==='networks_state' && window.files ? Promise.resolve(window.files) : invoke(cmd,args)
+    }""")
+
+    def state(**changes):
+        page.evaluate("s=>{window.files=s}", {**empty, **changes})
+
+    def emit(index, status, n=0, error=None):
+        page.evaluate("p=>window.__badukMock.emit('network-progress',p)", dict(
+            name=presets[index]["name"], total=presets[index]["bytes"], state=status, received=n, error=error))
+
+    primary.click()
+    page.wait_for_function("window.__badukMock.calls.filter(c=>c.cmd==='network_download').length===2")
+    emit(0, "downloading", 42_000_000)
+    emit(1, "downloading", 75_000_000)
+    expect(setup.get_by_role("progressbar", name="Opponent")).to_have_attribute("aria-valuenow", "42")
+    expect(setup.get_by_role("progressbar", name="Analysis")).to_have_attribute("aria-valuenow", "79")
+    expect(primary).to_be_disabled()
+    setup.get_by_role("button", name="Cancel · Human").click()
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='network_cancel')")
+    assert calls("network_cancel") == ["opponent"]
+    partial = dict(name="opponent", bytes=42_000_000, complete=False, partial=True)
+    state(installed=[partial], downloading=["analysis"])
+    emit(0, "cancelled")
+    emit(1, "verifying", 94281753)
+    expect(setup.get_by_role("button", name="Cancel · Balanced")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(sheet.locator(".setup-next")).to_contain_text("Verifying")
+    done = dict(name="analysis", bytes=94281753, complete=True)
+    state(installed=[partial, done], active="analysis", activeKey="balanced")
+    emit(1, "done", 94281753)
+    sheet.locator("[data-setup]").click()
+    expect(primary).to_have_text("Resume · ≈ 57 MB")
+    primary.click()
+    emit(0, "error", error={"code": "download_interrupted"})
+    expect(setup.get_by_role("alert")).to_contain_text("Download interrupted")
+    primary.click()
+    emit(0, "downloading", 54_000_000)
+    expect(setup.get_by_role("alert")).to_have_count(0)
+    page.wait_for_function("window.__badukMock.calls.filter(c=>c.cmd==='network_download').length===4")
+    assert calls("network_download") == ["analysis", "opponent", "opponent", "opponent"]
+    state(installed=[done, dict(name="opponent", bytes=99066230, complete=True)], active="analysis", activeKey="balanced")
+    emit(0, "done", 99066230)
+    expect(primary).to_have_text("Set up game · 13×13")
+    assert not calls("engine_analyze") and not calls("networks_catalog")
+    page.locator(".model-options summary").click()
+    expect(page.locator(".model-options .net")).to_have_count(3)
+    assert not calls("networks_catalog")
+    page.get_by_role("button", name="Check the online catalogue").click()
+    expect(sheet.get_by_role("alert")).to_be_visible()
+    assert len(calls("networks_catalog")) == 1
+    row = page.locator(".model-options .net").nth(1)
+    row.get_by_role("button", name="Verify").click()
+    expect(row).to_contain_text("Integrity verified")
+    row.get_by_role("button", name="Delete").click()
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='plugin:dialog|message')")
+    assert not calls("network_delete")
+    row.get_by_role("button", name="Verify").click()
+    expect(primary).to_have_text("Repair · 94 MB")
+    expect(row).to_contain_text("does not match")
+    primary.click()
+    page.wait_for_function("window.__badukMock.calls.filter(c=>c.cmd==='network_download').length===5")
+    assert calls("network_download")[-1] == "analysis"
+    emit(1, "done", 94281753)
+    expect(primary).to_have_text("Set up game · 13×13")
+    primary.click()
+    expect(size).to_be_checked()
+    expect(size).to_be_focused()
+    expect(clock).to_be_checked()
+    expect(sheet.get_by_role("button", name="Start", exact=True)).to_be_enabled()
+    assert not calls("engine_analyze")
+    finish(page, errors)
+
+    # The position is still the one created in the editor. No automatic activation of the balanced preset.
+    custom = "kata1-" + "custom-model" * 6
+    state_before = dict(empty, active=custom, installed=[dict(name=custom, complete=True, bytes=1)])
+    page, errors = launch(browser, record=None, network=False, commands={**commands, "networks_state": {"ok": state_before}})
+    page.locator(".doors button").first.click()
+    page.get_by_role("button", name="From a position…").click()
+    page.locator(".ed").get_by_role("radio", name="9×9").click()
+    point(page, 2, 4)
+    page.get_by_role("button", name="Play the AI from here").click()
+    page.locator(".sheet [data-setup]").click()
+    expect(page.locator(".offline-play")).to_contain_text(custom)
+    expect(page.locator(".offline-play > .btn")).to_have_text("Download · 99 MB")
+    fits(page, ".sheet, .model-part, .offline-play")
+    page.keyboard.press("Escape")
+    expect(page.get_by_text("The game starts from your position.")).to_be_visible()
+    expect(page.locator(".sheet").get_by_role("radio", name="9×9")).to_be_disabled()
+    page.locator(".sheet").get_by_role("radio", name="Two players").click()
+    page.locator(".sheet").get_by_role("button", name="Start", exact=True).click()
+    page.wait_for_function("!document.querySelector('.ed, .sheet') && window.__badukState.signMap.length===9")
+    assert board(page)[4][2] == 1 and not calls("network_download") and not calls("networks_catalog")
+    finish(page, errors)
+
+
 def first_steps(browser):
     page, errors = launch(browser, record=None, network=False, lang="fr")
     start = page.locator(".first-route")
@@ -1167,7 +1303,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, sky, guided_counts_3d, review_course_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, sky, guided_counts_3d, review_course_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

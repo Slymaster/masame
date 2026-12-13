@@ -1,0 +1,53 @@
+/* These entry points use the same tiny printed diagrams as the practice shelf. */
+.play-setup > button {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0;
+  font-family: var(--f-ui); text-align: left; border: none; border-bottom: 1px solid var(--rule);
+  background: none; cursor: pointer; color: var(--ink);
+}
+.play-setup > button:first-child { border-top: 1px solid var(--rule) }
+.play-setup > button > span { flex: 1; min-width: 0; display: grid; gap: 3px }
+.play-setup > button b { font: italic 500 23px/1.1 var(--f-title) }
+.play-setup > button small { font: 400 12.5px/1.45 var(--f-ui); color: var(--muted); font-variant-numeric: tabular-nums; text-wrap: pretty }
+.play-setup > button:hover b { color: var(--accent) }
+.play-setup > button:focus-visible, .model-options summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.play-setup > button .exercise-print:first-child { width: 42px; height: 42px; stroke: none }
+.play-setup > button > svg:last-child { width: 16px; height: 16px; flex: none; stroke: var(--accent); fill: none; stroke-width: 1.7 }
+.desktop ~ .sheet-back .setup-next { padding: 6px 0 0; background: none; box-shadow: none }
+.setup-next .btn { width: 100%; min-height: 43px }
+.setup-next p.quiet { margin: 10px 0 0; text-wrap: balance; text-align: center }
+.offline-play { display: grid; grid-template-columns: minmax(0, 1fr); font-variant-numeric: tabular-nums }
+.model-intro { display: flex; gap: 15px; align-items: center; padding-bottom: 17px; border-bottom: 1px solid var(--rule) }
+.model-intro .exercise-print { width: 68px; height: 68px }
+.model-intro h3 { font: italic 500 28px/1.1 var(--f-title); margin: 0 0 4px }
+.model-intro p.quiet { margin: 0 }
+.model-part { padding: 15px 0; border-bottom: 1px solid var(--rule) }
+.model-part > div:first-child { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font: 600 14px/1.4 var(--f-ui) }
+.model-black, .model-white { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 1px 1px var(--rule-2); background: #242125; border: 1px solid var(--rule-2) }
+.model-white { background: #fff9e9 }
+.model-part span:nth-child(2) { flex: 1; min-width: 90px; overflow-wrap: anywhere }
+.model-part small, .model-part span:last-child { display: block; color: var(--muted); font: 400 13px/1.4 var(--f-ui) }
+.model-part small { margin-top: 2px }
+.model-part span:last-child { margin-left: auto; text-align: right }
+.model-part .installed::before { content: '✓ '; font-weight: 600; color: var(--accent) }
+.model-part .bar { height: 4px }
+.offline-play > .btn { margin: 21px 0 0; white-space: normal; min-height: 44px }
+.desktop ~ .sheet-back .sheet .offline-play > .btn[aria-disabled=true] { cursor: default; background: var(--well); color: var(--ink); border-color: var(--rule) }
+.offline-play > p.quiet { margin: 8px 0 0; text-align: center; text-wrap: balance }
+.model-options { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule) }
+.desktop ~ .sheet-back .model-options > summary { padding: 15px 0 }
+.model-options .lab { margin: 20px 0 4px }
+.model-options .net-acts, .model-options .net-head { flex-wrap: wrap; row-gap: 6px }
+.model-options .net-acts button { min-height: 28px }
+.model-options .net-tech { white-space: normal; overflow-wrap: anywhere; font-size: 12px }
+.model-options .net-name { font-size: 24px }
+.model-options > .btn { width: 100%; margin: 8px 0 16px; white-space: normal }
+.offline-play .net-err, .model-options .net-err { overflow-wrap: anywhere }
+@media (max-height: 740px) {
+  .desktop .body.paired:has(.play-setup) { padding-bottom: 0; row-gap: 6px }
+  .desktop .paired:has(.play-setup) .pc { padding-block: 8px; min-height: 60px }
+  .desktop .paired:has(.play-setup) .state { margin-top: 3px; font-size: 20px }
+  .desktop .card .play-setup { padding-bottom: 0 }
+  .card .play-setup > button { padding-block: 6px }
+  .card .play-setup > button b { font-size: 21px }
+  .card .play-setup > button .exercise-print:first-child { width: 35px; height: 35px }
+}

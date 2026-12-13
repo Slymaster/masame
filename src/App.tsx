@@ -27,6 +27,7 @@ import { analysisRulesLabel, canCountLocally } from './rules'
 import { Game, type GameNode, type Move, type Sign, type Vertex } from './game'
 import { analyze, call, candidates, gtp, inTauri, on, type Analysis, type EngineStatus, type NetState, type Progress } from './katago'
 import { Networks } from './Networks'
+import { PlaySetup } from './PlaySetup'
 import { handMove, handWanted, loadHand } from './opponentHand'
 import type { OpponentHand } from './board3d/hand'
 import { notify } from './notify'
@@ -315,16 +316,17 @@ export function App() {
   const [engine, setEngine] = useState<EngineStatus>({ state: 'stopped' })
   const [nets, setNets] = useState<NetState | null>(null)
   const [progress, setProgress] = useState<Record<string, Progress>>({})
+  const [firstPlay] = useState(settings.opponent === 'ai')
   const [settingsPage, setSettingsPage] = useState<'general' | 'data' | 'help'>('general')
   const [atelierBack, setAtelierBack] = useState(false)
   const [sheet, setSheet] = useState<'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
   const previewing = sheet === 'atelier'
   // the control a sheet returns focus to (WebKit doesn't focus clicked buttons), kept when one sheet opens another
-  const opener = useRef<HTMLElement | null>(null), netsFromSettings = useRef(false)
+  const opener = useRef<HTMLElement | null>(null), netsFrom = useRef<'settings' | 'game' | 'welcome' | null>(null)
   const openSheet = (s: NonNullable<typeof sheet>) => (e: React.MouseEvent<HTMLElement>) => {
-    if (!e.currentTarget.closest('.sheet')) { opener.current = e.currentTarget; netsFromSettings.current = false }
+    if (!e.currentTarget.closest('.sheet')) { opener.current = e.currentTarget; netsFrom.current = null }
     if (s === 'settings') { setSettingsPage(settingsLanding()); setAtelierBack(false) }
-    if (s === 'atelier') { netsFromSettings.current = false; setAtelierBack(sheet === 'settings') }
+    if (s === 'atelier') { netsFrom.current = null; setAtelierBack(sheet === 'settings') }
     setSheet(s)
   }
   const [own, setOwn] = useState<{ game: Game; data: number[] | null; score: number } | null>(null)
@@ -338,7 +340,28 @@ export function App() {
   const scanRun = useRef<Promise<unknown>>(Promise.resolve()) // the last readGame or answer: the next one starts once it settles (2 queries at most)
   const reviewId = useRef<Promise<string | undefined>>(Promise.resolve(undefined)) // the reviewed game's library id
 
-  const refreshNets = useCallback(() => { if (inTauri()) call<NetState>('networks_state').then(setNets, () => {}) }, [])
+  // Two downloads may finish together. Never apply an older scan after the newer one.
+  const netRequest = useRef(0)
+  // A size-only inventory cannot detect a hash mismatch. Honour an explicit check until repair.
+  const [damaged, setDamaged] = useState<ReadonlySet<string>>(() => new Set())
+  const checkedModel = useCallback((name: string, valid: boolean) => {
+    if (isMobile) return
+    setDamaged(previous => {
+      if (previous.has(name) === !valid) return previous
+      const next = new Set(previous)
+      if (valid) next.delete(name)
+      else next.add(name)
+      return next
+    })
+  }, [])
+  const [scanError, setScanError] = useState<string | null>(null)
+  const refreshNets = useCallback(() => {
+    if (!inTauri()) return
+    const request = ++netRequest.current
+    call<NetState>('networks_state').then(n => {
+      if (netRequest.current === request) { setNets(n); setScanError(null) }
+    }, e => { if (netRequest.current === request) setScanError(failureText(e)) })
+  }, [])
   useEffect(() => {
     if (!inTauri()) return
     refreshNets()
@@ -347,14 +370,15 @@ export function App() {
       on<EngineStatus>('engine-status', setEngine),
       on<Progress>('network-progress', p => {
         setProgress(m => ({ ...m, [p.name]: p }))
+        if (p.state === 'done') checkedModel(p.name, true)
         if (p.state !== 'downloading' && p.state !== 'verifying') refreshNets()
       }),
     ]
     return () => { subs.forEach(s => s.then(off => off())) }
-  }, [refreshNets])
+  }, [refreshNets, checkedModel])
 
-  const canAnalyze = !!nets?.active
-  const canPlayAI = canAnalyze && !!nets?.installed.some(i => i.complete && i.name === nets.human)
+  const canAnalyze = !!nets?.active && !damaged.has(nets.active)
+  const canPlayAI = canAnalyze && !damaged.has(nets.human) && nets.installed.some(i => i.complete && i.name === nets.human)
   const engineBusy = engine.state === 'starting' || engine.state === 'tuning' || engine.state === 'warming'
 
   // Start the engine a few seconds after launch when an AI game is likely, so a first-run OpenCL tuning (minutes)
@@ -575,7 +599,7 @@ export function App() {
   })
   // the position editor: its position starts a game against the AI (through the Play sheet), by two, or stays shown
   const [fromPos, setFromPos] = useState<Game | null>(null) // the Play sheet starts from this position
-  useEffect(() => { if (sheet !== 'game') setFromPos(null) }, [sheet])
+  useEffect(() => { if (sheet !== 'game' && !(sheet === 'nets' && netsFrom.current === 'game')) setFromPos(null) }, [sheet])
   const openedFiles = useRef(new WeakSet<Game>()) // local SGFs are kept only on request, review or practice
   const positions = useRef(new WeakSet<Game>()) // shown positions: saved, they enter the library as 'position'
   const ed = useEditor({
@@ -589,7 +613,7 @@ export function App() {
   const canRest = restAllowed && !sheet
   useEffect(() => { if (!canRest && silent) setSilent(false) }, [canRest, silent])
   const ws = useWorkspace({
-    source: game, surface: look, mode: workMode, blocked: workLocked, network: nets?.active ?? null,
+    source: game, surface: look, mode: workMode, blocked: workLocked, network: canAnalyze ? nets.active : null,
     enter: mode => { setAuto(null); setHeld(false); setPanel(mode); if (mode) set('panelHidden', false) },
     ask: (g, q) => { const run = scanRun.current.catch(() => {}).then(() => analyze(g, q)); scanRun.current = run; return run },
     openNetworks: () => door('nets'),
@@ -1264,12 +1288,15 @@ export function App() {
 
   // ⌘/Ctrl commands, shared by the keyboard and the macOS menu bar (whose items emit "menu" with these ids)
   const togglePanel = () => set('panelHidden', !settings.panelHidden)
-  // ⌘N with OGS as the opponent: the Game sheet, where an OGS game starts
-  const newCommand = () => { if (settings.opponent !== 'ogs') return void newGame(); opener.current = document.activeElement as HTMLElement | null; setSheet('game') }
+  // Never silently start a two-player game when a desktop AI opponent is still being set up.
+  const newCommand = () => {
+    if (settings.opponent === 'ogs' || (!isMobile && settings.opponent === 'ai' && !canPlayAI)) door('game')
+    else void newGame()
+  }
   /** Opens a door's sheet from the keyboard or the menu bar (focus comes back to what had it). */
   const door = (s: NonNullable<typeof sheet>) => {
     opener.current = document.activeElement as HTMLElement | null
-    netsFromSettings.current = false
+    netsFrom.current = null
     setAtelierBack(false)
     if (s === 'settings') setSettingsPage(settingsLanding())
     setSheet(s)
@@ -1611,8 +1638,8 @@ export function App() {
   const master = settings.style === 'era' // a Master of an era: the handicap from the gap to 9d
   /** The next game's size changed (the sheet, a game of another size started or opened): its handicap is proposed again. */
   const resize = (n: number) => { if (n !== nextSize) { setNextSize(n); propose({ size: n }) } }
-  // Networks opened from Settings closes back to Settings, on its link
-  const closeNets = () => setSheet(netsFromSettings.current ? 'settings' : null)
+  // Keep the position and setup choices while visiting the model manager from Play.
+  const closeNets = () => setSheet(netsFrom.current === 'settings' ? 'settings' : netsFrom.current === 'game' ? 'game' : null)
   const closeAtelier = () => setSheet(atelierBack ? 'settings' : null)
   const enterSilence = () => { closeSheet(); setHeld(false); setSilent(true) }
   // Apprendre: one row per deck, then Progrès's sections; a new activity appends its own (see Panel above)
@@ -1641,18 +1668,35 @@ export function App() {
   const openedFile = openedFiles.current.has(game)
   const welcome = !workLocked && !review && !panel && !playingLocal && !result && !online && !bot && !clock &&
     !openedFile && !positions.current.has(game) && !isLocal(game) && !library.idOf(game) && !game.moves.length
-  const beginner = !isMobile && sheet !== 'game' && welcome
+  const setupGame = () => { netsFrom.current = 'game'; setSheet('game') }
+  const desktopSetup = !isMobile && inTauri()
+  const justPrepared = Object.values(progress).some(p => p.state === 'done')
+  const invitation = welcome && desktopSetup && (firstPlay || settings.opponent === 'ai') && settings.opponent !== 'ogs' && (!canPlayAI || justPrepared)
+  const startHere = invitation && <PlaySetup nets={nets} progress={progress} ready={canPlayAI}
+    first={{
+      lesson: reachedStep ? lessonTitles(fr)[reachedStep] : null, learn: () => ws.start('guide'),
+      local: e => { set('opponent', 'human'); openSheet('game')(e) },
+    }}
+    open={e => {
+      opener.current = e.currentTarget
+      set('opponent', 'ai')
+      if (canPlayAI) setupGame()
+      else { netsFrom.current = 'welcome'; setSheet('nets') }
+    }} />
   const cta = settings.opponent === 'ai' && !canPlayAI && (
-    <div className="cta">
-      {beginner && <button className="first-route" onClick={() => ws.start('guide')}>
+    desktopSetup ? <PlaySetup nets={nets} progress={progress} ready={false}
+      open={() => { netsFrom.current = 'game'; setSheet('nets') }} />
+    : <div className="cta">
+      {!isMobile && sheet !== 'game' && welcome && <button className="first-route" onClick={() => ws.start('guide')}>
         <Icon name="book" /><span><b>{fr ? 'Premiers gestes' : 'First steps'}</b>
-          <small>{reachedStep ? (fr ? 'Reprendre' : 'Resume') + ' · ' + lessonTitles(fr)[reachedStep]
+          <small>{reachedStep ? t.learnHome.resume(lessonTitles(fr)[reachedStep])
             : fr ? 'Apprendre sur un 9 × 9 hors ligne' : 'Learn offline on a 9 × 9 board'}</small></span><Icon name="chevron-right" />
       </button>}
       <p>{!inTauri() ? t.aiOnlyInApp : t.aiNeeds(humanNet?.complete ? null : t.mb(HUMAN_BYTES), !canAnalyze, isMobile ? t.mb(PHONE_NET_BYTES) : undefined)}</p>
       {inTauri() && <button className="btn" onClick={openSheet('nets')}>{t.openNetworks}</button>}
     </div>
   )
+  const fixedPosition = !isMobile && !!fromPos
 
   return (
     <>
@@ -1820,7 +1864,7 @@ export function App() {
                   </div>
                 )
               })}
-              {(isMobile ? !review : welcome) && cta}
+              {desktopSetup ? startHere : (isMobile ? !review : welcome) && cta}
               {!course && <Timeline {...timeline}
                 readNotes={!isMobile && !review && !assistanceBlocked && !countingNow && !online && !cands
                   && (openedFile || shownEntry?.source === 'file' || shownEntry?.source === 'position')} />}
@@ -1860,12 +1904,13 @@ export function App() {
       </main>
 
       {sheet === 'game' && (
-        <Sheet title={t.doors.play} onClose={closeSheet} opener={opener.current}>
+        <Sheet title={t.doors.play} onClose={closeSheet} opener={opener.current}
+          focus={netsFrom.current === 'game' ? (canPlayAI ? '.opts > .seg [aria-checked=true]:enabled' : '[data-setup]') : undefined}>
           <section>
             <div className="lab"><span>{t.newGame}</span><span /></div>
             <div className="opts">
               <Seg label={t.size} value={nextSize} options={SIZES.map(n => [n, `${n}×${n}`])}
-                set={resize} icon={isMobile ? undefined : size => <BoardPrint size={size} />} />
+                set={resize} disabled={fixedPosition} title={fixedPosition ? t.edFrom : undefined} icon={isMobile ? undefined : size => <BoardPrint size={size} />} />
               <Seg label={t.opponent} value={settings.opponent} options={[['human', t.twoPlayers], ['ai', t.ai], ...isMobile ? [] : [['ogs', 'OGS'] as ['ogs', string]]]} set={v => set('opponent', v)} />
               {settings.opponent === 'ogs' ? (
                 <OgsSection speed={settings.ogsSpeed} setSpeed={v => set('ogsSpeed', v)}
@@ -1876,8 +1921,8 @@ export function App() {
                   onSignedIn={() => { if (online && online.me === 0) follow(online.id) }} />
               ) : <>
               {settings.opponent === 'ai' && (canPlayAI ? <>
-                <Seg label={t.yourColor} value={settings.handicap ? 'b' : settings.color} options={[['b', t.black], ['w', t.white], ['r', t.random]]} set={v => set('color', v)}
-                  disabled={!!settings.handicap} title={settings.handicap ? t.handicapBlack : undefined} />
+                <Seg label={t.yourColor} value={!fixedPosition && settings.handicap ? 'b' : settings.color} options={[['b', t.black], ['w', t.white], ['r', t.random]]} set={v => set('color', v)}
+                  disabled={!fixedPosition && !!settings.handicap} title={!fixedPosition && settings.handicap ? t.handicapBlack : undefined} />
                 {/* the style first: a Master of an era takes the AI level's place, and sets the handicap below */}
                 <div className="field">
                   <span>{t.style}</span>
@@ -1887,8 +1932,8 @@ export function App() {
                   <Stepper label={t.era} value={String(settings.era)} step={d => set('era', stepEra(settings.era, -d))} names={[t.earlier, t.later]} />
                   <p className="say">{t.eraHelp}</p>
                 </> : <Stepper label={t.aiLevel} value={settings.aiRank} step={d => propose({ aiRank: stepRank(settings.aiRank, d) })} />}
-                <Stepper label={t.handicap} value={t.handicapStones(settings.handicap)} step={d => set('handicap', stepHandicap(settings.handicap, -d))} names={[t.fewerStones, t.moreStones]} />
-                {settings.handicap > 0 && settings.handicap === proposeHandicap(settings.myRank, master ? MASTER_RANK : settings.aiRank, nextSize)
+                {!fixedPosition && <Stepper label={t.handicap} value={t.handicapStones(settings.handicap)} step={d => set('handicap', stepHandicap(settings.handicap, -d))} names={[t.fewerStones, t.moreStones]} />}
+                {!fixedPosition && settings.handicap > 0 && settings.handicap === proposeHandicap(settings.myRank, master ? MASTER_RANK : settings.aiRank, nextSize)
                   && <p className={master ? 'say' : 'quiet'}>{master ? t.eraHandicap(settings.handicap) : t.handicapProposed}</p>}
                 <details className="more">
                   <summary>{t.aiSettings}</summary>
@@ -1900,16 +1945,16 @@ export function App() {
                   <p className="say">{t.mentorHelp}</p>
                 </details>
               </> : <>
-                {cta}
+                {!desktopSetup && cta}
                 {/* no AI to play without a network; the mentor still shows what it needs */}
-                {!canAnalyze && <><Switch label={t.mentor} on={false} toggle={() => {}} disabled /><p className="say">{t.mentorNeedsNet}</p></>}
+                {(isMobile || !inTauri()) && !canAnalyze && <><Switch label={t.mentor} on={false} toggle={() => {}} disabled /><p className="say">{t.mentorNeedsNet}</p></>}
               </>)}
               <div className="field">
                 <span>{t.clock}</span>
                 <Seg label={t.clock} value={settings.clock} set={v => set('clock', v)} options={[['off', t.clockOff, t.clockNone],
                   ...Object.entries(CLOCKS).map(([k, c]) => [k, t.clockShort(c.main / 60_000, c.periods, c.period / 1000), t.clockLong(c.main / 60_000, c.periods, c.period / 1000)] as [ClockSetting, string, string])]} />
               </div>
-              <button className="btn accent" onClick={() => { closeSheet(); newGame(nextSize, fromPos ? { from: fromPos } : {}) }} title={shortcut('N')} disabled={settings.opponent === 'ai' && !canPlayAI}>{t.begin}</button>
+              {desktopSetup && cta ? cta : <button className="btn accent" onClick={() => { closeSheet(); newGame(nextSize, fromPos ? { from: fromPos } : {}) }} title={shortcut('N')} disabled={settings.opponent === 'ai' && !canPlayAI}>{t.begin}</button>}
               </>}
             </div>
           </section>
@@ -1934,7 +1979,7 @@ export function App() {
 
       {sheet === 'settings' && (
         <Sheet title={t.settings} onClose={closeSheet} opener={opener.current}
-          focus={netsFromSettings.current ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
+          focus={netsFrom.current === 'settings' ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
           page={settingsPage}
           heading={!isMobile && <Seg label={t.settings} value={settingsPage} set={setSettingsPage}
             options={[['general', fr ? 'Général' : 'General'], ['data', fr ? 'Moteur et profil' : 'Engine and profile'], ['help', fr ? 'Aide' : 'Help']]} />}>
@@ -1981,7 +2026,7 @@ export function App() {
             <section>
               <div className="row" style={{ cursor: 'default' }}>
                 <span>{t.engine}</span>
-                <button className="link" data-nets onClick={() => { netsFromSettings.current = true; setSheet('nets') }}>{t.networksBtn}</button>
+                <button className="link" data-nets onClick={() => { netsFrom.current = 'settings'; setSheet('nets') }}>{t.networksBtn}</button>
               </div>
               <p className={`engine${engine.state === 'error' ? ' err' : ''}`}>{engineLine}
                 {engine.state === 'error' && engine.error.code === 'engine_crashed_at_start'
@@ -2029,7 +2074,9 @@ export function App() {
         ranks={([1, -1] as const).map(c => exportGame.root.data[c === 1 ? 'BR' : 'WR']?.[0] || (!ws.open && bot?.sign === c ? bot.rank : '')) as [string, string]}
         source={exportGame.root.data.EV?.[0] || (ws.open ? 'Masame' : online ? `online-go.com/game/${online.id}` : bot ? t.kifuVsAi : 'Masame')} />}
       {cl.sheet}
-      {sheet === 'nets' && <Networks nets={nets} progress={progress} onClose={closeNets} onChanged={refreshNets} opener={opener.current} />}
+      {sheet === 'nets' && <Networks nets={nets} progress={progress} onClose={closeNets} onChanged={refreshNets} opener={opener.current}
+        scanError={scanError} damaged={damaged} checkedModel={checkedModel}
+        game={netsFrom.current === 'game' || netsFrom.current === 'welcome' ? { size: nextSize, configure: setupGame } : undefined} />}
     </>
   )
 }
