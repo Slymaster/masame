@@ -157,7 +157,7 @@ canvas { display: block; -webkit-tap-highlight-color: transparent }
    The room (this margin + .stage's 28px bottom padding = 76px) holds the tallest caption, the result card with the mentor's
    stops (64px), its 4px top margin and 8px to the window's edge */
 .board-wrap { margin-bottom: 48px }
-.board-wrap > .note { position: absolute; left: calc(2 * var(--shift, 0px)); right: 0; top: 100%; min-height: 0; margin: 4px 0 0; text-align: center; pointer-events: none; container-type: inline-size }
+.board-wrap > .note { position: absolute; left: max(0px, 2 * var(--shift, 0px)); right: max(0px, -2 * var(--shift, 0px)); top: 100%; min-height: 0; margin: 4px 0 0; text-align: center; pointer-events: none; container-type: inline-size }
 .board-wrap > .note > span {
   display: inline-block; max-width: min(100%, 600px); padding: 5px 20px 0; border-bottom: 7px solid transparent; border-radius: 19px; background: var(--card);
   box-shadow: 0 4px 14px var(--shadow), 0 0 0 1px var(--rule); font-size: 18.5px; line-height: 1.25; color: var(--ink); text-wrap: balance;

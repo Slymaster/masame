@@ -501,6 +501,102 @@ def panels(browser):
     finish(page, errors)
 
 
+def panel_position(browser, mode="2d"):
+    page, errors = launch(browser, mode=mode, lang="fr" if mode == "2d" else "en", strict=True)
+    if mode == "3d":
+        page.wait_for_function("document.querySelector('canvas[data-r=\"3d\"]')?.style.opacity==='1'", timeout=90000)
+        page.locator(".camera-line .seg button").last.click()
+        page.wait_for_function("window.__badukView.options.camera==='contemplation'")
+        page.mouse.move(455, 334)
+        page.mouse.down(button="right")
+        page.mouse.move(497, 340, steps=4)
+        page.mouse.up(button="right")
+        page.wait_for_function("window.__badukView.cameraPose().yaw!==0")
+        orbit = page.evaluate("window.__badukView.cameraPose()")
+    initial = board(page)
+    page.evaluate("window.initialView=window.__badukView; void 0")
+    stage = page.locator(".stage")
+    settings = page.locator(".doors button").last
+    choices = page.locator(".panel-position [role=radio]")
+    sheet = page.locator(".sheet")
+    start = page.locator(".card").bounding_box()
+    page.locator(".find-trigger").click()
+    field = page.locator(".quick-find input")
+    field.fill("panneau à gauche" if mode == "2d" else "left panel")
+    field.press("Enter")
+    expect(choices.last).to_be_checked()
+    expect(choices.last).to_be_focused()
+    expect(choices.last).to_be_in_viewport()
+    choices.last.press("ArrowLeft")
+    expect(choices.first).to_be_checked()
+    expect(choices.first).to_be_focused()
+    # Stay under the pointer until Settings closes.
+    assert sheet.bounding_box()["x"] > 100
+    fits(page, ".sheet, .panel-position, .panel-position .seg")
+    page.keyboard.press("Escape")
+    expect(stage).to_have_attribute("data-panel-left", "true")
+    assert page.evaluate("window.initialView===window.__badukView")
+    assert board(page) == initial
+    bounds = page.locator(".card").bounding_box()
+    assert abs(bounds["x"] + start["x"] + start["width"] - page.viewport_size["width"]) < 2
+    if mode == "3d":
+        assert page.evaluate("window.__badukView.cameraPose()") == orbit
+        page.wait_for_function("window.__badukView.debug.project(0,0)[0]>document.querySelector('.card').getBoundingClientRect().right")
+    else:
+        assert page.evaluate("document.querySelector('canvas').getBoundingClientRect().left>document.querySelector('.card').getBoundingClientRect().right")
+    page.locator(".open-atelier").click()
+    assert sheet.bounding_box()["x"] == 0
+    assert page.evaluate("document.querySelector('.sheet').getBoundingClientRect().right<=document.querySelector('.board-wrap').getBoundingClientRect().left")
+    page.keyboard.press("Escape")
+    page.locator(".panel-toggle").click()
+    expect(page.locator(".card.off")).to_be_visible()
+    assert page.locator(".card").bounding_box()["x"] < 80
+    page.locator(".panel-toggle").click()
+    page.keyboard.press("q")
+    expect(page.locator(".stage.silent")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".card")).to_be_visible()
+    assert board(page) == initial
+    page.keyboard.press("Alt+2")
+    page.locator(".markup-toggle").wait_for()
+    # Let the ResizeObserver deliver the smaller frame after the full-window view.
+    page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
+    # D5 captures D4. A visually flipped board, stale projection, or stale hit testing fails here.
+    point(page, 3, 4)
+    page.wait_for_function("window.__badukState.signMap[4][3]===1 && window.__badukState.signMap[5][3]===0")
+    if mode == "2d":
+        page.reload()
+        page.wait_for_function("window.__badukState && document.querySelector('.workspaces')")
+        expect(stage).to_have_attribute("data-panel-left", "true")
+        for w, h in [(820, 606), (2560, 1080), (3440, 1440), (900, 640)]:
+            page.set_viewport_size({"width": w, "height": h})
+            page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
+            fits(page, ".desktop, .card, .workspaces")
+            pane = page.locator(".card").bounding_box()
+            gap, centre, note = page.evaluate('''()=>{
+              const box = s=>document.querySelector(s).getBoundingClientRect()
+              const c=box('canvas'), t=box('.board-wrap > .note')
+              return [c.left-box('.card').right, c.left+c.width/2, t.left+t.width/2]
+            }''')
+            assert pane["x"] > 0 and gap > 10 and abs(centre-note)<2
+            if w >= 2560:
+                assert abs(centre-w/2) <= 2 and gap < 100
+    settings.click()
+    assert sheet.bounding_box()["x"] == 0
+    expect(choices.first).to_be_checked()
+    choices.last.click()
+    page.keyboard.press("Escape")
+    expect(stage).not_to_have_attribute("data-panel-left", "true")
+    expect(settings).to_be_focused()
+    assert abs(page.locator(".card").bounding_box()["x"] - start["x"]) < 2
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
+def panel_position_3d(browser):
+    panel_position(browser, "3d")
+
+
 def practice_home(browser):
     for has_net in [False, True]:
         page, errors = launch(browser, network=has_net, strict=True)
@@ -1541,7 +1637,7 @@ def new_and_mobile(browser):
         expect(page.locator(".mobile-replay [data-act=review]")).to_have_count(0)
         fits(page, ".mobile-replay, .card, .acts")
     page.locator(".doors button").last.tap()
-    expect(page.locator(".studio-entry, .sheet header .seg")).to_have_count(0)
+    expect(page.locator(".studio-entry, .sheet header .seg, .panel-position, [data-panel-left]")).to_have_count(0)
     finish(page, errors)
 
 
@@ -1858,7 +1954,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, draft_comparison, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, panel_position_3d, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

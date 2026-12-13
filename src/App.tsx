@@ -162,11 +162,15 @@ function webgl2() {
 /** What App drives, whichever renderer is mounted: the Canvas2D BoardView ("light") or the lazily loaded Board3D. */
 type View = { update(s: Board3DState): void; drop(v: Vertex, c: Sign): void; overGrid(e: MouseEvent): boolean; pass?(c: Sign): void; shake?(v: Vertex, c: Sign): void; resetCamera?(): void; frameCamera?(pose: Orbit): void; cameraPose?(): Orbit; snapshot?(): Promise<Blob | null>; destroy(): void }
 
-function Goban({ state: raw, onPlay, onBrowse, view, framing, mode, options, thinking, onFallback, inert, children }: {
+function Goban({ state: raw, onPlay, onBrowse, view, framing, panelLeft, mode, options, thinking, onFallback, inert, children }: {
   state: Board3DState; onPlay: (v: Vertex) => boolean; onBrowse?: (direction: -1 | 1) => void; view: React.RefObject<View | null>
-  framing: React.RefObject<Orbit | null>; mode: Renderer; options: Board3DOptions; thinking: boolean; onFallback: (r: FallbackReason) => void; inert?: boolean; children?: React.ReactNode
+  framing: React.RefObject<Orbit | null>; panelLeft: boolean; mode: Renderer; options: Board3DOptions; thinking: boolean; onFallback: (r: FallbackReason) => void; inert?: boolean; children?: React.ReactNode
 }) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), three = useRef<Board3D | null>(null)
+  // Swapping the panel and the board moves the frame without resizing it. Keep the
+  // same renderer, textures, and orbit while updating the geometry for picking.
+  const fitNow = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => { fitNow.current?.() }, [panelLeft])
   const { a11y, state, announcement } = useKeyboardBoard(raw, v => {
     if (onPlay(v)) view.current?.drop(v, raw.toPlay)
   })
@@ -175,21 +179,22 @@ function Goban({ state: raw, onPlay, onBrowse, view, framing, mode, options, thi
   useEffect(() => {
     let live = true, v: View | undefined, ro: ResizeObserver | undefined
     const play = (p: Vertex) => latest.current.onPlay(p)
-    const mount = (nv: View, fit: (r: DOMRectReadOnly) => void) => {
+    const mount = (nv: View, fit: () => void) => {
       v = view.current = nv
       if (import.meta.env.DEV) Object.assign(window, { __badukView: nv }) // UI tests: Board3D.debug.project
       nv.update(latest.current.state)
       if (framing.current && nv.frameCamera) { nv.frameCamera(framing.current); framing.current = null }
-      ro = new ResizeObserver(([e]) => fit(e.contentRect))
+      fitNow.current = fit
+      ro = new ResizeObserver(fit)
       ro.observe(wrap.current!)
     }
-    // --shift: how far right of .board-wrap's centre the board is drawn (centred on the window beside the card); the caption follows
+    // Signed translation inside the frame. The caption follows the board.
     const shift = (px: number) => wrap.current?.style.setProperty('--shift', `${px}px`)
     if (mode === '2d') {
       const b = new BoardView(canvas.current!, play)
       mount(b, () => {
         const r = wrap.current!.getBoundingClientRect(), S = Math.min(r.width, r.height), l = r.left + (r.width - S) / 2
-        shift(centreShift(l, l + S, r.right, innerWidth / 2)) // before resize(), which snaps the canvas to the pixel grid
+        shift(centreShift(l, l + S, r.left, r.right, innerWidth / 2)) // before resize(), which snaps the canvas to the pixel grid
         b.resize(S)
       })
     } else {
@@ -202,7 +207,7 @@ function Goban({ state: raw, onPlay, onBrowse, view, framing, mode, options, thi
         mount(b, () => b.resize(innerWidth, innerHeight, wrap.current!.getBoundingClientRect()))
       }, () => live && latest.current.onFallback('webgl2'))
     }
-    return () => { live = false; ro?.disconnect(); v?.destroy(); view.current = three.current = null; shift(0) }
+    return () => { live = false; fitNow.current = null; ro?.disconnect(); v?.destroy(); view.current = three.current = null; shift(0) }
   }, [mode, view, framing])
   const wheelEnabled = !!onBrowse && (mode === '2d' || options.camera === 'study')
   useEffect(() => {
@@ -325,10 +330,13 @@ export function App() {
   const [settingsPage, setSettingsPage] = useState<'general' | 'data' | 'help'>('general')
   const [atelierBack, setAtelierBack] = useState(false)
   const [finding, setFinding] = useState(false)
-  const [settingsTarget, setSettingsTarget] = useState<'updates' | 'profile' | null>(null)
+  const [settingsTarget, setSettingsTarget] = useState<'updates' | 'profile' | 'layout' | null>(null)
   const findLabel = (fr ? 'Aller à…' : 'Go to…') + ' · ' + shortcut('K')
   const [sheet, setSheet] = useState<'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
   const previewing = sheet === 'atelier'
+  // Commit the new layout on closing Settings, so the controls don't jump across the screen during selection.
+  const [panelLeft, setPanelLeft] = useState(comfort.panelLeft === true)
+  useLayoutEffect(() => { if (sheet !== 'settings') setPanelLeft(comfort.panelLeft === true) }, [sheet, comfort.panelLeft])
   useEffect(() => {
     if (sheet !== 'settings') setSettingsTarget(null)
     if (sheet !== null) setFinding(false)
@@ -1715,6 +1723,7 @@ export function App() {
       fixed: () => applyLook({ renderer: '3d', camera: 'study' }), flat: () => applyLook({ renderer: '2d' }),
       reset: renderer === '3d' ? resetCamera : undefined,
       silent: canRest ? () => setSilent(true) : undefined,
+      layout: () => { general(); setSettingsTarget('layout') },
       settings: general, help: () => { door('settings'); setSettingsPage('help') },
       profile: () => { door('settings'); setSettingsPage('data'); setSettingsTarget('profile') },
       models: inTauri() ? () => door('nets') : undefined,
@@ -1774,11 +1783,11 @@ export function App() {
       {isMac && <div className="titlebar" data-tauri-drag-region />}
       {/* phones: the tab bar (in the card) stays live over the sheets, so only the board and the card's body go inert */}
       <SaveWarning />
-      <main className={`stage${isMobile ? '' : ' desktop'}${silent ? ' silent' : ''}${previewing ? ' preview' : ''}`}
+      <main data-panel-left={panelLeft || undefined} className={`stage${isMobile ? '' : ' desktop'}${silent ? ' silent' : ''}${previewing ? ' preview' : ''}`}
         inert={sheet !== null && !isMobile && !previewing} aria-hidden={previewing || undefined}
         onDoubleClick={() => { if (silent) setSilent(false) }}>
         <Goban
-          view={view} framing={framing}
+          view={view} framing={framing} panelLeft={panelLeft}
           mode={renderer}
           options={{ camera: silent ? 'contemplation' : settings.camera, time: look.light, sunMinute: look.sunMinute, hemisphere: look.hemisphere, highContrast: settings.highContrast || comfort.contrast, decor, stones: stonesOn, dof: settings.depthOfField, patina: heirloom, goban: settings.goban, wood: settings.wood }}
           thinking={thinking || ws.busy}
@@ -2056,6 +2065,7 @@ export function App() {
       {sheet === 'settings' && (
         <Sheet title={t.settings} onClose={closeSheet} opener={opener.current}
           focus={settingsTarget === 'updates' ? '.update-panel' : settingsTarget === 'profile' ? '.profile-panel summary'
+            : settingsTarget === 'layout' ? '.panel-position [aria-checked=true]'
             : netsFrom.current === 'settings' ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
           page={settingsPage}
           heading={!isMobile && <Seg label={t.settings} value={settingsPage} set={setSettingsPage}
@@ -2082,6 +2092,12 @@ export function App() {
 
             {!isMobile && <section>
               <div className="lab"><span>{fr ? 'Confort de lecture' : 'Reading comfort'}</span><span /></div>
+              <div className="row panel-position"><span>{fr ? 'Panneau' : 'Panel'}</span>
+                <Seg label={fr ? 'Position du panneau' : 'Panel position'} value={comfort.panelLeft ? 'left' : 'right'}
+                  options={[['left', fr ? 'À gauche' : 'Left'], ['right', fr ? 'À droite' : 'Right']]}
+                  icon={side => <span aria-hidden="true" className={`panel-print ${side}`} />}
+                  set={side => setComfort({ ...comfort, panelLeft: side === 'left' })} />
+              </div>
               <div className="row"><span>{fr ? 'Échelle' : 'Scale'}</span>
                 <Seg label={fr ? 'Échelle' : 'Scale'} value={comfort.zoom} options={[100, 110, 125, 150].map(v => [v, v + '%'])}
                   set={zoom => setComfort({ ...comfort, zoom })} />

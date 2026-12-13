@@ -1,11 +1,16 @@
 // Where the board sits beside the floating card, for both renderers; how a tap on the board plays.
 
 /**
- * Horizontal shift (whole px) that centres a board drawn over [left, right] on the window centre cx, with the card open:
- * never past the frame's right edge maxRight (the gap to the card stays), never leftwards (a narrow window keeps today's place).
+ * Centre the board in the window as far as its frame allows. Reserve the gap to
+ * the panel, whether it sits on the right or left. A full frame needs no shift.
  */
-export const centreShift = (left: number, right: number, maxRight: number, cx: number) =>
-  Math.floor(Math.max(0, Math.min(cx - (left + right) / 2, maxRight - right))) // floor: no shift for a sub-pixel offset, never past the edge
+export function centreShift(left: number, right: number, minLeft: number, maxRight: number, cx: number) {
+  const delta = cx - (left + right) / 2
+  if (minLeft + maxRight > 2 * cx + 1) {
+    return Math.ceil(Math.min(0, Math.max(delta, minLeft - left))) || 0
+  }
+  return Math.floor(Math.max(0, Math.min(delta, maxRight - right)))
+}
 
 type V = readonly [number, number]
 /**

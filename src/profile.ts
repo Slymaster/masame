@@ -76,7 +76,7 @@ export function checkStores(stores: Stores) {
     else if (['masame.workspace', 'masame.practicePlan', 'masame.studyDraft', 'masame.studio'].includes(k)) {
       if (!record(v) || v.v !== 1) invalid()
       if (k === 'masame.workspace' && (![100, 110, 125, 150].includes(v.zoom) || typeof v.contrast !== 'boolean' || typeof v.still !== 'boolean' ||
-        (v.presets !== undefined && !validPresets(v.presets)))) invalid()
+        (v.panelLeft !== undefined && typeof v.panelLeft !== 'boolean') || (v.presets !== undefined && !validPresets(v.presets)))) invalid()
       if (k === 'masame.practicePlan' && (![0, 3, 10, 25].includes(v.minutes) || !Number.isInteger(v.days) || v.days < 0 || v.days > 7)) invalid()
       if (k === 'masame.studio' && ![v.stones, v.ambient].every(n => Number.isInteger(n) && n >= 0 && n <= 100)) invalid()
       if (k === 'masame.studyDraft') {

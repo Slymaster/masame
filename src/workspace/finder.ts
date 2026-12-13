@@ -26,6 +26,7 @@ const index = [
   ['reset', 'view', 'target', 'Recentrer la caméra', 'Recentre the camera', 'cadrage position recentrer reset center recentre view', 'R'],
   ['silent', 'view', 'eye-off', 'Sans interface', 'Hide controls', 'mode contemplation silence concentration masquer focus zen immersion', 'Q'],
   ['settings', 'preferences', 'adjustments', 'Réglages généraux', 'General settings', 'préférences coordonnées son échelle contraste animations langue preferences contrast scale language coords sound'],
+  ['layout', 'preferences', 'adjustments', 'Position du panneau', 'Panel position', 'à gauche à droite côté commandes disposition déplacer gaucher left right layout side controls'],
   ['models', 'preferences', 'cube', 'Réseaux KataGo', 'KataGo models', 'moteur hors ligne vérifier réparer téléchargement ia analysis networks offline engine download repair'],
   ['profile', 'preferences', 'library', 'Moteur et profil', 'Engine and profile', 'sauvegarde restaurer importer exporter données backup restore import export data'],
   ['updates', 'preferences', 'review', 'Mises à jour', 'Updates', 'mise à jour version installer redémarrer maj install restart upgrade'],

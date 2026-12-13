@@ -6,6 +6,40 @@
     gap: clamp(24px, 3vw, 60px);
   }
   .desktop.stage:has(.workspaces) .card:not(.off) { width: var(--sidebar); zoom: var(--desk-scale) }
+  /* On a very wide window bring the controls within reach of the board.
+     In 3D keep extra space for bowls and the free camera. The left/right
+     inset changes only the frame, never the orientation of the board. */
+  .desktop {
+    --reach: calc(50vh + 16px);
+    --panel-inset: max(var(--pad), 50vw - var(--reach) - var(--sidebar) * var(--desk-scale));
+  }
+  .desktop:has(canvas[data-r="3d"]) { --reach: 78vh }
+  .desktop:not(.preview, .silent):has(.card:not(.off)) { padding-right: var(--panel-inset) }
+  .desktop[data-panel-left] { flex-direction: row-reverse }
+  .desktop[data-panel-left]:not(.preview, .silent):has(.card:not(.off)) { padding-inline: var(--panel-inset) var(--pad) }
+  .desktop[data-panel-left] .card.off { left: var(--pad); right: auto }
+  .desktop[data-panel-left] ~ .sheet-back .sheet {
+    left: 0; right: auto; border-left: 0; border-right: 1px solid var(--rule);
+    box-shadow: 12px 0 42px var(--shadow); animation-name: slide-left;
+  }
+  @keyframes slide-left { from { transform: translateX(-40px); opacity: 0 } }
+  .desktop ~ .sheet-back .panel-position .seg button {
+    display: flex; justify-content: center; align-items: center; gap: 7px;
+  }
+  .panel-print {
+    display: inline-flex; align-items: flex-start; flex: none; gap: 3px; padding: 3px;
+    border-radius: 4px; border: 1px solid currentColor;
+  }
+  .panel-print.left { flex-direction: row-reverse }
+  .panel-print::before, .panel-print::after { content: ""; width: 12px; height: 12px; border-radius: 1px }
+  .panel-print::before {
+    background: radial-gradient(circle at 70% 30%, currentColor 1.6px, transparent 1.9px),
+      linear-gradient(90deg, transparent 27%, currentColor 27% 34%, transparent 34% 66%, currentColor 66% 73%, transparent 73%),
+      linear-gradient(0deg, transparent 27%, currentColor 27% 34%, transparent 34% 66%, currentColor 66% 73%, transparent 73%);
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  .panel-print::after { width: 5px; height: 9px; background: currentColor }
+  .panel-position .seg [aria-checked=true] .panel-print { color: var(--accent) }
   .desktop .brand { gap: 2px; margin-bottom: 3px }
   .desktop .brand h1 { font-size: 25px; letter-spacing: -.02em }
   .desktop .desk-brand .panel-toggle { margin-left: 0 }
@@ -127,6 +161,7 @@
   /* The board uses the real available width, including at 150% interface scale. */
   #root { --studio-size: min(calc(430px * var(--ui-scale, 1)), 48vw) }
   .desktop.preview { padding-right: calc(var(--studio-size) + var(--pad)) }
+  .desktop.preview[data-panel-left] { padding-inline: calc(var(--studio-size) + var(--pad)) var(--pad) }
   .desktop.preview .board-wrap { margin-bottom: 12px }
   .desktop.preview .card, .desktop.preview .board-wrap > :is(.note, .board-cursor) { display: none }
   .desktop.preview canvas[data-r="3d"] { cursor: grab !important }

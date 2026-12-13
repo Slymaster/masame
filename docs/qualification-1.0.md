@@ -46,6 +46,12 @@ python tests/study_ui.py "$url"
 
 Les tests Web utilisent des profils temporaires et des réponses simulées. Les parcours Chromium avec `--3d` demandent SwiftShader. WebKit utilise le rendu disponible sur la machine. Ils vérifient les interactions et les compteurs. Leur cadence ne mesure pas la fluidité d’une application native. En développement, ajouter `?pseudo=1` à l’adresse pour étirer les chaînes du dictionnaire et vérifier les glyphes.
 
+### Position du panneau
+
+Dans la loupe, saisir « panneau » ou « left panel ». Le choix actuel doit prendre le focus. Utiliser les flèches puis Échap. Réglages reste en place pendant le choix. Vérifier le retour au goban, les légendes, les coordonnées et le côté d’ouverture de l’Atelier. Refaire le trajet après rotation de la caméra et vérifier la capture en D5 sur la position témoin. H réduit le panneau du même côté. Q puis Échap doit restituer la partie. Un profil sans préférence conserve le panneau à droite.
+
+Sur un écran large, les commandes se rapprochent du goban quand il reste de l’espace autour de lui. Vérifier les deux côtés, une fenêtre réduite à 820 × 606 à 150 %, le zoom du système et un déplacement physique de la fenêtre entre deux moniteurs de densités différentes. Les dimensions émulées par les tests de parcours ne suffisent pas à valider ce dernier point.
+
 ### Lancement hors ligne
 
 Après `pnpm build`, lancer `python tests/bundle_ui.py` dans l’environnement Playwright. Le test sert les fichiers de production sur l’interface de bouclage et refuse les requêtes externes. Il doit passer avec Chromium et WebKit.

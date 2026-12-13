@@ -15,6 +15,13 @@ describe('local destinations', () => {
     expect(ids('download offline')).toEqual(['models'])
     expect(ids('3D fixe')).toEqual(['fixed'])
   })
+  it('locates the panel on either side without changing any preference', () => {
+    const layout = vi.fn()
+    for (const query of ['panneau à gauche', 'côté droit', 'right panel', 'left side', 'disposition']) {
+      expect(findDestinations(query, { layout }, null, false).map(m => m.id)).toEqual(['layout'])
+    }
+    expect(layout).not.toHaveBeenCalled()
+  })
   it('does not reveal missing actions or run any command while filtering', () => {
     expect(ids('comparer')).toEqual([])
     expect(ids('26')).toEqual([])

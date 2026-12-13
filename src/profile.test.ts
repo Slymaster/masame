@@ -135,6 +135,20 @@ describe('portable profile', () => {
       expect(JSON.parse(portableStores(st)['masame.studyDraft']).work).toEqual(snapshot(study.game))
     } finally { vi.unstubAllGlobals() }
   })
+  it('round trips the panel position and rejects a malformed preference without touching the profile', () => {
+    const st = db(original)
+    const saved = (panelLeft?: unknown) => ({
+      'masame.workspace': JSON.stringify({ v: 1, zoom: 110, contrast: false, still: true, panelLeft }),
+    })
+    for (const value of [undefined, false, true]) {
+      replaceStores(st, saved(value))
+      expect(portableStores(st)).toEqual(saved(value))
+    }
+    for (const invalid of ['false', 'left', 1, null, {}]) {
+      expect(() => replaceStores(st, saved(invalid))).toThrow()
+      expect(portableStores(st)).toEqual(saved(true))
+    }
+  })
   it('validates both study trees, workspace, training and mixer before replacing a previous profile', () => {
     const st = db(original), snap = snapshot(loadSgf('(;SZ[9];B[aa])'))
     const all = {

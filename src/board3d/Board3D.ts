@@ -444,7 +444,7 @@ export class Board3D {
 
   private W = 1; private H = 1
   private box = { x: 0, y: 0, w: 1, h: 1 } // .board-wrap's rectangle in the canvas, CSS px
-  private fr = { ...this.box } // the board's frame: box, shifted right to centre the board on the window (placeFrame)
+  private fr = { ...this.box } // the board's frame: box, shifted towards the centre of the window (placeFrame)
   private shift = 0
   private raf = 0
   private lastFrame = 0
@@ -1666,7 +1666,7 @@ export class Board3D {
     this.placePersp(this.orbit)
   }
 
-  /** Frames the board in the box, shifted right so that at the view's home framing it sits on the window's centre
+  /** Frames the board in the box, shifted so that at the view's home framing it sits on the window's centre
    *  (centreShift). On resize, view and board changes only: turning or zooming the seated camera keeps the frame. */
   private placeFrame() {
     const b = this.box, { BW, BD } = this.D, cam = this.activeCam(), v = new THREE.Vector3()
@@ -1681,10 +1681,13 @@ export class Board3D {
       const px = ((v.set(x, y, z).project(cam).x + 1) / 2) * this.W
       l = Math.min(l, px); r = Math.max(r, px)
     }
-    // The near bowl extends beyond the edge of the wood. Spend spare space on keeping it visible
-    // before nudging the goban towards the centre of a wide screen. Keep the same playing scale.
-    const bowl = this.camE ? (v.set(BW / 2 + 169, groundY(this.shape) + 37, BD * .3).project(cam).x + 1) * this.W / 2 : r
-    const s = centreShift(l, r, b.x + b.w - Math.max(0, bowl - r), this.W / 2)
+    // Reserve room on the panel side for the corresponding bowl, without
+    // reversing the players or changing the scale of the playing surface.
+    const leftPanel = b.x * 2 + b.w > this.W + 1
+    const side = leftPanel ? -1 : 1
+    const bowl = (v.set(side * (BW / 2 + 169), groundY(this.shape) + 37, side * BD * .3).project(cam).x + 1) * this.W / 2
+    const extra = this.camE ? Math.max(0, leftPanel ? l - bowl : bowl - r) : 0
+    const s = centreShift(l, r, b.x + (leftPanel ? extra : 0), b.x + b.w - (leftPanel ? 0 : extra), this.W / 2)
     this.fr.x = b.x + s; offset(); this.placePersp(this.orbit)
     if (s !== this.shift) { this.shift = s; this.onShift(s) }
   }
