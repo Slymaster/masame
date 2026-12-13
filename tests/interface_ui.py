@@ -449,6 +449,25 @@ def keep_file(browser):
         finish(page, errors)
 
 
+def book_caption(browser):
+    # The open SGF is 9x9 under Chinese rules. Neither value belongs to the opening books.
+    page, errors = launch(browser, record=RECORD.replace("RU[", "KM[7.5]RU["), network=False, strict=True)
+    original = board(page)
+    caption = page.locator(".meta > span").first
+    expect(caption).to_have_text("9×9 · komi 7.5 · Chinese rules")
+    for book in ["Joseki", "Fuseki"]:
+        page.keyboard.press("d")
+        page.locator(".deck-row").filter(has=page.get_by_text(book, exact=True)).click()
+        page.wait_for_function("window.__badukState.signMap.length===19")
+        expect(caption).to_have_text("19×19 · komi 6.5 · Japanese rules")
+        page.get_by_role("button", name="Try the first lesson").click()
+        expect(caption).to_have_text("19×19 · komi 6.5 · Japanese rules")
+        page.keyboard.press("Escape")
+        expect(caption).to_have_text("9×9 · komi 7.5 · Chinese rules")
+        assert board(page) == original
+    finish(page, errors)
+
+
 def first_steps(browser):
     page, errors = launch(browser, record=None, network=False, lang="fr")
     start = page.locator(".first-route")
@@ -617,7 +636,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_log, workshop, library, keep_file, first_steps, player_cards, new_and_mobile]
+            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_log, workshop, library, keep_file, book_caption, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

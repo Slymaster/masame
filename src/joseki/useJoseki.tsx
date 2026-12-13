@@ -107,7 +107,7 @@ export function useJoseki({ book = 'joseki', setBook, view, open, preload, setOp
   const practise = () => { leave(); setTab('practise'); if (db) newLine(); else setQueued(true) }
   useEffect(() => { if (queued && db && R) { setQueued(false); newLine() } }, [queued, db, R]) // eslint-disable-line react-hooks/exhaustive-deps
   const left = db && counts(db, store.p.cards, fresh, now), todayStep = left && deckStep(store.p.cards, left.due + left.fresh, now) // null until loaded
-  const none = { open, toggle, close, play: () => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null, today: todayStep, practise, counts: left, failed: !!error }
+  const none = { open, toggle, close, info: null, play: () => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null, today: todayStep, practise, counts: left, failed: !!error }
   if (!open) return none
   // the game's own keys are muted while the trainer has the board (Space still presses a focused button)
   const muted: Record<string, (() => void) | undefined> = { escape: close, ' ': undefined, arrowup: () => {}, arrowdown: () => {}, arrowleft: () => {}, arrowright: () => {}, home: () => {}, end: () => {}, p: () => {} }
@@ -118,13 +118,16 @@ export function useJoseki({ book = 'joseki', setBook, view, open, preload, setOp
     return { ...none, acts, note, body: <section className="rv jt">{setBook && <Seg label={t.fFamily} value={book} options={[['joseki', t.joseki], ['fuseki', t.fuseki]]} set={setBook} />}<p className={error ? 'say' : 'estimate'}>{note}</p></section>, keys: muted }
   }
 
+  // Both bundled books and their first lessons use a Japanese 19×19 board, irrespective of the loaded game.
+  const komi = db.build?.komi
+  const info = { size: 19, komi: typeof komi === 'number' && Number.isFinite(komi) ? komi : 6.5, rules: 'Japanese' }
   const lens = db.profiles[p]
   const pct = (f: number) => t.percent(f)
 
   // ---------- Explore ----------
   const EXPLORE = exploreOf(db)
   const goEx = (path: Path) => { setEx({ path, line: false }); setSay(null) }
-  if (lesson) return { ...none, play: lesson.play, board: lesson.board, note: lesson.note, body: lesson.body(goEx), acts, keys: muted }
+  if (lesson) return { ...none, info, play: lesson.play, board: lesson.board, note: lesson.note, body: lesson.body(goEx), acts, keys: muted }
   const exW = walk(db, ex.path), exNode = db.nodes[node(exW)], exEdges = exNode.e
   const exLetters = new Map<number, string>() // edge index → its marker letter
   // mirror twins (two moves, one position up to symmetry) share one child: one row, one letter, their frequencies summed
@@ -295,7 +298,7 @@ export function useJoseki({ book = 'joseki', setBook, view, open, preload, setOp
   const keys: Record<string, (() => void) | undefined> = {
     ...muted, arrowleft: () => { if (tab === 'explore') back() }, arrowright: () => { if (tab === 'explore' && frequent >= 0) down(frequent) },
   }
-  return { ...none, play, board, note, links, body, acts, keys }
+  return { ...none, info, play, board, note, links, body, acts, keys }
 }
 
 /** A family's corner (the top-right 12×12 of the explorer's frame), as a small SVG diagram. */

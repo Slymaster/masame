@@ -64,7 +64,7 @@ export function useMemory({ view, open, setOpen, blocked, onEnd }: {
   }, [open, s]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = () => { if (open) close() }
-  const none = { open, toggle, close, start, play: (_: Vertex | null) => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null }
+  const none = { open, info: null, toggle, close, start, play: (_: Vertex | null) => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null }
   if (!open || !s) return none
 
   const { rec, run } = s, n = total(rec), done = over(rec, run) && !s.hint
@@ -110,5 +110,5 @@ export function useMemory({ view, open, setOpen, blocked, onEnd }: {
   const keys: Record<string, (() => void) | undefined> = {
     escape: close, ' ': undefined, arrowup: () => {}, arrowdown: () => {}, arrowleft: () => {}, arrowright: () => {}, home: () => {}, end: () => {}, p: () => play(null),
   }
-  return { ...none, play, board, note, links, body, acts, keys }
+  return { ...none, info: rec.info, play, board, note, links, body, acts, keys }
 }

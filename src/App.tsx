@@ -593,7 +593,6 @@ export function App() {
   }
   const trainers = [ws, jt, ft, ex, ct, mem, ed, cl] // every takeover of the card, in no particular order: at most one is open
   const tr = trainers.find(x => x.open) ?? ex
-  const trInfo = ws.info ?? cl.info ?? ed.info ?? ct.info ?? ex.info // a trainer's own position: its board size and komi on the meta line
   const removal = online?.phase === 'stone removal' && online.me !== 0 && atEnd ? online : null
   const humanTurn = onlineInputLocked || (!online && copySource !== null) ? false : online ? online.phase === 'play' && atEnd && (online.placing ? online.me === 1 : game.toPlay === online.me) : !bot || game.toPlay !== bot.sign
   const mt = useMentor({ game, bot, changed, thinkingTime: !!bot && humanTurn && atEnd && !result && !game.ended && !panel })
@@ -1399,8 +1398,8 @@ export function App() {
   }, [])
 
   const { size, komi, playerBlack, playerWhite } = game.info
-  const boardInfo: { size: number; komi: number; rules?: string } = trInfo ?? game.info
-  const boardCaption = online && !review ? t.ogsBoard(size, komi, pick(t.rules, online.rules) ?? online.rules)
+  const boardInfo: { size: number; komi: number; rules?: string } = tr.info ?? game.info
+  const boardCaption = online && !review && !tr.info ? t.ogsBoard(size, komi, pick(t.rules, online.rules) ?? online.rules)
     : [!tr.open && endgamePractice && t.endgamePractice, t.board(boardInfo.size, boardInfo.komi, analysisRulesLabel(boardInfo.rules, t))].filter(Boolean).join(' · ')
   const played = jm && game.moves[judgedAt]
   // KataGo's line, cut at its first move on an occupied or repeated point (a capture or ko replay would hide a real stone);
