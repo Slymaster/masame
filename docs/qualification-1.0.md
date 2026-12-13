@@ -108,6 +108,14 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Ouvrir un SGF avec passes, commentaires, retraits de pierres et variantes. Chercher un numéro, puis une intersection jouée plusieurs fois. Les flèches changent le diagramme sans déplacer le curseur de la partie. Entrée doit atteindre le bon nœud. Les commentaires ne comptent pas comme des coups, les passes comptent. La numérotation saute la colonne I.
 - Refaire avec « prises », « passes » et « notes », y compris dans un brouillon d’étude. Une suppression de pierre par AE ne doit pas devenir une capture. Sur une partie OGS protégée, aucun aperçu de position, accès à l’étude ou appel à KataGo par la recherche.
 
+### Comparer avant de restaurer
+
+- Sur ordinateur, préparer deux profils de test avec deux parties chacun. Conserver un seul identifiant de partie commun, changer les analyses et ajouter un atelier et un brouillon au premier.
+- Rechercher « restaurer » avec la loupe. Le volet est ouvert et le clavier arrive sur son titre. Avant le choix d’une source, aucune prévisualisation ni restauration ne doit démarrer.
+- Ouvrir un fichier, la copie du jour et le profil précédent. Vérifier la source et la date, les deux colonnes, les comptes et l’avertissement concernant une partie absente, même à nombre de parties égal. La comparaison porte sur les identifiants locaux des SGF. Elle ne garantit pas que le contenu de deux versions du même SGF soit identique.
+- À 150 % en petite fenêtre, vérifier la lecture du tableau, du texte et des actions. Annuler reçoit le focus initial. Entrée ou Échap à cet instant doit fermer uniquement la confirmation et rendre le focus au bouton de la source, sans modifier le profil. Tab et Maj+Tab restent dans le dialogue.
+- Confirmer uniquement sur des données d’essai. Vérifier les nouveaux contenus à la réouverture et le retour avec **Profil précédent**. Sur mobile, vérifier le maintien du dialogue de confirmation natif. Une archive invalide ne doit jamais atteindre l’étape de confirmation.
+
 ### Mettre à jour depuis les Réglages
 
 - Sur un profil isolé, vérifier la version installée puis la version proposée. Couper la recherche quotidienne et relancer. Une recherche à la demande doit rester possible. Une recherche, même positive, ne déclenche aucun téléchargement du paquet.

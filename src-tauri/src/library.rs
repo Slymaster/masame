@@ -107,7 +107,7 @@ pub async fn profile_export(app: AppHandle, lib: State<'_, Library>, stores: Sto
 /// The chosen archive is kept in memory between inspection and confirmation. No second
 /// filesystem read can silently substitute another profile for the one the player approved.
 #[tauri::command]
-pub async fn profile_preview(app: AppHandle, preview: State<'_, Preview>, source: String, title: String) -> Res<Option<Value>> {
+pub async fn profile_preview(app: AppHandle, lib: State<'_, Library>, preview: State<'_, Preview>, source: String, title: String) -> Res<Option<Value>> {
     preview.0.lock().map_err(io)?.take();
     let archive = if source == "file" {
         let picker = app.dialog().file().set_title(title);
@@ -123,7 +123,10 @@ pub async fn profile_preview(app: AppHandle, preview: State<'_, Preview>, source
         result.map_err(io)?;
         Archive::decode(&bytes)?
     } else { Archive::read_backup(&crate::data_dir(&app)?, &source)? };
-    let result = archive.preview();
+    let mut result = archive.preview();
+    if cfg!(desktop) {
+        result["current"] = lib.compare_profile(&crate::data_dir(&app)?, &archive)?;
+    }
     *preview.0.lock().map_err(io)? = Some(archive);
     Ok(Some(result))
 }

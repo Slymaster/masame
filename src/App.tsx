@@ -325,12 +325,12 @@ export function App() {
   const [settingsPage, setSettingsPage] = useState<'general' | 'data' | 'help'>('general')
   const [atelierBack, setAtelierBack] = useState(false)
   const [finding, setFinding] = useState(false)
-  const [fromUpdates, setFromUpdates] = useState(false)
+  const [settingsTarget, setSettingsTarget] = useState<'updates' | 'profile' | null>(null)
   const findLabel = (fr ? 'Aller à…' : 'Go to…') + ' · ' + shortcut('K')
   const [sheet, setSheet] = useState<'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
   const previewing = sheet === 'atelier'
   useEffect(() => {
-    if (sheet !== 'settings') setFromUpdates(false)
+    if (sheet !== 'settings') setSettingsTarget(null)
     if (sheet !== null) setFinding(false)
   }, [sheet])
   // the control a sheet returns focus to (WebKit doesn't focus clicked buttons), kept when one sheet opens another
@@ -1705,9 +1705,9 @@ export function App() {
       reset: renderer === '3d' ? resetCamera : undefined,
       silent: canRest ? () => setSilent(true) : undefined,
       settings: general, help: () => { door('settings'); setSettingsPage('help') },
-      profile: () => { door('settings'); setSettingsPage('data') },
+      profile: () => { door('settings'); setSettingsPage('data'); setSettingsTarget('profile') },
       models: inTauri() ? () => door('nets') : undefined,
-      updates: inTauri() ? () => { general(); setFromUpdates(true) } : undefined,
+      updates: inTauri() ? () => { general(); setSettingsTarget('updates') } : undefined,
     }
     if (!workLocked && !review && !panel) {
       available.today = openLearn
@@ -2044,7 +2044,8 @@ export function App() {
 
       {sheet === 'settings' && (
         <Sheet title={t.settings} onClose={closeSheet} opener={opener.current}
-          focus={fromUpdates ? '.update-panel' : netsFrom.current === 'settings' ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
+          focus={settingsTarget === 'updates' ? '.update-panel' : settingsTarget === 'profile' ? '.profile-panel summary'
+            : netsFrom.current === 'settings' ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
           page={settingsPage}
           heading={!isMobile && <Seg label={t.settings} value={settingsPage} set={setSettingsPage}
             options={[['general', fr ? 'Général' : 'General'], ['data', fr ? 'Moteur et profil' : 'Engine and profile'], ['help', fr ? 'Aide' : 'Help']]} />}>
@@ -2105,7 +2106,7 @@ export function App() {
               </p>}
             </section>
 
-            <ProfilePanel disabled={assistanceBlocked || !!review || thinking || dirty || !!panel || !!search || !!clock && !result} />
+            <ProfilePanel expanded={settingsTarget === 'profile'} disabled={assistanceBlocked || !!review || thinking || dirty || !!panel || !!search || !!clock && !result} />
           </>}
           {!isMobile && settingsPage === 'help' && <><Help /><Shortcuts /></>}
         </Sheet>

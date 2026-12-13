@@ -1249,6 +1249,87 @@ def player_cards(browser):
     finish(page, errors)
 
 
+def profile_comparison(browser):
+    payload = {"created": 1767891000000, "digest": "qa-archive", "games": [RECORD, BRANCHES], "reviews": 1,
+               "current": {"games": 2, "reviews": 0, "missing": 1}, "stores": {"masame.journal": "[]"}}
+    commands = {
+        "profile_status": {"ok": {"previous": True, "daily": True}},
+        "profile_pending": {"ok": None}, "profile_daily": {"ok": None}, "profile_cancel": {"ok": None},
+        "profile_preview": [{"ok": payload}, {"ok": payload}, {"ok": dict(payload, games=["(;SZ[90])"])},
+                            {"ok": None}, {"ok": payload}],
+        "profile_apply": {"err": {"code": "library_io"}, "delay": 200},
+    }
+    page, errors = launch(browser, lang="fr", record=None, commands=commands, strict=True)
+    original = board(page)
+    page.locator(".find-trigger").click()
+    search = page.locator(".quick-find input")
+    search.fill("restaurer")
+    search.press("Enter")
+    box = page.locator(".profile-panel")
+    modal = page.locator("dialog.profile-modal")
+    expect(box.locator("summary")).to_be_focused()
+    items = box.locator(".profile-actions button")
+    expect(items).to_have_count(4)
+    calls = lambda name: page.evaluate("name=>window.__badukMock.calls.filter(c=>c.cmd===name).map(c=>c.args)", name)
+    assert not calls("profile_preview")
+    items.nth(1).click()
+    expect(modal.locator("table")).to_be_visible()
+    expect(modal.locator(".profile-missing")).to_contain_text("Une partie locale")
+    expect(modal.locator("tbody tr").first.locator("td")).to_have_text(["2", "2"])
+    expect(modal.locator("tbody tr").nth(1).locator("td")).to_have_text(["0", "1"])
+    expect(modal.locator("tbody tr").last.locator("td")).to_have_text(["Non", "Non"])
+    for w, h in [(780, 530), (1024, 720), (1440, 900)]:
+        page.set_viewport_size({"width": w, "height": h})
+        fits(page, ".profile-modal, .profile-modal table, .profile-confirm, .profile-confirm button")
+        assert modal.evaluate("d=>d.getBoundingClientRect().bottom<=innerHeight")
+    cancel = modal.locator(".profile-confirm button").first
+    expect(cancel).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(items.nth(1)).to_be_focused()
+    assert len(calls("profile_cancel")) == 1 and not calls("profile_apply")
+    items.nth(2).click()
+    expect(modal.locator(".profile-date")).to_contain_text("Copie du jour")
+    page.keyboard.press("Tab")
+    expect(modal.locator(".profile-confirm button").last).to_be_focused()
+    page.keyboard.press("Shift+Tab")
+    expect(cancel).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(items.nth(2)).to_be_focused()
+    assert len(calls("profile_cancel")) == 2 and not calls("profile_apply")
+    items.nth(1).click()
+    expect(box.locator(".say")).to_be_visible()
+    assert len(calls("profile_cancel")) == 3 and not calls("profile_apply")
+    items.nth(1).click()
+    expect(items.nth(1)).to_be_focused()
+    expect(box.locator(".say")).to_have_count(0)
+    items.nth(3).click()
+    expect(modal.locator(".profile-date")).to_contain_text("Profil précédent")
+    modal.locator(".profile-confirm button").last.click()
+    expect(box.locator(".say")).to_be_visible()
+    expect(items.nth(3)).to_be_focused()
+    assert [c["source"] for c in calls("profile_preview")] == ["file", "daily", "file", "file", "previous"]
+    assert [c["digest"] for c in calls("profile_apply")] == ["qa-archive"]
+    assert board(page) == original
+    finish(page, errors)
+
+    # Phones retain their native dialog. A cancelled restore has no effect and
+    # no desktop summary is inserted, even with the UI language set to French.
+    mobile = {"created": 1767891000000, "digest": "mobile", "games": [RECORD], "reviews": 0, "stores": {}}
+    page, errors = launch(browser, record=None, mobile=True, lang="fr", commands={
+        **commands, "profile_preview": {"ok": mobile}, "plugin:dialog|message": {"ok": "Annuler"},
+    })
+    page.set_viewport_size({"width": 375, "height": 738})
+    page.locator(".doors button").last.tap()
+    page.locator(".profile-panel summary").tap()
+    page.locator(".profile-actions button").nth(1).tap()
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='profile_cancel')")
+    assert "1 partie · 0 analyse." in calls("plugin:dialog|message")[0]["message"]
+    assert not calls("profile_apply")
+    expect(page.locator(".profile-modal table")).to_have_count(0)
+    fits(page, ".profile-panel, .profile-actions")
+    finish(page, errors)
+
+
 def quick_find(browser):
     game = "(;SZ[9];B[ih];C[comment];W[];AE[ih]PL[B];B[cb];W[ih];B[];W[])"
     page, errors = launch(browser, record=game, lang="fr", platform="MacIntel", network=False, strict=True)
@@ -1653,7 +1734,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, compare, offline, follow_group, study, study_return, study_marks, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, sky, guided_counts_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, compare, offline, follow_group, study, study_return, study_marks, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

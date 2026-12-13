@@ -1,0 +1,56 @@
+.profile-panel > summary { cursor: pointer }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 8px }
+.desktop ~ .sheet-back .profile-panel { border-top: 1px solid var(--rule); padding-top: 8px }
+.desktop ~ .sheet-back .profile-panel summary { border-radius: 6px }
+.desktop ~ .sheet-back .profile-panel summary:focus-visible { outline-offset: 3px }
+.desktop ~ .sheet-back .profile-actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 14px 0; gap: 8px;
+}
+.desktop ~ .sheet-back .profile-actions .btn {
+  white-space: normal; min-width: 0; border-radius: 9px; line-height: 1.3;
+  font-weight: 550; padding-inline: 6px; letter-spacing: 0;
+}
+.desktop ~ .sheet-back .profile-actions .btn:nth-child(-n+2) { background: var(--well); border-color: transparent }
+.desktop ~ .sheet-back .profile-actions .btn:enabled:hover { color: var(--accent); border-color: var(--accent) }
+.profile-modal {
+  margin: auto; max-width: 94vw; max-height: 94vh; padding: 1.5em;
+  color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: 16px;
+  box-shadow: 0 24px 80px var(--shadow); font: 400 calc(15px * var(--ui-scale, 1))/1.45 var(--f-ui);
+}
+.profile-modal::backdrop { background: rgba(20, 15, 8, .50) }
+.profile-modal:has(table) {
+  width: min(34em, 94vw); padding: clamp(16px, 4vw, 2em); padding-bottom: 0;
+  overflow-wrap: anywhere; container-type: inline-size;
+}
+.profile-modal h2 {
+  display: flex; gap: .18em; align-items: center; font: italic 500 2.08em/1.08 var(--f-title); text-wrap: balance;
+}
+.profile-date { margin-top: .55em; color: var(--muted); font-size: .9em }
+.profile-modal table {
+  border-collapse: collapse; width: 100%; table-layout: fixed; margin-block: 1.2em;
+  font-size: .95em; line-height: 1.35; font-variant-numeric: tabular-nums;
+}
+.profile-modal tr { border-bottom: 1px solid var(--rule) }
+.profile-modal :is(th, td) { font-weight: 500; padding: .53em .5em; text-align: center }
+.profile-modal tr > :first-child { padding-left: 0; width: 40%; text-align: left }
+.profile-modal tr > :last-child { background: var(--well); font-weight: 650 }
+.profile-modal thead th { color: var(--muted); font-size: .95em }
+.profile-modal thead th:last-child { color: var(--accent); border-radius: 8px 8px 0 0 }
+.profile-missing { color: var(--accent); font-weight: 600; margin-top: .8em; text-wrap: pretty }
+.profile-modal .profile-missing + table { margin-top: .65em }
+#profile-consequence { font-size: .94em; text-wrap: pretty }
+.profile-confirm {
+  position: sticky; bottom: 0; background: var(--sheet); display: flex; flex-wrap: wrap;
+  gap: .65em; justify-content: flex-end; align-items: stretch; padding-block: 1.25em;
+}
+.profile-confirm .btn { font-size: .93em; letter-spacing: normal; white-space: normal; min-height: 40px }
+.profile-confirm .btn:last-child { background: var(--accent); color: var(--sheet); border-color: var(--accent); font-weight: 600 }
+.profile-confirm .btn:last-child:hover:not(:disabled) { background: var(--accent-hover) }
+.profile-confirm .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+@container (max-width: 360px) {
+  .profile-modal :is(th, td) { padding-inline: .3em }
+  .profile-modal tr > :first-child { width: 35% }
+  .profile-confirm { gap: .5em; padding-block: .8em; display: grid; grid-template-columns: auto minmax(0, 1fr) }
+  .profile-confirm .btn { padding-inline: .55em }
+}
+@media (max-height: 360px) { .profile-confirm { position: static } }

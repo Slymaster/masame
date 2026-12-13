@@ -212,6 +212,31 @@ pub fn available(base: &Path) -> Value {
 }
 
 impl Library {
+    /// Compare the same files the portable format stores. A review badge or the
+    /// length of the index alone cannot distinguish equally large libraries.
+    /// Keep filenames and all current game contents on the native side.
+    pub fn compare_profile(&self, base: &Path, next: &Archive) -> Res<Value> {
+        let _guard = self.lock();
+        let dir = base.join("games");
+        recover_delete(&dir)?;
+        let (mut games, mut reviews, mut missing) = (0usize, 0usize, 0usize);
+        if dir.try_exists().map_err(io)? {
+            for item in fs::read_dir(&dir).map_err(io)? {
+                let item = item.map_err(io)?;
+                let Some(name) = item.file_name().to_str().map(str::to_owned) else { continue };
+                if file_limit(&name).is_none() { continue }
+                require(item.file_type().map_err(io)?.is_file())?;
+                if name.ends_with(".sgf") {
+                    games += 1;
+                    if !next.files.contains_key(&name) { missing += 1; }
+                } else if name.ends_with(".review.json") {
+                    reviews += 1;
+                }
+            }
+        }
+        Ok(json!({"games":games,"reviews":reviews,"missing":missing}))
+    }
+
     pub fn archive(&self, base: &Path, stores: Stores, network: Option<String>) -> Res<Archive> {
         let _guard = self.lock();
         snapshot_locked(base, stores, network)
@@ -336,6 +361,25 @@ mod tests {
         lib.checkpoint(&games, "(;SZ[9]C[白];B[aa])", e(id), json!({"id":id,"cursor":1})).unwrap();
         lib.sidecar_write(&games,id,"review",&json!({"v":2,"leads":[-1.25,0.5]})).unwrap();
     }
+    #[test]
+    fn preview_counts_local_files_without_exposing_names_or_equating_equal_totals() {
+        let (a, b) = (sandbox("source"), sandbox("local"));
+        let lib = Library::default();
+        game(&lib, &a.0, "shared");
+        game(&lib, &a.0, "only-in-backup");
+        let archive = lib.archive(&a.0, stores("5k"), None).unwrap();
+        assert_eq!(lib.compare_profile(&b.0, &archive).unwrap(), json!({"games":0,"reviews":0,"missing":0}));
+        game(&lib, &b.0, "shared");
+        game(&lib, &b.0, "only-local");
+        let dir = b.0.join("games");
+        fs::remove_file(dir.join("shared.review.json")).unwrap();
+        fs::write(dir.join("unrelated.data"), "ignored").unwrap();
+        assert_eq!(lib.compare_profile(&b.0, &archive).unwrap(), json!({"games":2,"reviews":1,"missing":1}));
+        assert_eq!(lib.compare_profile(&a.0, &archive).unwrap(), json!({"games":2,"reviews":2,"missing":0}));
+        assert!(lib.read(&dir, "only-local").is_ok());
+        assert!(lib.pending(&b.0).unwrap().is_none());
+    }
+
     #[test]
     fn round_trip_overwrite_rollback_and_secret_exclusions() {
         let (a,b) = (sandbox("new"),sandbox("old"));

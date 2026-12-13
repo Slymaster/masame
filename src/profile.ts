@@ -11,7 +11,16 @@ import { restore } from './workspace/document'
 export type Stores = Record<string, string>
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 export interface Backups { previous: boolean; daily: boolean }
-export interface Preview { digest: string; created: number; games: string[]; reviews: number; stores: Stores }
+interface Totals { games: number; reviews: number }
+export interface Preview {
+  digest: string; created: number; games: string[]; reviews: number; stores: Stores
+  current?: Totals & { missing: number }
+}
+export interface ProfileCounts extends Totals { workshops: number; draft: boolean }
+export interface ProfileComparison {
+  created: number; digest: string; backup: ProfileCounts
+  current?: ProfileCounts & { missing: number }
+}
 interface Pending { stores: Stores; previous: Stores }
 export type ProfileSource = 'file' | 'daily' | 'previous'
 
@@ -119,7 +128,15 @@ export const profileStatus = () => call<Backups>('profile_status')
 export const exportProfile = (title: string) => profileAction(() => call<boolean>('profile_export', { title, stores: portableStores() }))
 export const cancelPreview = () => call<void>('profile_cancel')
 
-export async function inspectProfile(source: ProfileSource, title: string) {
+// Both sets of stores pass checkStores first. No settings, filenames, SGFs or
+// player names need to live in the comparison component.
+function counts(stores: Stores, totals: Totals): ProfileCounts {
+  const workspace = stores['masame.workspace']
+  return { games: totals.games, reviews: totals.reviews, draft: 'masame.studyDraft' in stores,
+    workshops: workspace ? JSON.parse(workspace).presets?.length ?? 0 : 0 }
+}
+
+export async function inspectProfile(source: ProfileSource, title: string): Promise<ProfileComparison | null> {
   const p = await call<Preview | null>('profile_preview', { source, title })
   if (!p) return null
   try {
@@ -128,7 +145,9 @@ export async function inspectProfile(source: ProfileSource, title: string) {
       loadSgf(sgf)
       if (i % 50 === 49) await new Promise(resolve => setTimeout(resolve, 0))
     }
-    return { digest: p.digest, created: p.created, games: p.games.length, reviews: p.reviews }
+    const backup = counts(p.stores, { games: p.games.length, reviews: p.reviews })
+    const current = p.current && { ...counts(portableStores(), p.current), missing: p.current.missing }
+    return { digest: p.digest, created: p.created, backup, current }
   } catch (e) { await cancelPreview(); throw e }
 }
 

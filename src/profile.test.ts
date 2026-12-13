@@ -67,6 +67,27 @@ describe('portable profile', () => {
     expect(vi.mocked(call)).toHaveBeenLastCalledWith('profile_cancel')
     expect(() => checkStores({ 'masame.journal':'[]' })).not.toThrow()
   })
+  it('compares the verified backup with the local counts without exposing the SGFs or changing any store', async () => {
+    const snap = snapshot(loadSgf('(;SZ[9];B[db])'))
+    const current = db({ ...original, 'masame.studyDraft': JSON.stringify({ v: 1, source: snap, work: snap }) })
+    const before = Array.from(current.m)
+    vi.stubGlobal('localStorage', current)
+    try {
+      const stores = { 'masame.workspace': JSON.stringify({ v: 1, zoom: 110, contrast: true, still: false, presets: [] }) }
+      vi.mocked(call).mockResolvedValueOnce({
+        digest: 'sample', created: 1, stores, games: ['(;SZ[9]PB[local player];B[dd])'], reviews: 1,
+        current: { games: 1, reviews: 0, missing: 1 },
+      })
+      expect(await inspectProfile('daily', 'open')).toEqual({
+        digest: 'sample', created: 1,
+        current: { games: 1, reviews: 0, missing: 1, workshops: 0, draft: true },
+        backup: { games: 1, reviews: 1, workshops: 0, draft: false },
+      })
+      expect(Array.from(current.m)).toEqual(before)
+      vi.mocked(call).mockResolvedValueOnce({ digest: 'mobile', created: 1, stores, games: [], reviews: 0 })
+      expect((await inspectProfile('file', 'open'))?.current).toBeUndefined()
+    } finally { vi.unstubAllGlobals() }
+  })
   it('recovers a native journal after a partial WebView copy and rolls back if the new stores exceed quota', async () => {
     const st = db({ 'masame.journal': '[]' })
     const finish = vi.fn(async (_: boolean) => {})
