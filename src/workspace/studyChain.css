@@ -1,0 +1,46 @@
+.study-chain {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 25px; align-items: center;
+  position: relative; min-width: 0; color: var(--ink); padding: 9px 10px;
+  border: 1px solid var(--rule); border-radius: 10px; background: var(--well);
+  font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums;
+}
+.sc-reading { padding-right: 4px }
+.sc-title, .sc-reading p { display: flex; gap: 4px 10px; align-items: baseline; flex-wrap: wrap }
+.sc-reading p { margin: 4px 0 0; font-size: 13px }
+.sc-title b { font-size: 15px }
+.sc-title strong { color: var(--accent); font-weight: 700 }
+.sc-title span, .sc-reading p b { display: inline-flex; align-items: center; gap: 6px }
+.sc-title span { margin-left: auto; color: var(--muted) }
+.sc-title span::before, .sc-reading p b::before {
+  content: ""; width: 7px; height: 7px; background: #185347; border: 1px solid #fff9ed;
+  box-shadow: 0 0 0 .5px #185347; flex-shrink: 0;
+}
+.sc-title span::before { width: 6px; height: 6px; transform: rotate(45deg) }
+.sc-reading p b::before { border-radius: 50% }
+.sc-reading p span { text-wrap: pretty; color: var(--muted) }
+.study-chain button {
+  display: flex; align-items: center; justify-content: center; border: none; color: var(--accent);
+  cursor: pointer; font: inherit; background: transparent; border-radius: 6px; padding: 0;
+}
+.study-chain button:hover { background: var(--hover) }
+.sc-stop { position: absolute; right: 4px; top: 4px; width: 32px; height: 32px }
+.sc-stop svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round }
+.sc-steps {
+  grid-column: 1 / -1; display: flex; gap: 3px; padding-top: 7px; margin-top: 8px; border-top: 1px solid var(--rule);
+  align-items: stretch; font-size: 12px; line-height: 1.5;
+}
+.sc-steps > span, .sc-steps button { display: flex; flex-direction: column; justify-content: center; padding: 2px 0 }
+.sc-steps > span { color: var(--muted); margin-right: 6px }
+.sc-steps button { min-width: 0; flex: 1 1 0; max-width: 55px; overflow-wrap: anywhere; background: var(--seg-on) }
+.sc-steps button b { font-weight: 700; color: var(--ink) }
+.sc-steps button[aria-current] { background: var(--accent); color: var(--sheet) }
+.sc-steps button[aria-current] b { color: inherit }
+.sc-steps button:focus-visible { outline-offset: 1px }
+.study-chain .sc-jump {
+  min-height: 34px; max-width: 8em; padding: 2px 8px; text-wrap: balance;
+  background: var(--seg-on); font-size: 12px; font-weight: 600;
+}
+.study-chain .sc-jump:hover { background: var(--hover) }
+@media (forced-colors: active) {
+  .sc-steps button[aria-current] { outline: 2px solid Highlight; outline-offset: -2px }
+}

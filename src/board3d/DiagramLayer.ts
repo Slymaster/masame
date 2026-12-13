@@ -43,6 +43,10 @@ export class DiagramLayer {
     for (const p of diagram.points) project(p.at)
     for (const l of diagram.links) { project(l.from); project(l.to) }
     if (diagram.anchor) project(diagram.anchor)
+    if (diagram.group) {
+      diagram.group.stones.forEach(project)
+      diagram.group.liberties.forEach(project)
+    }
     const vertices = Array.from(points.values())
     if (!vertices.length) return
     const key = JSON.stringify([W, H, vertices, diagram])

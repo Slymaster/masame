@@ -12,7 +12,7 @@ const sections = {
 type Entry = [string, keyof typeof sections, IconName, string, string, string, string?]
 const index = [
   ['games', 'play', 'library', 'Mes parties', 'My games', 'bibliothèque favoris import sgf library favourites favorites', 'B'],
-  ['study', 'study', 'book', 'Étudier la position', 'Study the position', 'sgf éditeur arbre commentaire variantes symboles flèche triangle editor tree variations notes symbols arrow draw', 'Alt+2'],
+  ['study', 'study', 'book', 'Étudier la position', 'Study the position', 'sgf éditeur arbre commentaire variantes symboles flèche triangle groupe libertés atari editor tree variations notes symbols arrow draw group liberties', 'Alt+2'],
   ['compare', 'study', 'target', 'Comparer deux coups', 'Compare two moves', 'analyser variantes groupes libertés analyse side by side analysis analyze liberties groups', 'Alt+3'],
   ['today', 'learn', 'calendar', 'Séance du jour', 'Today’s practice', 's’entraîner exercices rituel tsumego joseki fuseki comptage révisions daily exercises count', 'D'],
   ['free', 'view', 'cube', 'Caméra libre', 'Free camera', '3d contemplation tourner bouger angle zoom rotate move orbit cadrage'],

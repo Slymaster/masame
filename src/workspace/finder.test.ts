@@ -15,6 +15,13 @@ describe('local destinations', () => {
     expect(ids('download offline')).toEqual(['models'])
     expect(ids('3D fixe')).toEqual(['fixed'])
   })
+  it('locates Study from the group-reading vocabulary without starting a session', () => {
+    const study = vi.fn()
+    for (const q of ['libertés', 'liberties', 'atari']) {
+      expect(findDestinations(q, { study }, null, true).map(r => r.id)).toEqual(['study'])
+    }
+    expect(study).not.toHaveBeenCalled()
+  })
   it('locates the sharing sheet for an isolated SGF in both languages', () => {
     const share = vi.fn()
     for (const query of ['position seule', 'sans noms', 'position only', 'without names']) {

@@ -304,6 +304,136 @@ def draft_comparison(browser):
     finish(page, errors)
 
 
+def study_chain(browser, mode="2d"):
+    fr = mode == "2d"
+    record = RECORD[:-1] + "TR[df]LB[de:A]C[D4])"
+    page, errors = launch(browser, lang="fr" if fr else "en", record=record, mode=mode, network=False, strict=True, touch=True)
+    if not fr:
+        page.wait_for_function("document.querySelector('canvas[data-r=\"3d\"]')?.style.opacity==='1'", timeout=90000)
+    tabs = page.locator(".workspaces button")
+    tabs.nth(1).click()
+    slider = page.locator(".folio input[type=range]")
+    canvas = page.locator("canvas")
+    group = page.locator(".study-chain")
+    changes = group.locator(".sc-steps button")
+    original = board(page)
+    draft = page.evaluate("localStorage.getItem('masame.studyDraft')")
+    point(page, 3, 5)
+    expect(group.locator('[role=status]')).to_contain_text("Blanc · D4" if fr else "White · D4")
+    expect(group).to_contain_text("Atari")
+    expect(group).to_contain_text("1 liberté" if fr else "1 liberty")
+    expect(group).to_contain_text("D5")
+    expect(changes.locator("b")).to_have_text(["3", "2", "1"])
+    assert board(page) == original
+    assert page.evaluate("localStorage.getItem('masame.studyDraft')") == draft
+    assert page.evaluate("window.__badukState.diagram.group.liberties") == [[3, 4]]
+    assert page.evaluate("window.__badukState.diagram.points.length") == 2
+    page.locator(".markup-visibility").click()
+    page.wait_for_function("window.__badukState.diagram.points.length===0 && window.__badukState.diagram.group.stones.length===1")
+    # Count green overlay pixels on the actual 2D or projected 3D postcard, not just in the model.
+    def painted():
+        return page.evaluate("""async()=>{
+          const img = await createImageBitmap(await window.__badukView.snapshot())
+          const c=document.createElement('canvas')
+          c.width=c.height=512
+          const ctx=c.getContext('2d')
+          ctx.drawImage(img,0,0,512,512)
+          img.close()
+          const rgba=ctx.getImageData(0,0,512,512).data
+          let count=0
+          for(let i=0;i<rgba.length;i+=4) if(rgba[i+1]>rgba[i]*1.8 && rgba[i+1]>58 && rgba[i+2]>42) count++
+          return count
+        }""")
+    colored = painted()
+    page.keyboard.press("Escape")
+    expect(group).to_have_count(0)
+    expect(slider).to_have_value("6")
+    assert painted() + 10 < colored
+    canvas.focus()
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(group).to_contain_text("Atari")
+    expect(page.locator(".board-cursor")).to_contain_text("Groupe suivi" if fr else "Selected group")
+    page.keyboard.press("ArrowUp")
+    expect(page.locator(".board-cursor")).to_contain_text("Liberté" if fr else "Liberty")
+    page.keyboard.press("Escape")
+    expect(group).to_have_count(0)
+    expect(canvas).to_be_focused()
+    expect(slider).to_have_value("6")
+    point(page, 3, 5)
+    changes.first.click()
+    expect(slider).to_have_value("2")
+    expect(changes.first).to_have_attribute("aria-current", "step")
+    expect(group).to_contain_text("3 libertés" if fr else "3 liberties")
+    page.keyboard.press("Home")
+    expect(slider).to_have_value("0")
+    expect(group).to_contain_text("Avant la pose" if fr else "Before placement")
+    group.locator(".sc-jump").click()
+    expect(slider).to_have_value("2")
+    page.locator(".to-start").click()
+    point(page, 3, 4)
+    expect(group).to_contain_text("Prise au coup 7" if fr else "Captured on move 7")
+    expect(changes.locator("b")).to_have_text(["3", "2", "1", "×"])
+    assert not page.evaluate("window.__badukState.diagram?.group")
+    fits(page, ".study-chain, .sc-steps, .sc-steps button, .sc-title")
+    # Hit the button without scrolling it into view. WebKit 26 returns unzoomed
+    # DOMRects, so take the actual viewport coordinates from the browser.
+    jump = group.locator(".sc-jump").bounding_box()
+    page.mouse.click(jump["x"] + jump["width"] / 2, jump["y"] + jump["height"] / 2)
+    expect(slider).to_have_value("6")
+    assert board(page) == original
+    point(page, 4, 3)
+    point(page, 3, 4)
+    expect(group).to_contain_text("2 pierres" if fr else "2 stones")
+    expect(group).to_contain_text("D6 · C5 · E5")
+    expect(changes.locator("b")).to_have_text(["3", "2", "1", "3"])
+    work = page.evaluate("JSON.parse(localStorage.getItem('masame.studyDraft')).work.sgf")
+    assert work.count("LB[") == work.count("TR[") == 1 and "SL[" not in work
+    page.locator(".markup-toggle").click()
+    expect(group).to_have_count(0)
+    page.keyboard.press("Escape")
+    point(page, 3, 5)
+    expect(group).to_contain_text("D4")
+    tabs.first.click()
+    assert board(page) == original
+    assert not page.evaluate("window.__badukState.inspectable || window.__badukState.diagram?.group")
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
+def study_chain_3d(browser):
+    study_chain(browser, "3d")
+
+
+def study_chain_after_passes(browser):
+    page, errors = launch(browser, record=RECORD[:-1] + ";B[];W[])", network=False, strict=True, touch=True)
+    page.locator(".workspaces button").nth(1).click()
+    slider = page.locator(".folio input[type=range]")
+    expect(slider).to_have_value("8")
+    canvas = page.locator("canvas")
+    xy = canvas.evaluate("""async c=>{
+        const {geom}=await import('/src/board/BoardView.ts')
+        const g=geom(c.clientWidth,9,true,devicePixelRatio)
+        return {x:g.P[3],y:g.P[5]}
+    }""")
+    canvas.tap(position=xy)
+    group = page.locator(".study-chain")
+    expect(group).to_contain_text("Atari")
+    canvas.tap(position=xy)
+    expect(group).to_have_count(0)
+    canvas.focus()
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(group).to_contain_text("1 liberty")
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("Enter")
+    expect(slider).to_have_value("8")
+    assert board(page)[5][3] == -1
+    finish(page, errors)
+
+
 def study_marks(browser):
     record = RECORD[:-1] + "SQ[fc]C[À étudier])"
     page, errors = launch(browser, record=record, lang="fr", network=False, strict=True, touch=True)
@@ -2158,7 +2288,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, panel_position_3d, sky, guided_counts_3d, share_position_3d, review_course_3d, study_marks_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, share_position, share_draft, share_touch, offline_play, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, panel_position_3d, sky, guided_counts_3d, share_position_3d, review_course_3d, study_marks_3d, study_chain_3d] if "--3d" in sys.argv else [quick_find, profile_comparison, save_before_restore, compare, offline, follow_group, study, study_return, study_marks, study_chain, study_chain_after_passes, draft_comparison, fullscreen, panels, panel_position, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, review_course, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, mobile_counts, mobile_personal_counts, share_position, share_draft, share_touch, offline_play, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

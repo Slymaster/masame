@@ -29,6 +29,8 @@ export function Help() {
         `Use ${shortcut('K')} to find a tool, move number or point such as D5. Try “captures”, “notes”, “markup” or “passes” too. Use the arrow keys to preview positions on this branch.`}</p>
       <p className="quiet">{fr ? 'Clique sur le numéro du coup pour t’y rendre. Dans l’arbre, les flèches parcourent les variantes et Entrée affiche la position.' :
         'Click the move number to jump. In the tree, use the arrows to browse variations and Enter to show the position.'}</p>
+      <p className="quiet">{fr ? 'Dans Étudier, clique sur une pierre ou utilise Entrée. Les losanges montrent le groupe, les points ses libertés. Choisis une colonne pour retrouver le coup où le groupe a changé. Échap arrête le suivi.' :
+        'In Study, click a stone or press Enter. Diamonds mark its group and dots mark its liberties. Pick a column to revisit a change. Escape stops following.'}</p>
       <p className="quiet">{fr ? 'Dans Étudier, ouvre Repères pour marquer une pierre ou un point libre. Pour une flèche, choisis le départ puis l’arrivée. Terminer permet de rejouer. L’œil masque les repères sans les effacer.' :
         'In Study, select Markup to mark a stone or an empty point. For an arrow, select the start and then the end. Choose Done to play again. The eye hides marks without deleting them.'}</p>
       <p className="quiet">{fr ? 'Côte à côte, les cercles marquent les différences. Survole une pierre pour repérer les libertés du groupe sur chaque goban.' :

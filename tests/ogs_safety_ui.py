@@ -75,7 +75,7 @@ def exercise(browser, marker):
         page.wait_for_function("""window.__badukMock.calls.filter(c => c.cmd==='ogs_assistance').at(-1)?.args.blocked === true""")
         page.locator(".find-trigger").click()
         finder = page.locator(".quick-find")
-        for text in ("C4", "1", "notes", "captures", "passes", "compare two moves", "study the position", "first steps"):
+        for text in ("C4", "1", "notes", "captures", "passes", "compare two moves", "study the position", "liberties", "first steps"):
             finder.get_by_role("combobox").fill(text)
             expect(finder.get_by_role("option")).to_have_count(0)
             expect(finder.locator(".lib-diagram")).to_have_count(0)
@@ -83,6 +83,8 @@ def exercise(browser, marker):
         expect(finder).to_have_count(0)
         page.keyboard.press("t")
         page.keyboard.down("a")
+        page.keyboard.press("Alt+2")
+        assert not page.evaluate("window.__badukState.inspectable || window.__badukState.diagram?.group")
         page.keyboard.press("Alt+3")
         page.evaluate("""() => ['territory','review','memory','exercises','position','count'].forEach(
             name => window.__badukMock.emit('menu', name))""")

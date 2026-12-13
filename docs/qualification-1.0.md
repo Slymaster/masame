@@ -208,6 +208,13 @@ Sur téléphone, vérifier dans les deux langues, avec des marges système, que 
 
 Depuis une partie locale en cours, toucher une zone vide, un point neutre puis une pierre. L’indice doit apparaître sous le goban sans déplacer les intersections. Les trois réponses et le retour doivent rester accessibles. Après la troisième position, vérifier le total puis retrouver la partie en cours, sans ajout au journal. Refaire le parcours sur les WebViews d’iOS et d’Android, après installation et après mise à jour avec conservation du profil.
 
+### Suivre une pierre dans Étudier
+
+- Sur la position témoin ci-dessous, sélectionner D4 dans Étudier. Le tableau montre les coups où le groupe ou ses libertés ont changé. Aux coups 2, 3 et 5, vérifier respectivement trois, deux et une libertés. Le coup 6 ne change rien pour D4. Choisir la première colonne puis revenir au départ de l’étude.
+- Jouer D5. La prise au coup 7 apparaît avec une croix. Sélectionner **Avant la prise**, puis jouer E6 et D5. Deux losanges désignent les pierres liées, trois points indiquent D6, C5 et E5. Alterner les variantes. Les colonnes suivent uniquement la ligne affichée.
+- Refaire le parcours dans les deux langues avec clic, toucher, flèches et Entrée. Tester une position après deux passes, une prise suivie d’une reprise sur la même intersection et un retrait par placement SGF. Le suivi s’arrête à la disparition de la pierre d’origine. Une autre pierre peut être sélectionnée séparément.
+- Une sélection seule ne crée aucun brouillon, coup ou appel au moteur. Vérifier que les repères du SGF restent intacts à l’export. La carte postale doit garder les indications affichées. Échap, Repères, une annulation qui reconstruit l’arbre ou le départ d’Étudier arrêtent le suivi. Une copie protégée d’une partie OGS en cours ne permet jamais de l’activer.
+
 ### Position témoin
 
 Dans une copie de test, ouvrir ce SGF puis comparer **D5** et **E6** pour Noir.

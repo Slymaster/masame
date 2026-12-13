@@ -151,6 +151,10 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
       if (v) tools.apply(v)
       return false
     }
+    if (v && tools?.inspect && g.board.signMap[v[1]][v[0]]) {
+      tools.inspect(v)
+      return false
+    }
     if (isGuide && guide) {
       const ok = guide.try(v)
       if (!ok) say(retryHint(lang === 'fr', guide, v))
@@ -175,13 +179,13 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const displayed = isGuide ? guide!.displayed : preview?.game ?? g
   const board: Partial<Board3DState> = {
     signMap: displayed.board.signMap, last: tools?.onLast ? null : displayed.lastMove?.vertex ?? null, coords: true, toPlay: displayed.toPlay, pending: null,
-    diagram: tools?.ink, drawing: tools?.drawing,
+    diagram: tools?.ink, drawing: tools?.drawing, inspectable: tools?.inspect ? tools.escape ? 'follow' : 'select' : undefined,
     interactive: !!tools?.drawing || (isGuide ? !guide!.done && guide!.step !== 5 : !choosing && !g.ended && (!comparing || g.info.size <= 19 && !blocked && !moves.every(Boolean))),
     captures: { black: displayed.board.getCaptures(1), white: displayed.board.getCaptures(-1) },
     ownership: null, counting: isGuide && guide?.correction ? { dead: noDead(g.board.signMap), territory: guide.total.territory } : null,
     marks: isGuide ? guide!.marks : (preview ? [] : moves).flatMap((v, i): Mark[] => v ? [{ v, label: label(i), tone: 'ok' }] : []),
   }
-  const keys: Record<string, (() => void) | undefined> = { escape: tools?.drawing ? tools.escape : close, p: isGuide || comparing || tools?.drawing ? noop : () => play(null),
+  const keys: Record<string, (() => void) | undefined> = { escape: tools?.escape ?? close, p: isGuide || comparing || tools?.drawing ? noop : () => play(null),
     arrowleft: isGuide ? noop : () => browse(-1), arrowright: isGuide ? noop : () => browse(1),
     arrowup: isGuide ? noop : () => variation(-1), arrowdown: isGuide ? noop : () => variation(1),
     home: isGuide ? noop : () => browse(-g.cursor), end: isGuide ? noop : () => browse(g.moves.length), ' ': undefined }

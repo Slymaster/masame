@@ -559,7 +559,7 @@ export class Board3D {
 
   update(state: Board3DState) {
     if (this.dead) return
-    if (!!state.drawing !== !!this.state?.drawing) this.canvas.style.cursor = 'default'
+    if (!!state.drawing !== !!this.state?.drawing || state.inspectable !== this.state?.inspectable) this.canvas.style.cursor = 'default'
     if (!state.interactive || state.counting || state.drawing) this.hover = null
     if (this.ink && !state.diagram) { this.ink.dispose(); this.ink = undefined }
     this.sound.setEnabled(state.sound)
@@ -872,7 +872,7 @@ export class Board3D {
         return
       }
       const nh = v && s?.interactive && !s.signMap[v[1]][v[0]] ? v : null
-      c.style.cursor = nh ? 'pointer' : 'default'
+      c.style.cursor = nh || v && s?.inspectable && s.signMap[v[1]][v[0]] ? 'pointer' : 'default'
       if (nh?.[0] === this.hover?.[0] && nh?.[1] === this.hover?.[1]) return
       this.hover = nh; this.invalidate()
     }
@@ -903,7 +903,9 @@ export class Board3D {
     const dbl = (e: MouseEvent) => { if (this.camE && !this.state?.frameOnly && !this.pick(e)) this.resetCamera() }
     const click = (e: MouseEvent) => {
       const v = this.pick(e), s = this.state
-      if (!v || !s?.interactive) return
+      if (!v || !s) return
+      if (s.inspectable && s.signMap[v[1]][v[0]]) { this.onPlay(v); return }
+      if (!s.interactive) return
       if (s.counting || s.drawing) { this.onPlay(v); return }
       const col = s.toPlay
       if (this.onPlay(v)) this.drop(v, col)

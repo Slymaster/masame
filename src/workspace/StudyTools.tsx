@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
 import type { Vertex } from '../game'
+import { useStudyChain } from './StudyChain'
 import { Icon } from '../Icon'
 import { gtp } from '../katago'
 import { lang } from '../i18n'
@@ -20,6 +21,7 @@ const glyph = (tool: keyof typeof paths) => <svg width="20" height="20" viewBox=
 export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) => void) {
   const fr = lang === 'fr', g = doc?.game, node = g?.nodes[g.cursor], size = g?.info.size ?? 0
   const [tool, select] = useState<keyof typeof paths | null>(null)
+  const chain = useStudyChain(tool ? undefined : g, i => edit(s => s.game.goTo(i)))
   const [anchor, start] = useState<Vertex>()
   const [custom, setCustom] = useState('')
   const [hidden, hide] = useState(false)
@@ -80,11 +82,15 @@ export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) =
           onKeyDown={e => { if (!e.nativeEvent.isComposing && (e.key === 'Enter' || e.key === 'Escape')) e.currentTarget.blur() }} />}
         <p className="quiet" role="status"><b>{markName(tool, fr)}</b> · {step}</p>
       </div>
-    </div> : <p className="quiet">{fr ? 'Joue une autre suite sur cette copie.' : 'Try a different line on this copy.'}</p>}
+    </div> : chain?.panel ?? <p className="quiet">{fr
+      ? g.ended ? 'Sélectionne une pierre pour voir ses libertés.' : 'Essaie une suite ou sélectionne une pierre pour suivre ses libertés.'
+      : g.ended ? 'Select a stone to see its liberties.' : 'Try a line or select a stone to follow its liberties.'}</p>}
   </>
   return {
-    panel, drawing: tool ?? undefined, apply, escape: () => anchor ? start(undefined) : choose(null),
-    ink: !hidden && (count || anchor) ? { ...marks, anchor } : undefined,
+    panel, drawing: tool ?? undefined, apply, inspect: chain?.inspect,
+    escape: tool ? () => anchor ? start(undefined) : choose(null) : chain?.release,
+    ink: chain?.group || !hidden && (count || anchor)
+      ? { ...(hidden ? { points: [], links: [] } : marks), anchor, group: chain?.group } : undefined,
     onLast: !hidden && markedAt(marks, last),
   }
 }

@@ -1812,7 +1812,7 @@ export function App() {
             ...(pvMarks && { last: null, marks: pvMarks }),
             ...tr.board, signMap: visibleStones,
             ...(cands && { marks: cands.flatMap(c => c.v ? [{ v: c.v, label: c.label, tone: tone(c.loss) }] : []) }),
-            ...((silent || previewing) && { interactive: false, frameOnly: true }),
+            ...((silent || previewing) && { interactive: false, inspectable: undefined, frameOnly: true }),
             ...(silent && { coords: false, last: null, marks: null, diagram: undefined, drawing: undefined, ownership: null, counting: null, pending: null, lastCat: null }),
           }}
           onPlay={v => !silent && !previewing && play(v)}

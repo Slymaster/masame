@@ -10,7 +10,13 @@ export type Stroke =
   | { tool: 'AR' | 'LN'; at: Vertex; to: Vertex }
 export interface PointMark { at: Vertex; shape?: Shape; label?: string }
 export interface LinkMark { from: Vertex; to: Vertex; kind: 'AR' | 'LN' }
-export interface Diagram { points: PointMark[]; links: LinkMark[]; anchor?: Vertex }
+export interface Diagram {
+  points: PointMark[]
+  links: LinkMark[]
+  anchor?: Vertex
+  /** Transient study overlay. Never written to a node or included in its markup count. */
+  group?: { stones: Vertex[]; liberties: Vertex[] }
+}
 const names = {
   TR: ['Triangle', 'Triangle'], CR: ['Cercle', 'Circle'], SQ: ['Carré', 'Square'], MA: ['Croix', 'Cross'],
   LB: ['Lettre ou nombre', 'Letter or number'], AR: ['Flèche', 'Arrow'], LN: ['Trait', 'Line'], erase: ['Gomme', 'Eraser'],

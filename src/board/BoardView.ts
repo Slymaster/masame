@@ -10,7 +10,7 @@ import { recordFrame } from '../studioMetrics'
 import { contactAt, gx, gz, jitter, settle, type Placed } from '../board3d/logic'
 import { postcardCanvas, signatureFonts, toPng } from '../postcard'
 import { tap } from './frame'
-import { paintDiagram } from './diagram'
+import { paintDiagram, paintGroup, type InkPoint } from './diagram'
 import type { Diagram, Tool } from '../workspace/markup'
 import type { Cat } from '../classify'
 import { CAT_COLORS, CAT_SYMBOLS } from '../cats'
@@ -34,6 +34,8 @@ export interface BoardState {
   /** SGF annotations in a study. A drawing tool may target both stones and empty points. */
   diagram?: Diagram
   drawing?: Tool
+  /** In Study, a stone can be selected even after two passes. */
+  inspectable?: 'select' | 'follow'
   /** Grid rectangle [x0, y0, x1, y1] left clear; a light veil covers the rest of the board. */
   focus?: [number, number, number, number] | null
   /** Points where the side-by-side boards differ, including stones taken off the board. */
@@ -497,7 +499,7 @@ export class BoardView {
         return
       }
       const nh = v && s?.interactive && !s.signMap[v[1]][v[0]] ? v : null
-      canvas.style.cursor = nh ? 'pointer' : 'default'
+      canvas.style.cursor = nh || v && s?.inspectable && s.signMap[v[1]][v[0]] ? 'pointer' : 'default'
       if (nh?.[0] === this.hover?.[0] && nh?.[1] === this.hover?.[1]) return
       this.hover = nh; this.req()
     }
@@ -507,8 +509,11 @@ export class BoardView {
     const click = (e: MouseEvent) => { if (this.pointer === 'mouse') act(e) }
     const act = (e: MouseEvent) => {
       const touch = this.pointer !== 'mouse', v = this.pick(e, touch), s = this.state
-      if (!v || !s?.interactive) return
-      if (!this.onPlay) return
+      if (!v || !s || !this.onPlay) return
+      if (s.inspectable && s.signMap[v[1]][v[0]]) {
+        this.hover = null; this.req(); this.onPlay(v); return
+      }
+      if (!s.interactive) return
       if (s.counting || s.drawing) { this.onPlay(v); return }
       const r = tap(this.hover, v, this.pointer)
       if (!r.play) { this.hover = s.signMap[v[1]][v[0]] ? null : [v[0], v[1]]; this.req(); return } // no ghost on a stone
@@ -606,7 +611,7 @@ export class BoardView {
   update(state: BoardState) {
     // a finger's ghost waits for its second tap only on the position it was put on (compared by content: trainers rebuild maps)
     const pos = state.signMap.map(r => r.join('')).join('/')
-    if (!!this.state?.drawing !== !!state.drawing) this.canvas.style.cursor = 'default'
+    if (!!this.state?.drawing !== !!state.drawing || this.state?.inspectable !== state.inspectable) this.canvas.style.cursor = 'default'
     if (!state.interactive || state.counting || state.drawing || this.pointer !== 'mouse' && pos !== this.pos) this.hover = null
     this.pos = pos
     this.reconcile(state)
@@ -751,29 +756,11 @@ export class BoardView {
       }
       c.restore()
     }
-    if (s.chain?.length) {
-      // A diamond on stones, a disc on empty liberties. Do not cover outer rings or rely on colour.
-      c.save()
-      c.lineWidth = Math.max(1, g.cell * .035)
-      const r = Math.max(1.55, g.cell * .115)
-      for (const [i, j] of s.chain) {
-        const [x, y] = this.at(i, j)
-        const dark = s.signMap[j][i] === 1
-        c.fillStyle = dark ? '#f9f1dd' : '#185347'; c.strokeStyle = dark ? '#163b33' : '#fff9ed'
-        c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y)
-        c.closePath(); c.fill(); c.stroke()
-      }
-      c.restore()
-    }
-    if (s.liberties?.length) {
-      c.save()
-      c.lineWidth = Math.max(1, g.cell * .045)
-      c.fillStyle = '#185347'; c.strokeStyle = '#fcf4e4'
-      for (const [x, y] of s.liberties) {
-        c.beginPath(); c.arc(g.P[x], g.P[y], g.cell * .15, 0, TAU); c.fill(); c.stroke()
-      }
-      c.restore()
-    }
+    const position = s.diagram || s.chain?.length || s.liberties?.length ? ([i, j]: Vertex): InkPoint => {
+      const [x, y] = this.at(i, j)
+      return { x, y, cell: g.cell, sign: s.signMap[j][i] }
+    } : null
+    if (position && (s.chain?.length || s.liberties?.length)) paintGroup(c, position, s.chain, s.liberties)
     if (s.focus || s.frame || s.marks?.length) {
       c.globalAlpha = 0.55 // the suggested line's stones, half-toned like the pending one; their numbers stay solid
       for (const m of s.marks ?? []) if (m.tone === 'black' || m.tone === 'white') stone(c, g, m.v[0], m.v[1], m.tone === 'black' ? 1 : -1, 1, undefined, sk)
@@ -798,10 +785,7 @@ export class BoardView {
     if (h && s.interactive && !s.signMap[h[1]]?.[h[0]]) {
       c.globalAlpha = 0.35; stone(c, g, h[0], h[1], s.toPlay, 1, undefined, sk); c.globalAlpha = 1
     }
-    if (s.diagram) paintDiagram(c, s.diagram, ([i, j]) => {
-      const [x, y] = this.at(i, j)
-      return { x, y, cell: g.cell, sign: s.signMap[j][i] }
-    })
+    if (s.diagram && position) paintDiagram(c, s.diagram, position)
     if (this.onPlay) recordFrame('2D', now, !!(a || this.shook))
     if (a || this.shook) this.req()
   }
