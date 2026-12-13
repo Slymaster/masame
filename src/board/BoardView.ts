@@ -25,8 +25,8 @@ export interface BoardState {
   sound: boolean
   /** KataGo ownership, row-major from the top-left, +1 = Black; null hides the territory view. */
   ownership: number[] | null
-  /** Counting phase: clicks go to stones (toggle dead/alive) instead of placing; territory owner per point. */
-  counting: { dead: boolean[][]; territory: Sign[][] } | null
+  /** Counting has no ghost stones. Mark dead groups by default or explore empty areas in a guided count. */
+  counting: { dead: boolean[][]; territory: Sign[][]; areas?: boolean } | null
   /** Lettered markers on empty points (the joseki trainer): best and ok filled, a mistake as a ring. */
   marks?: Mark[] | null
   /** Grid rectangle [x0, y0, x1, y1] left clear; a light veil covers the rest of the board. */
@@ -481,8 +481,8 @@ export class BoardView {
     const move = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return // a finger has no hover: its ghost comes from tap()
       const v = this.pick(e), s = this.state
-      if (s?.counting) { // only stones are clickable while counting; no ghost stone
-        canvas.style.cursor = v && s.interactive && s.signMap[v[1]][v[0]] ? 'pointer' : 'default'
+      if (s?.counting) {
+        canvas.style.cursor = v && s.interactive && (s.counting.areas ? !s.signMap[v[1]][v[0]] : s.signMap[v[1]][v[0]]) ? 'pointer' : 'default'
         return
       }
       const nh = v && s?.interactive && !s.signMap[v[1]][v[0]] ? v : null

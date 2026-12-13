@@ -90,6 +90,20 @@ Le scénario alterne six décors en 3D, le mode sans interface, les deux coups d
 - Avec la position témoin ci-dessous, explorer A, annoter le coup 7 et revenir à Jouer. Rouvrir Analyser et choisir **Départ · 6**. D4 est à nouveau blanche et D5 est vide. Dans Étudier, avancer d’un coup doit retrouver la prise et la note, y compris après redémarrage. Refaire le retour depuis une autre branche de même longueur et depuis une décision ouverte en revue.
 - Dans Apprendre → Progrès, contrôler le journal avec des séances de part et d’autre du lundi local et du Nouvel An. Les flèches parcourent les semaines enregistrées. Activer une pierre doit limiter le détail à sa journée. Toute la semaine rend le focus au jour choisi. Les rituels sont comptés en jours distincts et restent en dehors des essais. Vérifier que la consultation ne modifie ni la répétition espacée ni le journal. Sans historique, la page ne montre pas de calendrier vide.
 
+### Vérifier le comptage guidé
+
+Sur ordinateur, ouvrir un SGF 9 × 9 avec règles chinoises et komi 7,5. Les livres de joseki et de fuseki ainsi que leurs leçons doivent indiquer 19 × 19, komi 6,5 et règles japonaises. En revenant à la partie, retrouver le SGF intact et sa légende.
+
+Ouvrir **Apprendre → Compter** avec une bibliothèque vide, hors connexion, sans réseau KataGo. Compter une zone en la sélectionnant ou au clavier avec **Compter une zone**. Revenir sur la même zone ne double pas ses points. Toutes les pierres de ces trois diagrammes originaux sont vivantes. Le décompte suit les règles japonaises.
+
+| Position | Noir | Blanc | Résultat |
+| --- | --- | --- | --- |
+| Les points neutres | 24 | 24 | Égalité. Les 9 points du centre sont neutres. |
+| Les prisonniers | 24 + 5 | 27 + 1 | Noir gagne d’un point. |
+| Le komi | 28 | 24 + 1 + 6,5 | Blanc gagne de 3,5 points. |
+
+Avec une partie revue, les positions personnelles restent prioritaires. Sélectionner une couleur, essayer un exemple puis revenir. Le choix doit rester actif. Seule la validation d’une vraie estimation personnelle doit modifier les statistiques de comptage, le journal et la fiche de la partie.
+
 ### Position témoin
 
 Dans une copie de test, ouvrir ce SGF puis comparer **D5** et **E6** pour Noir.
@@ -125,4 +139,4 @@ Dans **Vérifier la lecture**, l’avance est signée du point de vue du joueur 
 | Paysages et sons associés | Fiches de [bambous](../public/assets/board3d/bambous/CREDITS.md), [galets](../public/assets/board3d/galets/CREDITS.md), [hanami](../public/assets/board3d/hanami/CREDITS.md), [hanok](../public/assets/board3d/hanok/CREDITS.md), [honinbo](../public/assets/board3d/honinbo/CREDITS.md), [neige](../public/assets/board3d/neige/CREDITS.md), [nuages](../public/assets/board3d/nuages/CREDITS.md), [pavillon](../public/assets/board3d/pavillon/CREDITS.md), [pluie](../public/assets/board3d/pluie/CREDITS.md) et [verre](../public/assets/board3d/verre/CREDITS.md). |
 | Main de l’adversaire | [Modèle MakeHuman, composants CC0 et procédé de fabrication](../src-tauri/assets/hand/CREDITS.md). |
 | Parties anciennes | [Provenance des 21 parties d’Edo](../public/assets/classics/SOURCES.md). Coups et informations factuelles, sans reprendre les commentaires des sources. Réexaminer la provenance avant tout ajout. |
-| Enseignement | [Initiation originale](../src/workspace/firstSteps.ts) et position témoin ci-dessus. [Générateur local](../scripts/joseki/generate.ts) des arbres de joseki et de fuseki. Les exercices personnels proviennent des parties du joueur. |
+| Enseignement | [Initiation originale](../src/workspace/firstSteps.ts), [comptages guidés](../src/count/examples.ts) et position témoin ci-dessus. [Générateur local](../scripts/joseki/generate.ts) des arbres de joseki et de fuseki. Les exercices personnels proviennent des parties du joueur. |

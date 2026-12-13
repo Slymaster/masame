@@ -1,8 +1,11 @@
 // "Compter": a position from one of your reviewed games, on the board; you say who leads and by how much, and KataGo's
 // lead, read by the review, answers. Five positions a session (two in the ritual's hand). It borrows the board and the card.
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Board3DState } from '../board3d/Board3D'
-import type { Game } from '../game'
+import type { Game, Vertex } from '../game'
+import { isMobile } from '../platform'
+import { reveal, startExample, tally, type Attempt } from './examples'
+import { CountAction, ExamplePanel } from './ExamplePanel'
 import { reviewKey } from '../exercises/deck'
 import { analysisRules } from '../rules'
 import { failureText, t } from '../i18n'
@@ -50,15 +53,27 @@ export function useCounting({ open, setOpen, blocked, canAnalyze, light, setThin
   const [done, setDone] = useState<{ n: number; right: number; seen: Set<string> }>(() => ({ n: 0, right: 0, seen: new Set() }))
   const [who, setWho] = useState<1 | -1 | 0 | null>(null), [by, setBy] = useState(5)
 
+  const [example, setExample] = useState<Attempt | null>(null)
+  const request = useRef(0)
   const next = (fresh = false) => {
+    const id = ++request.current
     const d = fresh ? { n: 0, right: 0, seen: new Set<string>() } : done
     if (fresh) setDone(d)
     setRun('loading'); setWho(null); setBy(5)
-    draw(d.seen).then(r => setRun(r ?? (d.n ? 'spent' : 'none')), e => setRun({ id: '', game: null!, at: 0, lead: 0, guess: null, own: null, lighting: false, error: e }))
+    draw(d.seen).then(r => {
+      if (request.current !== id) return
+      setRun(r ?? (d.n ? 'spent' : 'none'))
+      if (!r && !d.n && !isMobile) setExample(startExample())
+    }, error => {
+      if (request.current === id) setRun({ id: '', game: null!, at: 0, lead: 0, guess: null, own: null, lighting: false, error })
+    })
   }
   useEffect(() => { if (open && run === null) next(true) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (blocked) setOpen(false) }, [blocked]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!open) setRun(null) }, [open])
+  useEffect(() => {
+    if (!open) { setRun(null); setExample(null) }
+    return () => { request.current++ } // a slow library read cannot replace a later session
+  }, [open])
 
   const r = run && typeof run === 'object' && !run.error ? run : null
   const answer = () => {
@@ -88,6 +103,28 @@ export function useCounting({ open, setOpen, blocked, canAnalyze, light, setThin
   const none = { open, toggle, close, play: () => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null, info: null as { size: number; komi: number } | null,
     available, today: countedToday(store, now), median: fig.median, n: fig.n }
   if (!open) return none
+  const acts = <button className="act" onClick={close} title="Esc"><Icon name="arrow-back-up" />{t.backToGame}</button>
+  const keys: Record<string, (() => void) | undefined> = {
+    escape: close, ' ': undefined, arrowup: () => {}, arrowdown: () => {}, arrowleft: () => {}, arrowright: () => {}, home: () => {}, end: () => {}, p: () => {},
+  }
+
+  // Examples are fully scored diagrams. They never enter the library, journal or estimation statistics.
+  if (example && !blocked) {
+    const { signMap, captures, komi, dead } = example.lesson
+    const totals = tally(example)
+    const board: Partial<Board3DState> = {
+      signMap, last: null, toPlay: 1, coords: true, captures, marks: null, ownership: null, focus: null,
+      interactive: example.picked === null, counting: { dead, territory: totals.territory, areas: true },
+    }
+    const play = (v: Vertex | null) => {
+      if (v) setExample(a => a && reveal(a, v))
+      return false
+    }
+    const props = { attempt: example, totals, change: setExample }
+    const body = <ExamplePanel {...props} resume={run !== 'none'} />
+    const controls = <>{acts}<CountAction {...props} /></>
+    return { ...none, board, play, body, acts: controls, keys, info: { size: signMap.length, komi, rules: 'Japanese' } }
+  }
 
   const pos = r?.game.boards[r.at], last = r?.game.moves[r.at - 1]
   const board: Partial<Board3DState> = !r || !pos ? { interactive: false, marks: null } : {
@@ -128,12 +165,9 @@ export function useCounting({ open, setOpen, blocked, canAnalyze, light, setThin
           : <p className="say">{t.countYours(r.guess!)}</p>}
       </>}
       <p className="say">{fig.median === null ? t.countNoneYet : t.countMedian(fig.median, fig.n)}</p>
+      {!isMobile && run && run !== 'loading' && !r?.lighting && <button className="link count-open" onClick={() => setExample(startExample())}>{t.countExamples.open}</button>}
     </section>
   )
-  const acts = <button className="act" onClick={close} title="Esc"><Icon name="arrow-back-up" />{t.backToGame}</button>
-  const keys: Record<string, (() => void) | undefined> = {
-    escape: close, ' ': undefined, arrowup: () => {}, arrowdown: () => {}, arrowleft: () => {}, arrowright: () => {}, home: () => {}, end: () => {}, p: () => {},
-  }
   return { ...none, board, note, links, body, acts, keys, info: r?.game.info ?? null } // the meta line reads the position's board and komi
 }
 

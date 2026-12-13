@@ -74,7 +74,7 @@ def exercise(browser, marker):
             name => window.__badukMock.emit('menu', name))""")
         page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         page.keyboard.up("a")
-        expect(page.locator(".folio")).to_have_count(0)
+        expect(page.locator(".folio, .ct, .count-example")).to_have_count(0)
         expect(page.locator(".note")).to_contain_text("OGS game copy")
         expect(history).to_have_value("3")
         assert not page.evaluate("""() => {

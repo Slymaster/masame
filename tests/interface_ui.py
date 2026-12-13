@@ -468,6 +468,99 @@ def book_caption(browser):
     finish(page, errors)
 
 
+def guided_counts(browser, mode="2d"):
+    page, errors = launch(browser, mode=mode, network=False, lang="fr", strict=True)
+    original = board(page)
+    if mode == "3d":
+        page.wait_for_function("""document.querySelector('canvas[data-r="3d"]')?.style.opacity === '1'""", timeout=60000)
+    stored = """['masame.journal','masame.counting','masame.today'].map(k => localStorage.getItem(k))"""
+    before = page.evaluate(stored)
+    page.keyboard.press("d")
+    page.locator(".deck-row").filter(has=page.get_by_text("Compter", exact=True)).click()
+    panel = page.locator(".count-example")
+    action = page.locator(".count-action")
+    expect(panel.locator("h2")).to_have_text("Les points neutres")
+    territory = "window.__badukState.counting.territory.flat()"
+    count = lambda: page.evaluate(territory + ".filter(Boolean).length")
+    empty = board(page)
+    assert count() == 0 and len(empty) == 9
+    point(page, 0, 0)
+    expect(panel.get_by_role("status")).to_have_text("12 points pour Noir.")
+    point(page, 1, 1)
+    assert count() == 12 and board(page) == empty
+    point(page, 4, 0)
+    expect(panel.get_by_role("status")).to_contain_text("neutres")
+    assert count() == 12
+    point(page, 3, 0)
+    expect(panel.get_by_role("status")).to_contain_text("vivante")
+    # Walk the other regions using only the keyboard. The centre stays neutral.
+    action.focus()
+    for _ in range(3):
+        page.keyboard.press("Enter")
+    expect(action).to_have_text("Masquer le décompte")
+    assert count() == 48
+    page.keyboard.press("Enter")
+    assert count() == 0
+    choices = panel.locator(".count-choices button")
+    fits(page, ".count-example, .count-example table, .count-choices, .count-action")
+    choices.nth(1).click()
+    expect(panel.locator("h2")).to_have_text("Bien vu · Égalité")
+    assert count() == 48
+    expect(panel.locator("h2")).to_be_focused()
+    action.click()
+    expect(panel.locator("h2")).to_have_text("Les prisonniers")
+    choices.nth(1).click()
+    expect(panel.get_by_role("status")).to_contain_text("Ton choix était Blanc +3.")
+    expect(panel.locator("tfoot td")).to_have_text(["29", "28"])
+    action.click()
+    expect(panel.locator("h2")).to_have_text("Le komi")
+    expect(page.locator(".meta > span").first).to_have_text("9×9 · komi 6,5 · règles japonaises")
+    # Even with the large text preference the answers fit on the small desktop.
+    assert choices.last.evaluate("""el => { const a=el.getBoundingClientRect(), b=el.closest('.body').getBoundingClientRect()
+        return a.top >= b.top - 1 && a.bottom <= b.bottom + 1 }""")
+    choices.last.focus()
+    page.keyboard.press("Enter")
+    expect(panel.locator("h2")).to_have_text("Bien vu · Blanc +3,5")
+    expect(panel.locator("tfoot td")).to_have_text(["28", "31,5"])
+    action.click()
+    expect(panel.locator("h2")).to_have_text("Les points neutres")
+    assert count() == 0
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+    assert board(page) == original and page.evaluate(stored) == before
+    finish(page, errors)
+
+
+def guided_counts_3d(browser):
+    guided_counts(browser, mode="3d")
+
+
+def personal_counts(browser):
+    # A guided example must not displace or regrade the player's own estimate.
+    game = {"id": "first", "source": "file", "date": 1700000000000, "size": 9, "me": 0, "komi": 6.5, "handicap": 0,
+            "black": {"name": "B", "rank": ""}, "white": {"name": "W", "rank": ""}, "review": {"moments": 0}, "result": "W+R"}
+    page, errors = launch(browser, network=False, strict=True, commands={"library_list": {"ok": [game]},
+        "library_write": {"ok": None}, "library_read": {"ok": RECORD.replace("Chinese", "Japanese")},
+        "library_sidecar_read": {"ok": {"leads": [None, None, None, 5]}}})
+    page.keyboard.press("d")
+    page.locator(".deck-row").filter(has=page.get_by_text("Counting", exact=True)).click()
+    expect(page.locator(".ct")).to_be_visible()
+    page.get_by_role("radio", name="Black", exact=True).click()
+    personal = board(page)
+    page.locator(".count-open").click()
+    expect(page.locator(".count-example h2")).to_have_text("Neutral points")
+    page.get_by_role("button", name="Draw", exact=True).click()
+    page.get_by_role("button", name="Back to my positions", exact=True).click()
+    expect(page.get_by_role("radio", name="Black", exact=True)).to_be_checked()
+    assert board(page) == personal
+    assert page.evaluate("localStorage.getItem('masame.counting')") is None
+    page.get_by_role("button", name="Answer", exact=True).click()
+    page.wait_for_function("JSON.parse(localStorage.getItem('masame.counting'))?.errs.length === 1")
+    assert page.evaluate("JSON.parse(localStorage.getItem('masame.counting')).errs[0].err") == 0
+    assert page.evaluate("window.__badukMock.calls.filter(c => c.cmd === 'library_write').length") == 1
+    finish(page, errors)
+
+
 def first_steps(browser):
     page, errors = launch(browser, record=None, network=False, lang="fr")
     start = page.locator(".first-route")
@@ -636,7 +729,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_log, workshop, library, keep_file, book_caption, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, guided_counts_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_log, workshop, library, keep_file, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

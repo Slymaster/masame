@@ -854,8 +854,8 @@ export class Board3D {
         return
       }
       const v = this.pick(e), s = this.state
-      if (s?.counting) { // only stones are clickable while counting; no ghost stone
-        c.style.cursor = v && s.interactive && s.signMap[v[1]][v[0]] ? 'pointer' : 'default'
+      if (s?.counting) {
+        c.style.cursor = v && s.interactive && (s.counting.areas ? !s.signMap[v[1]][v[0]] : s.signMap[v[1]][v[0]]) ? 'pointer' : 'default'
         if (this.hover) { this.hover = null; this.invalidate() }
         return
       }
