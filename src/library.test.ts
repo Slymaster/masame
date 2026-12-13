@@ -205,6 +205,28 @@ describe('a game and its entry', () => {
     expect(host.log.filter(x => x.startsWith('library_write'))).toEqual([`library_write ${id}`])
     expect(lib.get()?.[0]).toMatchObject({ id, source: 'file', me: 1, black: { name: 'a' } })
   })
+  it('lets a player retry the very same file after a failed write, retaining its branches and notes', async () => {
+    const sgf = '(;SZ[9]PB[Aya]C[Root];B[ee](;W[gc])(;W[dh]C[Note]))'
+    const g = await game(sgf)
+    let attempt = 0
+    host.answer = (cmd, args) => {
+      if (cmd === 'library_list') return []
+      if (cmd === 'library_write') {
+        if (!attempt++) throw Error('disk full')
+        expect(args?.sgf).toContain('W[dh]')
+        expect(args?.sgf).toContain('C[Note]')
+        expect(args?.sgf).toContain('W[gc]')
+      }
+    }
+    await expect(lib.keep(g, 'file', 0)).rejects.toThrow('disk full')
+    expect(lib.idOf(g)).toBeUndefined()
+    expect(lib.get()).toEqual([])
+    const id = await lib.keep(g, 'file', 0)
+    expect(attempt).toBe(2)
+    expect(lib.active(g)).toBe(true)
+    expect(lib.idOf(g)).toBe(id)
+    expect(lib.get()?.map(e => e.id)).toEqual([id])
+  })
   it('writes a saved position again with the moves played since, under the same id and date', async () => {
     host.answer = cmd => (cmd === 'library_list' ? [] : undefined)
     const g = await game('(;SZ[9]AB[cc])'), id = await lib.rewrite(g, 'position', 0)

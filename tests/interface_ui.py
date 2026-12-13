@@ -57,7 +57,7 @@ def compare(browser):
     def reply(lead, visits):
         return {"ok": {"rootInfo": {"winrate": 0.5, "visits": visits, "scoreLead": lead},
                        "moveInfos": [{"move": "H8", "order": 0, "pv": ["H8"]}]}}
-    answers = [{"err": {"code": "engine_stopped"}}, reply(-2, 100), reply(1, 100), reply(-3, 400), reply(1, 400)]
+    answers = [{"err": {"code": "engine_stopped"}}, reply(-0.4, 100), reply(3.5, 100), reply(-0.56, 400), reply(3.56, 400)]
     page, errors = launch(browser, commands={"engine_analyze": answers})
     original = board(page)
     analyze = page.locator(".workspaces button").nth(2)
@@ -68,6 +68,13 @@ def compare(browser):
     expect(page.locator(".candidate").first).to_contain_text("D5")
     point(page, 4, 3)
     page.get_by_role("button", name="Try again", exact=True).click()
+    expect(page.locator(".verdict")).to_contain_text("KataGo favours B by about 4.1 points")
+    page.get_by_text("Inspect evidence", exact=True).click()
+    table = page.locator(".folio details .compare-values")
+    expect(table.locator("tbody tr").last).to_contain_text("-0.56")
+    expect(table.locator("tbody tr").last).to_contain_text("+3.56")
+    expect(table.locator("tfoot td")).to_have_text("+4.12")
+    fits(page, ".folio details, .folio details td")
     page.locator(".compare-together").click()
     dialog = page.locator("dialog.parallel")
     expect(dialog.locator("canvas")).to_have_count(2)
@@ -110,6 +117,7 @@ def offline(browser):
     # A local read must be just as useful when the engine is absent. No score or reply may be invented.
     page, errors = launch(browser, lang="fr", network=False)
     initial = board(page)
+    expect(page.locator(".card .cta")).to_have_count(0)
     page.locator(".workspaces button").nth(2).click()
     point(page, 3, 4)
     point(page, 4, 3)
@@ -128,6 +136,9 @@ def offline(browser):
     expect(page.locator(".tl input[type=range]")).to_have_value("7")
     page.locator(".workspaces button").first.click()
     assert board(page) == initial
+    expect(page.locator(".card .cta")).to_have_count(0)
+    page.locator(".doors button").first.click()
+    expect(page.locator(".sheet .cta")).to_be_visible()
     assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
     finish(page, errors)
 
@@ -280,6 +291,42 @@ def library(browser):
     finish(page, errors)
 
 
+def keep_file(browser):
+    page, errors = launch(browser, record=BRANCHES, lang="fr", network=False, commands={
+        "library_write": [{"err": {"code": "io"}}, {"ok": None}]})
+    original = board(page)
+    expect(page.locator(".card .cta")).to_have_count(0)
+    page.locator(".doors button").nth(2).click()
+    keep = page.get_by_role("button", name="Garder ce SGF")
+    expect(keep).to_be_visible()
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='library_write')")
+    keep.click()
+    expect(page.locator(".lib-panel [role=alert]")).to_be_visible()
+    expect(page.locator(".lib-row")).to_have_count(0)
+    keep.click()
+    expect(page.locator(".lib-row")).to_have_count(1)
+    expect(page.locator(".lib-row")).to_be_focused()
+    expect(page.locator(".lib-panel [role=alert]")).to_have_count(0)
+    expect(keep).to_have_count(0)
+    writes = page.evaluate("window.__badukMock.calls.filter(c=>c.cmd==='library_write').map(c=>c.args)")
+    assert len(writes) == 2 and writes[0]["id"] == writes[1]["id"]
+    assert "C[notes]" in writes[-1]["sgf"] and "W[hh]" in writes[-1]["sgf"]
+    page.keyboard.press("Escape")
+    assert board(page) == original
+    page.locator(".doors button").nth(2).click()
+    expect(keep).to_have_count(0)
+    expect(page.locator(".lib-row")).to_have_count(1)
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+    # A position with setup stones but no moves is also a document, never a welcome screen.
+    for source in ["", "PC[https://online-go.com/game/7474]"]:
+        page, errors = launch(browser, record=f"(;SZ[9]AB[dd]{source})", network=False)
+        expect(page.locator(".card .cta")).to_have_count(0)
+        page.locator(".doors button").nth(2).click()
+        expect(page.get_by_role("button", name="Keep this SGF")).to_have_count(0 if source else 1)
+        finish(page, errors)
+
+
 def new_and_mobile(browser):
     page, errors = launch(browser, record=None, network=False)
     page.locator(".first-route").click()
@@ -361,7 +408,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, workshop, library, new_and_mobile]
+            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, panels, workshop, library, keep_file, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

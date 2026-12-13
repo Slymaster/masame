@@ -565,6 +565,7 @@ export function App() {
   // the position editor: its position starts a game against the AI (through the Play sheet), by two, or stays shown
   const [fromPos, setFromPos] = useState<Game | null>(null) // the Play sheet starts from this position
   useEffect(() => { if (sheet !== 'game') setFromPos(null) }, [sheet])
+  const openedFiles = useRef(new WeakSet<Game>()) // local SGFs are kept only on request, review or practice
   const positions = useRef(new WeakSet<Game>()) // shown positions: saved, they enter the library as 'position'
   const ed = useEditor({
     view, open: panel === 'editor', setOpen: panelOpen('editor'), blocked: assistanceBlocked || !!review, size: game.info.size,
@@ -769,6 +770,7 @@ export function App() {
         // the classifier reads each side's level in BR/WR: an older bot game kept the ranks only in its entry
         for (const [k, sd] of [['BR', e.black], ['WR', e.white]] as const) if (!g.root.data[k]?.[0] && sd.rank) g.root.data[k] = [sd.rank]
       }
+      if (!e && from.ogsId === undefined) openedFiles.current.add(g)
       const again = e && protectedSource(g) === null ? resumeEntry(e, g) : null
       start(g, again?.bot ?? null)
       if (again?.clock) { setClock(again.clock); setClockPaused(true) }
@@ -1604,7 +1606,10 @@ export function App() {
     { key: 'count', title: t.countSection, body: <p className="say">{ct.median === null ? t.countNoneYet : t.countMedian(ct.median, ct.n)}</p> },
     { key: 'letter', title: t.letterSection, body: <MonthLetters played={ex.games} ranks={ranks.p.games} /> },
   ]
-  const beginner = !isMobile && sheet !== 'game' && !workLocked && !review && !panel && !dirty && !game.moves.length
+  const openedFile = openedFiles.current.has(game)
+  const welcome = !workLocked && !review && !panel && !playingLocal && !result && !online && !bot && !clock &&
+    !openedFile && !positions.current.has(game) && !isLocal(game) && !library.idOf(game) && !game.moves.length
+  const beginner = !isMobile && sheet !== 'game' && welcome
   const cta = settings.opponent === 'ai' && !canPlayAI && (
     <div className="cta">
       {beginner && <button className="first-route" onClick={() => ws.start('guide')}>
@@ -1781,7 +1786,7 @@ export function App() {
                   </div>
                 )
               })}
-              {!review && cta}
+              {(isMobile ? !review : welcome) && cta}
               <Timeline g={shown} floor={floor} go={goTo} auto={!!auto} toggleAuto={toggleAuto} live={live} relocate={relocate} ticks={ticks} />
               {inPanel && <div className="replay-actions">{links.filter(([id]) => id !== 'review').map(([id, label, act]) =>
                 <button key={id} data-act={id} className="link" onClick={() => { refocus.current = id; act() }}>{label}</button>)}</div>}
@@ -1969,6 +1974,8 @@ export function App() {
       {sheet === 'games' && (
         <GamesSheet onClose={closeSheet} opener={opener.current} onResume={id => { closeSheet(); resume(id) }}
           onDelete={deleteGame}
+          file={!isMobile && openedFile && !workLocked && !review && !panel && !dirty && !online && !shownEntry
+            ? { game, me: mine } : undefined}
           onOpen={e => {
             closeSheet()
             if (isLocal(game) && library.idOf(game) === e.id) return

@@ -11,8 +11,8 @@ type Index = typeof indices[number]
 export type Choices = Pair<Vertex | null>
 export type Preview = { game: Game; index: Index }
 const label = (i: Index) => i === 0 ? 'A' : 'B'
-const num = (n: number) => Number.isFinite(n)
-  ? n.toLocaleString(lang, { maximumFractionDigits: 1, minimumFractionDigits: 1, signDisplay: 'exceptZero' }) : '—'
+const num = (n: number, digits = 1) => Number.isFinite(n)
+  ? n.toLocaleString(lang, { maximumFractionDigits: digits, minimumFractionDigits: digits, signDisplay: 'exceptZero' }) : '—'
 
 /** A and B keep their identity when replacing one choice. Only compare two forced moves at the same turn. */
 export function ComparePanel({ game, surface, network, openNetworks, moves, chooseAgain, busy, failed, run, cancel, candidates, proof, preview, show, explore }: {
@@ -85,10 +85,11 @@ export function ComparePanel({ game, surface, network, openNetworks, moves, choo
             <thead><tr><th scope="col">{fr ? 'Avance estimée' : 'Estimated lead'}</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
             <tbody>{[proof.probe, proof.deep].map((pair, j) => <tr key={j}>
               <th scope="row">{j ? fr ? 'Approfondie' : 'Deep' : fr ? 'Rapide' : 'Quick'}</th>
-              {pair.map((r, i) => <td key={i}>{num(r.lead)} ({r.visits})</td>)}</tr>)}</tbody>
+              {pair.map((r, i) => <td key={i}>{num(r.lead, 2)}<small>({r.visits})</small></td>)}</tr>)}</tbody>
+            <tfoot><tr><th scope="row">{fr ? 'Écart B − A' : 'Gap B − A'}</th><td colSpan={2}>{num(proof.delta, 2)}</td></tr></tfoot>
           </table>
-          <p className="quiet">{fr ? `Avance en points pour ${t.color(game.toPlay)}. Les visites réelles figurent entre parenthèses pour des objectifs de 100 puis 400. La réponse est une hypothèse du moteur.`
-            : `Lead in points for ${t.color(game.toPlay)}. Actual visits in parentheses, targets 100 then 400. The reply is a hypothesis.`}</p>
+          <p className="quiet">{fr ? `Avance en points pour ${t.color(game.toPlay)}. Écart calculé avant arrondi sur la lecture approfondie. Visites entre parenthèses, objectifs de 100 puis 400. La réponse est une hypothèse.`
+            : `Lead in points for ${t.color(game.toPlay)}. The gap uses the unrounded deep estimates. Visits in parentheses, targets 100 then 400. The reply is a hypothesis.`}</p>
         </details>}
       </>}
       {!network && <div className="local-comparison">

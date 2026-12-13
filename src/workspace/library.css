@@ -25,6 +25,9 @@
 .lib-panel .lib-summary { align-items: center; flex-wrap: wrap; gap: 6px; min-height: 25px; border: none; padding: 0; margin: -4px 0 10px }
 .lib-summary b { margin-left: 6px; color: var(--ink); font: 600 12px var(--f-ui); font-variant-numeric: tabular-nums; letter-spacing: 0 }
 .lib-panel .lib-summary button { color: var(--accent); font-weight: 600; min-height: 25px }
+.lib-current { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between;
+  color: var(--muted); font-size: 13px; margin-bottom: 12px; min-height: 34px }
+.lib-current button.link { color: var(--accent); font-weight: 600; min-height: 34px }
 .lib-panel .ogs-input { padding: 9px 13px; border-radius: 8px; background: var(--seg-on); appearance: none }
 .lib-panel .ogs-input::placeholder { opacity: 1 }
 .lib-panel .ogs-input:focus-visible { outline-offset: -2px }

@@ -250,7 +250,7 @@ export function entryOf(g: Game, o: { id: string; source: Source; me: Sign | 0 }
 }
 
 /**
- * Keeps a game in the library once — a file reviewed, replayed from memory or guessed, an OGS game imported — and
+ * Keeps a game once — a file explicitly kept, reviewed, replayed from memory or guessed, an OGS game imported — and
  * returns its id. A file is keyed by its content, so opening the same file again finds the same entry.
  */
 export async function keep(g: Game, source: Source, me: Sign | 0, extra: Partial<Entry> = {}, reimport = true): Promise<string> {
@@ -298,8 +298,13 @@ export async function keep(g: Game, source: Source, me: Sign | 0, extra: Partial
       })
     }
     if (!live()) rejected.add(g) // superseded while reading: this board must not start another automatic review
-  } catch (e) { rejected.add(g); throw e }
-  finally { admitting.delete(g) }
+  } catch (e) {
+    // Roll back the optimistic binding too. A retry on this very file must actually write it.
+    // A deleted board or an OGS admission failure must remain invalid.
+    if (source === 'file' && live() && ids.get(g) === id) { ids.delete(g); boundAt.delete(g) }
+    else rejected.add(g)
+    throw e
+  } finally { admitting.delete(g) }
   return id
 }
 

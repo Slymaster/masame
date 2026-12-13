@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { failureText, lang, t } from './i18n'
 import { inTauri } from './katago'
 import * as library from './library'
+import type { Game, Sign } from './game'
 import type { Entry, Source } from './library'
 import * as ogs from './ogs'
 import { isMobile, shortcut } from './platform' // OGS on phones: v1.1
@@ -77,11 +78,12 @@ const who = (p: { name: string; rank: string }, sign: 1 | -1) =>
 const bookmark = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4.5z" /></svg>
 const trash = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7" /></svg>
 
-export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImportOgs, onDelete }: {
+export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImportOgs, onDelete, file }: {
   onClose: () => void; opener: HTMLElement | null
   onResume: (id: number) => void // an ongoing OGS game
   onOpen: (e: Entry) => void // a library game, shown on the board
   onImport: () => void // Import an SGF…
+  file?: { game: Game; me: Sign | 0 } // unchanged locally opened SGF, outside any protected session
   onImportOgs: (id: number) => void // a finished OGS game not in the library yet
   onDelete: (e: Entry) => Promise<void>
 }) {
@@ -108,6 +110,20 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
   const reset = () => {
     setBy({}); setFilter('all'); setQ(''); setPages(1)
     search.current?.focus()
+  }
+  const [keeping, setKeeping] = useState(false), [kept, setKept] = useState<string | null>(null)
+  const keptRow = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (kept) keptRow.current?.focus() }, [kept])
+  const keepFile = async () => {
+    if (!file || !entries || keeping || deleting || saving) return
+    setKeeping(true); setWriteError(null)
+    try {
+      const id = await library.keep(file.game, 'file', file.me)
+      if (library.active(file.game) && library.get()?.some(e => e.id === id)) {
+        reset(); setKept(id)
+      }
+    } catch (err) { setWriteError(err) }
+    finally { setKeeping(false) }
   }
   const toggleFavorite = async (e: Entry, button: HTMLButtonElement) => {
     if (saving || deleting === e.id) return
@@ -139,7 +155,10 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
     g.phase === 'stone removal' ? t.ogsCounting : g.myTurn ? t.ogsYourTurn : t.ogsTheirTurn,
     g.corr && g.myTurn && g.expires !== undefined && timeLeft(g.expires - now),
   ].filter(Boolean).join(' · ')
-  const list = entries && filtered(entries, filter, q, by), page = list && paged(list, pages)
+  const list = entries && filtered(entries, filter, q, by)
+  // A historical file can be many pages down. Bring just this row forward for this visit.
+  const pin = kept ? list?.find(e => e.id === kept) : undefined
+  const page = list && paged(pin ? [pin, ...list.filter(e => e !== pin)] : list, pages)
 
   return (
     <Sheet title={t.doors.games} onClose={onClose} opener={opener} heading={!isMobile &&
@@ -170,6 +189,14 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
             {isFiltered && <button className="link" onClick={reset}>{fr ? 'Réinitialiser' : 'Reset filters'}</button>}
           </div>}
         {!inTauri() ? <p className="say">{t.gamesInAppOnly}</p> : <>
+          {entries && (file || keeping || pin) && <div className="lib-current">
+            <span role="status">{keeping ? fr ? 'Enregistrement…' : 'Saving…' : pin
+              ? fr ? 'SGF dans la bibliothèque' : 'SGF in your library'
+              : fr ? 'SGF ouvert sur le goban' : 'SGF open on the board'}</span>
+            {file && !pin && <button className="link" disabled={keeping || !!deleting || !!saving} onClick={keepFile}>
+              {fr ? 'Garder ce SGF' : 'Keep this SGF'}
+            </button>}
+          </div>}
           {(isMobile || !!entries?.length || isFiltered || !!ogs.me) && <>
             <Seg label={t.gamesFilterLabel} value={filter} options={FILTERS.filter(f => !isMobile || f !== 'ogs').map(f => [f, t.gamesFilters[f]])} set={f => { setFilter(f); setPages(1) }} />
             <input ref={search} className="ogs-input" type="search" value={q} onChange={e => { setQ(e.target.value); setPages(1) }} placeholder={t.gamesSearch} aria-label={t.gamesSearch}
@@ -195,12 +222,12 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
           {error ? <p className="say err" role="alert">{failureText(error)}</p>
             : !page ? <p className="say">{t.gamesLoading}</p>
             : !page.rows.length ? <p className="say">{entries!.length ? t.gamesNoMatch : t.gamesEmpty}</p>
-            : <ul className="lib">
+            : <ul className="lib" inert={keeping}>
               {page.rows.map(e => {
                 const bs = badges(e), names = opponents(e).map((p, i) => p.name || t.color(e.me === 1 || i === 1 ? -1 : 1)).join(' / ')
                 const label = `${names} · ${t.date(e.date)}`
                 const mark = e.favorite ? (fr ? 'Retirer des favoris' : 'Remove from favorites') : (fr ? 'Ajouter aux favoris' : 'Add to favorites')
-                return <li key={e.id} className="lib-item"><button className="lib-row" disabled={deleting === e.id} onClick={() => onOpen(e)}>
+                return <li key={e.id} className="lib-item"><button className="lib-row" ref={pin === e ? keptRow : undefined} disabled={deleting === e.id} onClick={() => onOpen(e)}>
                   <span className="lib-top">
                     <span className="lib-who" title={names}>{e.me ? who(opponents(e)[0], e.me === 1 ? -1 : 1) : <>{who(e.black, 1)}<span className="vs">·</span>{who(e.white, -1)}</>}</span>
                     <span className="lib-res">{outcome(e)}</span>

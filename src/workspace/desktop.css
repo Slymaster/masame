@@ -237,6 +237,8 @@
 .compare-values th:first-child { width: 45%; text-align: left; color: var(--muted) }
 .compare-values thead th { font-weight: 600 }
 .compare-values td { white-space: nowrap }
+.compare-values td small { display: block; color: var(--muted); font-size: 11px }
+.compare-values tfoot :is(th, td) { font-weight: 600; border-bottom: none }
 .desktop .folio details .compare-values { margin: 6px 0 10px; font-size: 12px }
 .desktop .folio details .compare-values th:first-child { width: 38% }
 .compare-previews { display: flex; align-items: center; gap: 5px; font-size: 12px }

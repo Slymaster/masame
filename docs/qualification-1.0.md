@@ -83,9 +83,13 @@ Dans une copie de test, ouvrir ce SGF puis comparer **D5** et **E6** pour Noir.
 (;FF[4]GM[1]SZ[9]RU[Japanese]KM[6.5];B[cf];W[df];B[dg];W[gg];B[ef];W[fc])
 ```
 
+Dès l’ouverture du SGF, le panneau de jeu reste consacré à la partie, même si aucun adversaire IA n’est installé. Sur ordinateur, vérifier dans **Mes parties** que la simple ouverture ne crée aucune entrée. Cliquer sur **Garder ce SGF**, ajouter un signet, relancer l’application et vérifier les favoris. Réouvrir le fichier inchangé et le garder à nouveau doit retrouver la même entrée. Refaire l’essai sur un SGF avec variantes et commentaires. Sur une copie OGS en cours, l’action est absente.
+
 Sans modèle, ouvrir **Voir côte à côte**. Les trois différences sont D5, E6 et D4. En D4, la position A est vide et la pierre blanche de la position B possède une liberté, en D5. Le retour au départ doit donner zéro différence. Aucun score ni aucune réponse adverse ne doit apparaître. Avec un réseau, ouvrir la comparaison pendant le calcul, attendre les deux lectures, contrôler les réponses disponibles et changer un seul des deux coups.
 
 D5 capture immédiatement une pierre et E6 n’en capture aucune. Les deux pierres jouées ont quatre libertés. Le score, la préférence et la réponse proposée dépendent du réseau et de la recherche. Les deux lectures visent 100 puis 400 visites par branche, avec des plafonds de 3 et 10 secondes. La préférence exige les deux budgets atteints, un ordre inchangé, au moins un point d’écart final et une variation de l’écart inférieure ou égale à la moitié de celui-ci. Cette règle prudente ne donne aucune certitude statistique. La carte d’influence seule ne prouve ni la vie ni le seki.
+
+Dans **Vérifier la lecture**, l’avance est signée du point de vue du joueur au trait dans la position de départ. L’écart B − A utilise les valeurs approfondies avant tout arrondi. Les cellules sont affichées au centième pour faciliter la vérification et le résumé au dixième. La précision de l’affichage ne mesure pas la fiabilité de la lecture.
 
 ### Limites et décision de diffusion
 
