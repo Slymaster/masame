@@ -3,6 +3,8 @@ import { boardSizes, filtered, paged } from '../GamesSheet'
 import * as library from '../library'
 import type { Entry } from '../library'
 import { call } from '../katago'
+import { loadSgf } from '../sgf'
+import { canPreview, previewStops, canOpenAt } from './preview'
 
 vi.mock('../katago', async original => ({ ...await original<typeof import('../katago')>(), call: vi.fn() }))
 
@@ -30,6 +32,39 @@ describe('desktop game library', () => {
     expect(filtered(games, 'all', '', { favorite: true }).map(x => x.id)).toEqual(['a', 'b', 'd'])
     expect(filtered(games, 'all', '', { status: 'unfinished' }).map(x => x.id)).toEqual(['a', 'b', 'e'])
     expect(filtered(games, 'all', '', {})).toEqual(games)
+  })
+
+  it('finds a title or an opponent across accents without merging distinct Japanese syllables', () => {
+    const xs = [entry('a', { title: 'Étude du kō', black: { name: 'Hélène', rank: '' } }),
+      entry('b', { title: '囲碁のゼミ' }), entry('c', { title: 'ＡＢＣ１２３' })]
+    expect(filtered(xs, 'file', '  ETUDE  DU ko  ')).toEqual([xs[0]])
+    expect(filtered(xs, 'file', 'HeleNe')).toEqual([xs[0]])
+    expect(filtered(xs, 'all', 'ゼミ')).toEqual([xs[1]])
+    expect(filtered(xs, 'all', 'セミ')).toEqual([])
+    expect(filtered(xs, 'file', 'abc123')).toEqual([xs[2]])
+    expect(filtered(xs, 'file', 'étude', { favorite: true })).toEqual([])
+  })
+
+  it('counts passes and folds comments and placements into real moves on the principal variation', () => {
+    const g = loadSgf('(;SZ[9]AB[dd];C[Start];B[ab];C[Move];W[](;B[ed];C[End])(;B[fg]))')
+    const stops = previewStops(g)
+    expect(stops.map(s => s.cursor)).toEqual([1, 3, 4, 6])
+    expect(stops.map(s => s.move?.vertex)).toEqual([undefined, [0, 1], null, [4, 3]])
+    expect(g.boards[stops[0].cursor].get([3, 3])).toBe(1)
+    expect(previewStops(loadSgf('(;SZ[13];AB[ab];AW[gh])'))).toEqual([{ cursor: 2, move: null }])
+  })
+
+  it('does not preview an active or uncertain OGS record, or turn a resumable game into a review', () => {
+    const online = entry('a', { source: 'ogs', ogsId: 12 })
+    expect(canPreview(online, [])).toBe(false)
+    expect(canPreview({ ...online, result: '?' }, [])).toBe(false)
+    expect(canPreview({ ...online, result: 'B+R' }, [{ id: 12 }])).toBe(false)
+    expect(canPreview({ ...online, result: 'B+R' }, [])).toBe(true)
+    expect(canPreview(entry('x', { ogsId: 12, result: 'B+R' }), [{ id: 12 }])).toBe(false)
+    expect(canOpenAt(entry('x', { source: 'two' }))).toBe(false)
+    expect(canOpenAt(entry('x', { source: 'ai' }))).toBe(false)
+    expect(canOpenAt(entry('x'))).toBe(true)
+    expect(canOpenAt(entry('x', { source: 'two', result: '0' }))).toBe(true)
   })
 
   it('offers distinct numeric sizes, even imported ones and a selected size after its last game was removed', () => {

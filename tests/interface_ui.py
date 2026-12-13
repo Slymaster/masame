@@ -469,13 +469,14 @@ def library(browser):
 
 
 def keep_file(browser):
-    page, errors = launch(browser, record=BRANCHES, lang="fr", network=False, commands={
+    page, errors = launch(browser, record=BRANCHES.replace("SZ[9]", "SZ[9]GN[Branches]"), lang="fr", network=False, commands={
         "library_write": [{"err": {"code": "io"}}, {"ok": None}]})
     original = board(page)
     expect(page.locator(".card .cta")).to_have_count(0)
     page.locator(".doors button").nth(2).click()
     keep = page.get_by_role("button", name="Garder ce SGF")
     expect(keep).to_be_visible()
+    expect(page.locator(".lib-current .lib-title")).to_have_text("Branches")
     assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='library_write')")
     keep.click()
     expect(page.locator(".lib-panel [role=alert]")).to_be_visible()
@@ -487,6 +488,8 @@ def keep_file(browser):
     expect(keep).to_have_count(0)
     writes = page.evaluate("window.__badukMock.calls.filter(c=>c.cmd==='library_write').map(c=>c.args)")
     assert len(writes) == 2 and writes[0]["id"] == writes[1]["id"]
+    assert writes[-1]["entry"]["title"] == "Branches"
+    expect(page.locator(".lib-row .lib-title")).to_have_text("Branches")
     assert "C[notes]" in writes[-1]["sgf"] and "W[hh]" in writes[-1]["sgf"]
     page.keyboard.press("Escape")
     assert board(page) == original
@@ -502,6 +505,181 @@ def keep_file(browser):
         page.locator(".doors button").nth(2).click()
         expect(page.get_by_role("button", name="Keep this SGF")).to_have_count(0 if source else 1)
         finish(page, errors)
+
+
+def book_entry(key, **values):
+    return {"id": key, "source": "file", "date": 1700000000000, "me": 0, "size": 9, "komi": 6.5, "handicap": 0,
+            "black": {"name": "", "rank": ""}, "white": {"name": "", "rank": ""}, **values}
+
+
+def browse_library(browser):
+    # Legacy index, no title. A commented variation, a capture, a pass and a trailing comment.
+    source = RECORD[:-1].replace("RU[Chinese]", "GN[Étude du kō]KM[7.5]") + ";C[Choix](;B[de];W[];C[Fin])(;B[ed]))"
+    rows = [book_entry("old", favorite=True), book_entry("next", title="Lire les libertés", size=13)]
+    page, errors = launch(browser, record=BRANCHES, network=False, lang="fr", strict=True, commands={
+        "library_list": {"ok": rows}, "library_read": {"ok": source}})
+    original = board(page)
+    page.locator(".doors button").nth(2).click()
+    search = page.get_by_role("searchbox", name="Chercher un adversaire ou un titre")
+    search.fill("libertes")
+    expect(page.locator(".lib-row")).to_have_count(1)
+    expect(page.locator(".lib-row .lib-title")).to_have_text("Lire les libertés")
+    search.fill("")
+    first = page.locator(".lib-peek").first
+    first.hover()
+    assert not page.evaluate("window.__badukMock.calls.some(c => c.cmd === 'library_read')")
+    first.click()
+    preview = page.locator(".lib-preview")
+    expect(preview).to_have_count(1)
+    slider = preview.get_by_role("slider", name="Ligne principale")
+    expect(slider).to_be_focused()
+    expect(slider).to_have_value("8")
+    expect(preview).to_contain_text("Blanc passe")
+    expect(preview).to_contain_text("7,5")
+    expect(page.locator(".lib-row").first).to_contain_text("Étude du kō")
+    # The zoomed sheet must reveal the board without losing it behind its sticky header.
+    assert preview.evaluate("""el => {
+      const rect = el.getBoundingClientRect(), head = el.closest('.sheet').querySelector('header').getBoundingClientRect()
+      return rect.top >= head.bottom - 1 && rect.bottom <= innerHeight + 1
+    }""")
+    fits(page, ".sheet, .lib-item, .lib-row, .lib-preview, .lib-details")
+    page.keyboard.press("ArrowLeft")
+    expect(slider).to_have_value("7")
+    expect(preview).to_contain_text("Noir en D5")
+    expect(preview.locator('[data-point="D5"][data-color="1"]')).to_have_count(1)
+    expect(preview.locator('[data-point="D4"]')).to_have_count(0)
+    page.keyboard.press("ArrowLeft")
+    expect(slider).to_have_value("6")
+    expect(preview.locator('[data-point="D4"][data-color="-1"]')).to_have_count(1)
+    expect(preview.locator('[data-point="D5"]')).to_have_count(0)
+    page.keyboard.press("Home")
+    expect(slider).to_have_value("0")
+    expect(preview.locator("[data-point]")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(preview).to_have_count(0)
+    expect(first).to_be_focused()
+    assert board(page) == original
+    assert page.evaluate("window.__badukMock.calls.filter(c=>c.cmd==='library_read').length") == 1
+    assert not page.evaluate("""window.__badukMock.calls.some(c => ['library_write','library_checkpoint',
+      'library_current_write','library_sidecar_write','engine_analyze','network_install'].includes(c.cmd))""")
+    page.keyboard.press("Escape")
+    expect(page.locator(".sheet")).to_have_count(0)
+    page.locator(".doors button").nth(2).click()
+    search.fill("etude du ko")
+    expect(page.locator(".lib-peek")).to_have_count(1)
+    first.click()
+    expect(slider).to_be_focused()
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowLeft")
+    preview.get_by_role("button", name="Ouvrir ici").click()
+    expect(page.locator(".sheet")).to_have_count(0)
+    # Six real moves and the attached SGF comment. The board cursor counts every node.
+    expect(page.locator(".card .tl input[type=range]")).to_have_value("7")
+    expect(page.locator(".record-notes .cmt")).to_have_text("Choix")
+    expect(page.locator(".record-notes .lib-title")).to_have_text("Étude du kō")
+    assert board(page)[5][3] == -1 and board(page)[4][3] == 0
+    page.keyboard.press("ArrowRight")
+    page.wait_for_function("window.__badukState.signMap[4][3] === 1 && !window.__badukState.signMap[5][3]")
+    finish(page, errors)
+
+
+def read_notes(browser):
+    note = "A long passage " * 40
+    sgf = ("(;SZ[9]GN[The third line]C[Root];B[dd]N[Connection]C[Cut here];C[Same move];W[gg]"
+           "(;B[ea]C[" + note + "Ending])(;B[hd]C[Second branch]))")
+    page, errors = launch(browser, record=sgf, network=False, strict=True)
+    section = page.get_by_role("region", name="SGF notes")
+    expect(section.locator(".lib-title")).to_have_text("The third line")
+    text = section.locator(".cmt")
+    expect(text).not_to_contain_text("Ending")
+    section.get_by_role("button", name="Read more").click()
+    expect(text).to_contain_text("Ending")
+    expect(section).not_to_contain_text("Second branch")
+    previous = section.get_by_role("button", name="Previous note")
+    previous.click()
+    expect(section).to_contain_text("Note 3 / 4")
+    expect(text).to_have_text("Same move")
+    assert board(page)[3][3] == 1 and board(page)[6][6] == 0
+    previous.press("ArrowLeft")
+    expect(text).to_have_text("Cut here")
+    expect(section).to_contain_text("Connection")
+    expect(page.locator(".tl input")).to_have_value("1")
+    previous.press("ArrowLeft")
+    expect(text).to_have_text("Root")
+    expect(previous).to_have_attribute("aria-disabled", "true")
+    previous.press("ArrowRight")
+    expect(section).to_contain_text("Note 2 / 4")
+    page.keyboard.press("End")
+    expect(text).not_to_contain_text("Ending")
+    page.locator(".vars button").first.click()
+    expect(text).to_have_text("Second branch")
+    assert text.evaluate("el => el.getBoundingClientRect().bottom <= el.closest('.body').getBoundingClientRect().bottom + 1")
+    fits(page, ".card, .record-notes, .record-byline, .record-steps, .record-text")
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze' || c.cmd==='library_write')")
+    finish(page, errors)
+
+
+def preview_guards(browser):
+    rows = [book_entry("broken"), book_entry("live"), book_entry("ogs-12", source="ogs", ogsId=12, result="?"),
+            book_entry("two", source="two")]
+    replies = [{"err": {"code": "library_io"}}, {"ok": "(;SZ[9]AB[aa]AW[dd])"},
+               {"ok": "(;SZ[9]XMOGSLIVE[12]RE[W+R];B[ab])"}, {"ok": RECORD}]
+    page, errors = launch(browser, network=False, strict=True, commands={
+        "library_list": {"ok": rows}, "library_read": replies})
+    page.locator(".doors button").nth(2).click()
+    peeks, panel = page.locator(".lib-peek"), page.locator(".lib-preview")
+    expect(peeks).to_have_count(3)
+    peeks.first.click()
+    expect(panel).to_contain_text("Could not read")
+    panel.get_by_role("button", name="Try again").click()
+    expect(panel.locator('[data-point="A9"]')).to_have_count(1)
+    expect(panel.locator("[data-point]")).to_have_count(2)
+    expect(panel.get_by_role("slider")).to_have_count(0)
+    peeks.nth(1).click()
+    expect(panel).to_contain_text("unavailable")
+    expect(panel.locator("svg")).to_have_count(0)
+    expect(panel.locator("button")).to_have_count(0)
+    peeks.last.click()
+    expect(panel.get_by_role("button", name="Resume game")).to_be_visible()
+    expect(panel.get_by_role("button", name="Open here")).to_have_count(0)
+    page.get_by_role("searchbox").fill("new query")
+    expect(panel).to_have_count(0)
+    page.get_by_role("searchbox").fill("")
+    expect(panel).to_have_count(0)
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze' || c.cmd==='library_write')")
+    finish(page, errors)
+    # A protected document on the main board never offers a secondary preview.
+    page, errors = launch(browser, record=RECORD.replace("SZ[9]", "SZ[9]XMOGSLIVE[12]"), network=False,
+                          commands={"library_list": {"ok": rows}})
+    page.locator(".doors button").nth(2).click()
+    expect(page.locator(".lib-row")).to_have_count(4)
+    expect(page.locator(".lib-peek")).to_have_count(0)
+    finish(page, errors)
+
+
+def switch_preview(browser):
+    rows = [book_entry("slow"), book_entry("fast", title="Go")]
+    page, errors = launch(browser, network=False, strict=True, commands={
+        "library_list": {"ok": rows}, "library_read": [
+            {"ok": "(;GN[Closed copy]SZ[9];B[dd])", "delay": 700}, {"ok": "(;SZ[9]AB[ee]AW[aa])"}]})
+    page.locator(".doors button").nth(2).click()
+    page.locator(".lib-peek").first.click()
+    page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='library_read')")
+    page.locator(".lib-peek").last.click()
+    expect(page.locator(".lib-preview")).to_have_count(1)
+    expect(page.locator('.lib-diagram [data-point="E5"]')).to_have_count(1)
+    expect(page.locator(".lib-row").first).not_to_contain_text("Closed copy")
+    expect(page.locator(".lib-komi")).to_have_count(0)  # the file states no komi
+    page.locator(".sheet .close").click()
+    expect(page.locator(".sheet")).to_have_count(0)
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='library_write')")
+    finish(page, errors)
+    page, errors = launch(browser, network=False, mobile=True, commands={"library_list": {"ok": rows}})
+    page.locator(".doors button").nth(2).tap()
+    expect(page.locator(".lib-row")).to_have_count(2)
+    expect(page.locator(".lib-peek, .lib-title, .record-notes")).to_have_count(0)
+    expect(page.get_by_role("searchbox", name="Search an opponent")).to_be_visible()
+    finish(page, errors)
 
 
 def book_caption(browser):
@@ -792,7 +970,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera, guided_counts_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
+            journeys = [camera, guided_counts_3d] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_home, practice_month, practice_log, workshop, library, keep_file, browse_library, read_notes, preview_guards, switch_preview, book_caption, guided_counts, personal_counts, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

@@ -3,12 +3,13 @@ import { isMobile } from './platform'
 import { t } from './i18n'
 
 /** A modal side sheet: Esc (before the app's shortcuts) and the backdrop close it; focus goes in, then back to the opener. */
-export function Sheet({ title, onClose, opener, focus, preview, heading, page, children }: {
+export function Sheet({ title, onClose, onEscape, opener, focus, preview, heading, page, children }: {
+  onEscape?: () => void // optional nested view to dismiss before the sheet itself
   preview?: boolean; heading?: React.ReactNode; page?: string
   title: string; onClose: () => void; opener: HTMLElement | null; focus?: string; children: React.ReactNode // focus: a selector to start on
 }) {
   const ref = useRef<HTMLElement>(null), close = useRef(onClose)
-  close.current = onClose
+  close.current = onEscape ?? onClose
   useLayoutEffect(() => {
     if (page !== undefined && ref.current) ref.current.scrollTop = 0
   }, [page])

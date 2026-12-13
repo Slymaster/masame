@@ -193,6 +193,30 @@ describe('a game and its entry', () => {
     expect(bare).toMatchObject({ date: 5, size: 9, komi: 6.5, handicap: 0, black: { name: '', rank: '' } })
     expect('result' in bare).toBe(false)
   })
+  it('indexes the SGF game name, otherwise the event, never a private comment', async () => {
+    const e = { id: 't', source: 'file', me: 0 } as const
+    expect(lib.entryOf(await game('(;GN[  Test   de  capture  ]EV[Club])'), e).title).toBe('Test de capture')
+    expect(lib.entryOf(await game('(;GN[   ]EV[碁会所])'), e).title).toBe('碁会所')
+    expect(lib.entryOf(await game('(;C[Note]SO[Private])'), e)).not.toHaveProperty('title')
+    const long = await game('(;GN[' + '🌒'.repeat(230) + '])')
+    expect(Array.from(lib.gameTitle(long)!).length).toBeLessThanOrEqual(160)
+    expect(lib.gameTitle(long)).not.toMatch(/[\uD800-\uDFFF]/u)
+    expect(long.root.data.GN).toEqual(['🌒'.repeat(230)])
+  })
+  it('learns a missing title after an explicit read without writing the SGF or changing the index order', async () => {
+    const g = await game('(;SZ[9]GN[D5 ou E6 ?];B[dd])')
+    const e = lib.entryOf(g, { id: 'old', source: 'file', me: 0 })
+    delete e.title
+    host.answer = cmd => cmd === 'library_list' ? [{ ...e, id: 'other' }, e] : undefined
+    await lib.load()
+    lib.rememberTitle('old', g)
+    expect(lib.get()!.map(x => x.id)).toEqual(['other', 'old'])
+    expect(lib.displayTitle(lib.get()![1])).toBe('D5 ou E6 ?')
+    expect(lib.displayTitle(lib.get()![0])).toBeUndefined()
+    expect(host.log.filter(x => x.startsWith('library_write'))).toEqual([])
+    await lib.remove('old')
+    expect(lib.displayTitle({ ...e })).toBeUndefined()
+  })
   it('keeps a game once, binds it, and finds the same file again by its content', async () => {
     host.answer = cmd => (cmd === 'library_list' ? [] : undefined)
     const sgf = '(;SZ[9]PB[a]PW[b];B[ee];W[gc])'

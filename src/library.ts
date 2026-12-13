@@ -19,6 +19,7 @@ export interface Entry {
   date: number // when the game began (ms since the epoch)
   source: Source
   favorite?: boolean
+  title?: string // SGF game name (GN), or its event (EV). Legacy indexes need no migration.
   size: number; komi: number; handicap: number
   black: Side; white: Side
   me: 1 | -1 | 0 // the player's colour; 0: a two-player game, or a file without the player's name
@@ -152,7 +153,9 @@ export function patch(id: string, p: Partial<Omit<Entry, 'id'>>): Promise<void> 
   const live = guard(id)
   if (!entries) return load().then(() => { if (live()) return patch(id, p) })
   const e = entries.find(x => x.id === id)
-  return e ? write(id, null, { ...e, ...p }) : Promise.resolve()
+  if (!e) return Promise.resolve()
+  const title = learned.get(e)
+  return write(id, null, { ...e, ...title && { title }, ...p })
 }
 export function remove(id: string): Promise<void> {
   const pending = removing.get(id)
@@ -236,16 +239,38 @@ export const bind = (g: Game, id: string) => { ids.set(g, id); boundAt.set(g, in
 /** An old board cannot resurrect a deleted record, including after an explicit reimport of the same id. */
 export const active = (g: Game) => { const id = ids.get(g); return !rejected.has(g) && !admitting.has(g) && (!id || writable(id) && boundAt.get(g) === (incarnations.get(id) ?? 0)) }
 
+// The SGF stays intact. Bound a display line even when an author pasted a long text into GN.
+function cleanTitle(raw: unknown) {
+  if (typeof raw !== 'string') return undefined
+  const name = raw.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069\s]+/gu, ' ').trim()
+  if (!name || name.length <= 160) return name || undefined
+  const chars = Array.from(name.slice(0, 322))
+  return chars.length > 160 ? chars.slice(0, 159).join('').trimEnd() + '…' : name
+}
+export const gameTitle = (g: Game) => cleanTitle(g.root.data.GN?.[0]) ?? cleanTitle(g.root.data.EV?.[0])
+// Learn the title of a legacy copy on an explicit read only. Do not reindex the disk or replace
+// an optimistic entry object (write's rollback compares by identity). Removed entries can be collected.
+const learned = new WeakMap<Entry, string>()
+export const displayTitle = (e: Entry) => cleanTitle(e.title) ?? learned.get(e)
+export function rememberTitle(id: string, g: Game) {
+  const e = entries?.find(row => row.id === id)
+  if (!entries || !e || !writable(id) || displayTitle(e)) return
+  const title = gameTitle(g)
+  if (!title) return
+  learned.set(e, title)
+  set([...entries])
+}
+
 /** An entry for a game, from its info and its SGF root properties (BR/WR ranks, HA, DT); `o` sets or overrides the rest. */
 export function entryOf(g: Game, o: { id: string; source: Source; me: Sign | 0 } & Partial<Entry>): Entry {
   const d = g.root.data, first = (k: string) => d[k]?.[0] ?? ''
   // "2026-10-14", or a range "2026-10-14,15": its first day, a local date (Date.parse would read it as UTC midnight)
   const [y, m, day] = first('DT').slice(0, 10).split('-').map(Number), dt = m && day ? new Date(y, m - 1, day).getTime() : NaN
-  const ha = parseInt(first('HA'), 10)
+  const ha = parseInt(first('HA'), 10), title = gameTitle(g)
   return {
     date: Number.isFinite(dt) ? dt : Date.now(), size: g.info.size, komi: g.info.komi, handicap: ha >= 2 ? ha : 0,
     black: { name: g.info.playerBlack, rank: first('BR') }, white: { name: g.info.playerWhite, rank: first('WR') },
-    ...g.info.result && { result: g.info.result }, ...o,
+    ...title && { title }, ...g.info.result && { result: g.info.result }, ...o,
   }
 }
 
@@ -283,6 +308,7 @@ export async function keep(g: Game, source: Source, me: Sign | 0, extra: Partial
     // A failed index read cannot establish that an annotated OGS copy is absent.
     const xs = importedRules?.trim() ? await load() : await load().catch(() => null)
     if (live() && !xs?.some(e => e.id === id)) await write(id, sgf, entryOf(g, { id, source, me, ...source === 'file' && { added: Date.now() }, ...extra }))
+    else if (live() && source === 'file') rememberTitle(id, g)
     else if (live() && importedRules?.trim()) {
       // A live game kept by an older version may be missing RU. Change only the stored root's
       // rule declaration: local notes, variations, the index and its progress belong to this copy.

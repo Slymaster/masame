@@ -6,12 +6,14 @@ import type { Game } from './game'
 import { isMobile } from './platform'
 import { lang, t } from './i18n'
 import { Icon } from './Icon'
+import { RecordNotes } from './workspace/RecordNotes'
 
 /**
  * History of the shown line: autoplay, steps, the range with its forks (and a reviewed game's notable moves, `ticks`: a
  * band of notches under the range, the shown move's glyph over it), then the variation links and the node's comment.
  */
-export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks }: {
+export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks, readNotes }: {
+  readNotes?: boolean
   g: Game; floor: number; go: (i: number) => void; auto: boolean; toggleAuto: () => void; live: boolean; relocate: (f: (g: Game) => void) => void
   ticks?: { at: number; cat: Cat; label: string }[]
 }) {
@@ -24,7 +26,7 @@ export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks
         {!g.onMain && <button className="link" onClick={() => relocate(x => x.mainLine())}>{t.mainLine}</button>}
       </p>
     )}
-    {comment && <p className="cmt">{comment}</p>}
+    {readNotes ? <RecordNotes game={g} go={go} /> : comment && <p className="cmt">{comment}</p>}
   </>
 }
 

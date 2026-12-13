@@ -1,5 +1,5 @@
 // The "Mes parties" door: the OGS games going on (my turn first), then every game kept in the library, filtered by
-// source and searched by opponent, 50 at a time; a row opens the game on the board. Importing an SGF lives here too.
+// source and searched by opponent or SGF title, 50 at a time; a row opens the game on the board. Importing an SGF lives here too.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { failureText, lang, t } from './i18n'
 import { inTauri } from './katago'
@@ -11,6 +11,9 @@ import { isMobile, shortcut } from './platform' // OGS on phones: v1.1
 import { rankName } from './rank'
 import { Seg } from './Seg'
 import { Sheet } from './Sheet'
+import { Icon } from './Icon'
+import { LibraryPreview } from './workspace/LibraryPreview'
+import { canPreview } from './workspace/preview'
 import { askFirst } from './files'
 import './workspace/library.css'
 
@@ -35,15 +38,19 @@ const SOURCES: Record<Exclude<Filter, 'all'>, Source[]> = { ai: ['ai'], ogs: ['o
 export const named = (e: Entry, p: Entry['black']) => e.source !== 'ai' ? p : { ...p, name: e.era ? t.masterOf(e.era) : p.rank ? t.botName(p.rank) : p.name }
 export const opponents = (e: Entry) => (e.me === 1 ? [named(e, e.white)] : e.me === -1 ? [named(e, e.black)] : [e.black, e.white])
 interface Criteria { favorite?: boolean; size?: number; status?: 'reviewed' | 'unfinished' }
+// Fold case, width and Latin accents. Keep e.g. Japanese dakuten meaningful.
+const searchText = (s: string) => s.trim().replace(/\s+/gu, ' ').normalize('NFKD').toLowerCase()
+  .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC')
 /** Use just the local index. A review with zero key moments still counts as a review. */
 export function filtered(xs: Entry[], f: Filter, q: string, by: Criteria = {}): Entry[] {
-  const s = q.trim().toLocaleLowerCase()
+  const s = searchText(q)
   return xs.filter(e => (f === 'all' || SOURCES[f].includes(e.source))
     && (!by.favorite || e.favorite === true)
     && (!by.size || e.size === by.size)
     && (by.status !== 'reviewed' || !!e.review)
     && (by.status !== 'unfinished' || !e.result)
-    && (!s || opponents(e).some(p => p.name.toLocaleLowerCase().includes(s))))
+    && (!s || opponents(e).some(p => searchText(p.name).includes(s))
+      || !isMobile && searchText(library.displayTitle(e) ?? '').includes(s)))
 }
 // Imported SGFs may have non-standard sizes. Keep a chosen size visible even if its last game was deleted.
 export function boardSizes(xs: Entry[], size?: number) {
@@ -78,10 +85,11 @@ const who = (p: { name: string; rank: string }, sign: 1 | -1) =>
 const bookmark = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4.5z" /></svg>
 const trash = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7" /></svg>
 
-export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImportOgs, onDelete, file }: {
+export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImportOgs, onDelete, file, previewBlocked }: {
   onClose: () => void; opener: HTMLElement | null
   onResume: (id: number) => void // an ongoing OGS game
-  onOpen: (e: Entry) => void // a library game, shown on the board
+  previewBlocked?: boolean
+  onOpen: (e: Entry, cursor?: number) => void // a library game, shown on the board
   onImport: () => void // Import an SGF…
   file?: { game: Game; me: Sign | 0 } // unchanged locally opened SGF, outside any protected session
   onImportOgs: (id: number) => void // a finished OGS game not in the library yet
@@ -102,13 +110,17 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
   }
   const [filter, setFilter] = useState<Filter>('all'), [q, setQ] = useState(''), [pages, setPages] = useState(1)
   const [by, setBy] = useState<Criteria>({})
+  const [peek, setPeek] = useState<string | null>(null)
+  const previewButton = useRef<HTMLButtonElement>(null)
+  const collapse = () => { setPeek(null); previewButton.current?.focus() }
+  const searchLabel = isMobile ? t.gamesSearch : t.libraryPreview.search
   const [saving, setSaving] = useState<string | null>(null)
   const favoriteFilter = useRef<HTMLButtonElement>(null), search = useRef<HTMLInputElement>(null)
   const sizes = useMemo(() => isMobile ? [] : boardSizes(entries ?? [], by.size), [entries, by.size])
   const isFiltered = filter !== 'all' || q !== '' || !!(by.favorite || by.status || by.size)
-  const refine = (criteria: Criteria) => { setBy({ ...by, ...criteria }); setPages(1) }
+  const refine = (criteria: Criteria) => { setPeek(null); setBy({ ...by, ...criteria }); setPages(1) }
   const reset = () => {
-    setBy({}); setFilter('all'); setQ(''); setPages(1)
+    setPeek(null); setBy({}); setFilter('all'); setQ(''); setPages(1)
     search.current?.focus()
   }
   const [keeping, setKeeping] = useState(false), [kept, setKept] = useState<string | null>(null)
@@ -130,6 +142,7 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
     setSaving(e.id); setWriteError(null)
     // The focused row is about to leave the list. Keep the keyboard inside the sheet.
     if (by.favorite) {
+      if (peek === e.id) setPeek(null)
       const row = button.closest('li')
       const neighbor = row?.nextElementSibling ?? row?.previousElementSibling
       ;(neighbor?.querySelector<HTMLButtonElement>('.lib-favorite') ?? favoriteFilter.current)?.focus()
@@ -160,8 +173,12 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
   const pin = kept ? list?.find(e => e.id === kept) : undefined
   const page = list && paged(pin ? [pin, ...list.filter(e => e !== pin)] : list, pages)
 
+  const expanded = !isMobile && !previewBlocked && peek && page?.rows.find(e => e.id === peek && canPreview(e, active))
+  useEffect(() => { if (peek && !expanded) setPeek(null) }, [peek, expanded])
+  const currentTitle = file && !pin && library.gameTitle(file.game)
+
   return (
-    <Sheet title={t.doors.games} onClose={onClose} opener={opener} heading={!isMobile &&
+    <Sheet title={t.doors.games} onEscape={expanded ? collapse : undefined} onClose={onClose} opener={opener} heading={!isMobile &&
       <button className="lib-import" onClick={onImport} title={shortcut('O')}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 15v5h16v-5" /></svg>
         {t.gamesImport}
@@ -192,14 +209,15 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
           {entries && (file || keeping || pin) && <div className="lib-current">
             <span role="status">{keeping ? fr ? 'Enregistrement…' : 'Saving…' : pin
               ? fr ? 'SGF dans la bibliothèque' : 'SGF in your library'
-              : fr ? 'SGF ouvert sur le goban' : 'SGF open on the board'}</span>
+              : fr ? 'SGF ouvert sur le goban' : 'SGF open on the board'}
+              {currentTitle && <bdi className="lib-title" title={currentTitle}>{currentTitle}</bdi>}</span>
             {file && !pin && <button className="link" disabled={keeping || !!deleting || !!saving} onClick={keepFile}>
               {fr ? 'Garder ce SGF' : 'Keep this SGF'}
             </button>}
           </div>}
           {(isMobile || !!entries?.length || isFiltered || !!ogs.me) && <>
-            <Seg label={t.gamesFilterLabel} value={filter} options={FILTERS.filter(f => !isMobile || f !== 'ogs').map(f => [f, t.gamesFilters[f]])} set={f => { setFilter(f); setPages(1) }} />
-            <input ref={search} className="ogs-input" type="search" value={q} onChange={e => { setQ(e.target.value); setPages(1) }} placeholder={t.gamesSearch} aria-label={t.gamesSearch}
+            <Seg label={t.gamesFilterLabel} value={filter} options={FILTERS.filter(f => !isMobile || f !== 'ogs').map(f => [f, t.gamesFilters[f]])} set={f => { setPeek(null); setFilter(f); setPages(1) }} />
+            <input ref={search} className="ogs-input" type="search" value={q} onChange={e => { setPeek(null); setQ(e.target.value); setPages(1) }} placeholder={searchLabel} aria-label={searchLabel}
               autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
             {!isMobile && <div className="lib-options">
               <button ref={favoriteFilter} aria-pressed={!!by.favorite} onClick={() => refine({ favorite: !by.favorite })}>
@@ -225,9 +243,12 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
             : <ul className="lib" inert={keeping}>
               {page.rows.map(e => {
                 const bs = badges(e), names = opponents(e).map((p, i) => p.name || t.color(e.me === 1 || i === 1 ? -1 : 1)).join(' / ')
-                const label = `${names} · ${t.date(e.date)}`
+                const title = !isMobile && library.displayTitle(e)
+                const label = [title, names, t.date(e.date)].filter(Boolean).join(' · ')
+                const shown = expanded === e, previewLabel = shown ? t.libraryPreview.hide : t.libraryPreview.show
                 const mark = e.favorite ? (fr ? 'Retirer des favoris' : 'Remove from favorites') : (fr ? 'Ajouter aux favoris' : 'Add to favorites')
                 return <li key={e.id} className="lib-item"><button className="lib-row" ref={pin === e ? keptRow : undefined} disabled={deleting === e.id} onClick={() => onOpen(e)}>
+                  {title && <bdi className="lib-title" title={title}>{title}</bdi>}
                   <span className="lib-top">
                     <span className="lib-who" title={names}>{e.me ? who(opponents(e)[0], e.me === 1 ? -1 : 1) : <>{who(e.black, 1)}<span className="vs">·</span>{who(e.white, -1)}</>}</span>
                     <span className="lib-res">{outcome(e)}</span>
@@ -235,12 +256,19 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
                   <span className="lib-sub">{[t.date(e.date), `${e.size}×${e.size}`, e.rankRead && t.lbPlayedLike(rankName(e.rankRead.all))].filter(Boolean).join(' · ')}</span>
                   {bs.length > 0 && <span className="lib-badges">{bs.map(b => <i key={b}>{b}</i>)}</span>}
                 </button>
+                {!isMobile && !previewBlocked && canPreview(e, active) && <button className="lib-peek" ref={shown ? previewButton : undefined}
+                  title={previewLabel} aria-label={`${previewLabel} · ${label}`} aria-expanded={shown} disabled={deleting === e.id}
+                  onClick={ev => { ev.currentTarget.focus({ preventScroll: true }); setPeek(shown ? null : e.id) }}>
+                  <Icon name={shown ? 'eye-off' : 'eye'} />
+                </button>}
                 {!isMobile && <button className="lib-favorite" title={mark} aria-label={`${mark} · ${label}`} aria-pressed={!!e.favorite}
                   aria-disabled={!!saving || deleting === e.id} onClick={ev => void toggleFavorite(e, ev.currentTarget)}>{bookmark}</button>}
                 <button className="link lib-delete" disabled={!!deleting || saving === e.id} onClick={() => void erase(e)}
                   title={deleting === e.id ? t.gamesDeleting : t.gamesDelete} aria-label={t.gamesDeleteLabel(label)}>
                   {isMobile ? (deleting === e.id ? t.gamesDeleting : t.gamesDelete) : trash}
-                </button></li>
+                </button>
+                {shown && <LibraryPreview entry={e} onOpen={cursor => onOpen(e, cursor)} disabled={deleting === e.id} />}
+                </li>
               })}
             </ul>}
           {page?.more ? <button className="link ogs-more" onClick={() => setPages(p => p + 1)}>{t.ogsMore}</button>

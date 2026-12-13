@@ -47,7 +47,7 @@ export interface Mark { v: Vertex; label: string; tone: 'best' | 'ok' | 'mistake
 
 interface Geom { N: number; bx: number; by: number; bw: number; cell: number; P: number[]; r: number; font: number; labelOff: number }
 
-const HOSHI: Record<number, number[][]> = {
+export const HOSHI: Record<number, number[][]> = {
   9: [[2, 2], [6, 2], [4, 4], [2, 6], [6, 6]],
   13: [[3, 3], [9, 3], [6, 6], [3, 9], [9, 9]],
   19: [3, 9, 15].flatMap(x => [3, 9, 15].map(y => [x, y])),

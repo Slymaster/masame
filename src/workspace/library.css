@@ -4,19 +4,19 @@
   padding-right: calc(var(--sheet-pad) + 42px);
 }
 .desktop ~ .sheet-back .sheet header:has(> .lib-import) .title { padding-right: 0 }
-.lib-import, .lib-options button, .lib-panel :is(.lib-favorite, .lib-delete) {
+.lib-import, .lib-options button, .lib-panel :is(.lib-peek, .lib-favorite, .lib-delete) {
   display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 34px;
   border: 0; border-radius: 7px; background: none; padding: 0; color: var(--muted);
   font: 600 12.5px/1.35 var(--f-ui); text-decoration: none; cursor: pointer;
 }
 .lib-import { color: var(--accent); padding-inline: 8px; margin-right: -8px }
-:is(.lib-import, .lib-options, .lib-favorite, .lib-delete) svg {
+:is(.lib-import, .lib-options, .lib-peek, .lib-favorite, .lib-delete) svg {
   width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6;
   stroke-linecap: round; stroke-linejoin: round;
 }
 .lib-panel button[aria-pressed=true] { color: var(--accent) }
 .lib-panel button[aria-pressed=true] svg { fill: currentColor }
-.lib-import:hover, .lib-panel :is(.lib-favorite, .lib-delete, .lib-options > *):hover:enabled {
+.lib-import:hover, .lib-panel :is(.lib-peek, .lib-favorite, .lib-delete, .lib-options > *):hover:enabled {
   color: var(--accent); background: var(--hover);
 }
 .lib-panel :is(button, select, input):focus-visible, .lib-import:focus-visible {
@@ -41,7 +41,7 @@
 .lib-options :is([aria-pressed=true], select:has(option:checked:not([value=""]))) {
   color: var(--accent); background: var(--seg-on);
 }
-.lib-panel .lib-item { border-top: 1px solid var(--rule); border-bottom: none }
+.lib-panel .lib-item { flex-wrap: wrap; border-top: 1px solid var(--rule); border-bottom: none }
 .lib-panel .lib-row { width: auto; margin: 0 4px 0 -8px; padding: 13px 8px; gap: 4px }
 .lib-panel .lib-top { flex-wrap: wrap; gap: 4px 10px }
 .lib-panel .lib-who { flex-wrap: wrap; overflow: visible; gap: 2px 12px }
@@ -57,6 +57,69 @@
 .lib-panel .lib-res { flex: initial; font-size: 13px; font-weight: 600; overflow-wrap: anywhere }
 .lib-panel .lib-sub { line-height: 1.55 }
 .lib-panel .lib-badges i { padding: 3px 7px; border-radius: 5px; font-size: 11.5px }
-.lib-panel :is(.lib-favorite, .lib-delete) { flex: none; width: 34px; margin: 0 }
+.lib-panel :is(.lib-peek, .lib-favorite, .lib-delete) { flex: none; width: 34px; margin: 0 }
 .lib-panel .lib-delete svg { width: 16px; height: 16px }
 .lib-panel :is(.lib-favorite[aria-disabled=true], .lib-delete:disabled) { cursor: wait; opacity: .6 }
+
+/* One detached kifu per sheet. Keep the row actions in place when the diagram unfolds. */
+.lib-current [role=status] { flex: 1 1 155px; min-width: 0 }
+.lib-current .lib-title { margin-top: 4px }
+.lib-current button { flex: none }
+.lib-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  overflow-wrap: anywhere; font: italic 600 22px/1.13 var(--f-title); color: var(--ink);
+}
+.lib-title + .lib-top .who { font: 500 12.5px/1.45 var(--f-ui); color: var(--muted) }
+.lib-peek[aria-expanded=true] { color: var(--accent); background: var(--seg-on) }
+.lib-panel .lib-peek svg { width: 20px; height: 20px }
+.lib-panel .lib-item:has(.lib-preview) { border-top-color: var(--accent) }
+.lib-preview {
+  flex: 0 0 100%; display: grid; align-items: center; grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  gap: 10px 19px; margin: 1px 0 13px; color: var(--ink); font: 500 13px/1.5 var(--f-ui);
+}
+.lib-wait { display: flex; flex-wrap: wrap; justify-content: space-between; color: var(--muted) }
+.lib-wait button.link { color: var(--accent); min-height: 34px }
+.lib-diagram {
+  display: block; width: min(100%, calc(34svh / var(--ui-scale, 1))); justify-self: center; height: auto; border-radius: 3px; background: linear-gradient(115deg,#e8c897,#d5a76b);
+  box-shadow: 0 1px 0 #936031, 0 2px 5px #26180426;
+}
+.lib-details { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; overflow-wrap: anywhere }
+.lib-line, .lib-komi { color: var(--muted); font-size: 12px }
+.lib-line { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase }
+.lib-details strong { font: italic 600 24px/1.2 var(--f-title); font-variant-numeric: lining-nums }
+.lib-jump {
+  margin-top: 9px; min-height: 35px; padding: 6px 14px; font: 600 13px/1.4 var(--f-ui); cursor: pointer;
+  background: var(--accent); border: none; border-radius: 20px; color: var(--sheet);
+}
+.lib-jump:hover { background: var(--accent-hover) }
+.lib-preview .tl { grid-column: 1/-1; margin: 0; gap: 7px }
+.lib-preview .chev { width: 34px; height: 34px; color: var(--ink) }
+.lib-preview .chev svg { width: 18px; height: 18px }
+.lib-preview .tl input[type=range] { height: 34px }
+.lib-preview .tl input[type=range]:focus-visible { outline-offset: -2px }
+
+/* Reading a commented SGF on the main goban. No extra controls for unannotated records. */
+.record-notes { flex: none; min-width: 0; padding-top: 8px; border-top: 1px solid var(--rule); overflow-wrap: anywhere }
+.record-byline { display: flex; align-items: center; justify-content: space-between; gap: 0 10px; flex-wrap: wrap }
+.record-byline .lib-title { flex: 1 1 120px; min-width: 0; font-size: 21px; padding-block: 2px }
+.record-steps { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 600 12px/1.4 var(--f-ui); font-variant-numeric: tabular-nums }
+.record-steps .chev { width: 31px; height: 31px; color: var(--accent) }
+.record-steps .chev[aria-disabled=true] { cursor: default; opacity: .45; color: var(--muted); background: none }
+.record-text { margin-top: 5px; font: 500 13px/1.57 var(--f-ui); color: var(--ink) }
+.record-text strong { display: block; margin-bottom: 2px; font-weight: 650 }
+.record-text .cmt { max-height: none; overflow: visible; color: inherit; font: inherit }
+.record-text .link { color: var(--accent); padding-block: 6px; font-weight: 600; text-decoration: none }
+
+@media screen and (max-height: 760px) {
+  .desktop .paired:has(.record-notes) { row-gap: 5px; padding-bottom: 6px }
+  .desktop .paired:has(.record-notes) .pc { padding-block: 7px; min-height: 59px }
+  .desktop .paired:has(.record-notes) .state { margin-top: 4px; font-size: 20px }
+  .desktop .paired:has(.record-notes) .cap { top: 6px }
+  .desktop .paired:has(.record-notes) .wm { font-size: 32px }
+  .desktop .paired:has(.record-notes) .vars { margin-top: -2px }
+  .desktop .paired .record-notes { padding-top: 3px }
+  .desktop .paired .record-text { line-height: 1.45; margin-top: 1px }
+  .desktop .paired .record-text strong:has(+ .cmt) { display: inline; margin-right: .4em }
+  .desktop .paired .record-text strong:has(+ .cmt)::after { content: " ·"; color: var(--muted) }
+  .desktop .paired .record-text strong + .cmt { display: inline }
+}

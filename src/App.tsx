@@ -75,6 +75,7 @@ import { MonthLetters } from './MonthLetters'
 import { canGuess, useClassics } from './classics/useClassics'
 import { LearnSheet, OgsRating, RankProgress, storeTab, WhereLost, type DeckRow, type ProgressSection } from './LearnSheet'
 import { GamesSheet, named } from './GamesSheet'
+import { canOpenAt } from './workspace/preview'
 import { ShareSheet } from './ShareSheet'
 import { menuEnabled } from './menu'
 import * as library from './library'
@@ -754,7 +755,7 @@ export function App() {
     if (settings.clock !== 'off') { Object.assign(g.root.data, sgfTime(CLOCKS[settings.clock])); setClock(startClock(CLOCKS[settings.clock])) }
   }
   // from: an OGS game imported (kept in the library), or a game of the library (an unfinished local one is played again)
-  const open = async (read: () => Promise<string | null> = openSgfFile, asked = false, from: { ogsId?: number; entry?: library.Entry } = {}) => {
+  const open = async (read: () => Promise<string | null> = openSgfFile, asked = false, from: { ogsId?: number; entry?: library.Entry; cursor?: number } = {}) => {
     abandon()
     try {
       const text = await read()
@@ -768,6 +769,10 @@ export function App() {
         (ogs.active.get()?.some(r => r.id === id) || !settledResult(e?.result) && !settledResult(g.info.result))) protectGame(g, id)
       if (e) {
         library.bind(g, e.id)
+        if (protectedSource(g) === null) {
+          library.rememberTitle(e.id, g)
+          if (from.cursor !== undefined && canOpenAt(e)) g.goTo(from.cursor)
+        }
         // the classifier reads each side's level in BR/WR: an older bot game kept the ranks only in its entry
         for (const [k, sd] of [['BR', e.black], ['WR', e.white]] as const) if (!g.root.data[k]?.[0] && sd.rank) g.root.data[k] = [sd.rank]
       }
@@ -1790,7 +1795,9 @@ export function App() {
                 )
               })}
               {(isMobile ? !review : welcome) && cta}
-              <Timeline g={shown} floor={floor} go={goTo} auto={!!auto} toggleAuto={toggleAuto} live={live} relocate={relocate} ticks={ticks} />
+              <Timeline g={shown} floor={floor} go={goTo} auto={!!auto} toggleAuto={toggleAuto} live={live} relocate={relocate} ticks={ticks}
+                readNotes={!isMobile && !review && !assistanceBlocked && !countingNow && !online && !cands
+                  && (openedFile || shownEntry?.source === 'file' || shownEntry?.source === 'position')} />
               {inPanel && <div className="replay-actions">{links.filter(([id]) => id !== 'review').map(([id, label, act]) =>
                 <button key={id} data-act={id} className="link" onClick={() => { refocus.current = id; act() }}>{label}</button>)}</div>}
               {settings.territory && !review && !assistanceBlocked && (
@@ -1977,13 +1984,13 @@ export function App() {
       )}
       {sheet === 'games' && (
         <GamesSheet onClose={closeSheet} opener={opener.current} onResume={id => { closeSheet(); resume(id) }}
-          onDelete={deleteGame}
+          onDelete={deleteGame} previewBlocked={assistanceBlocked || !!search || !!challengeWait}
           file={!isMobile && openedFile && !workLocked && !review && !panel && !dirty && !online && !shownEntry
             ? { game, me: mine } : undefined}
-          onOpen={e => {
+          onOpen={(e, cursor) => {
             closeSheet()
-            if (isLocal(game) && library.idOf(game) === e.id) return
-            open(() => library.readQueued(e.id), false, { entry: e })
+            if (cursor === undefined && isLocal(game) && library.idOf(game) === e.id) return
+            open(() => library.readQueued(e.id), false, { entry: e, cursor })
           }} onImport={() => { closeSheet(); open() }}
           onImportOgs={id => { closeSheet(); importGame(id) }} />
       )}
