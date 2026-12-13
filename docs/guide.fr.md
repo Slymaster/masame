@@ -49,6 +49,8 @@ Dépose un SGF dans la fenêtre ou ouvre-le avec ⌘O ou Ctrl+O. Dans **Mes part
 
 ### Où le groupe a-t-il perdu sa dernière liberté ?
 
+[Imprime les deux exercices avec leurs réponses au verso](examples/Masame-D4-FR.pdf) ou joue les suites sur le goban.
+
 1. Ouvre [Une dernière liberté](examples/derniere-liberte.sgf) dans **Étudier**. Reviens au coup 6 avec le bouton de bifurcation de l’arbre.
 2. Clique sur la pierre blanche en D4. Les losanges indiquent les pierres reliées. Les points marquent leurs libertés. Clique sur une colonne pour revoir un changement du groupe.
 3. Essaie la variante où Noir capture en D5. Choisis **Avant la prise** et teste un autre coup. Échap efface la sélection sans ajouter de marque au SGF.

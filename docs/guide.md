@@ -49,6 +49,8 @@ Drop a file on the window or open it with ⌘O or Ctrl+O. In **My games**, choos
 
 ### Where did the group lose its last liberty?
 
+[Print both exercises with answers on the back](examples/Masame-D4-EN.pdf) or play through the lines on the board.
+
 1. Open [One last liberty](examples/last-liberty.sgf) in **Study**. Use the fork in the tree to return to move 6.
 2. Click White’s stone at D4. Diamonds mark connected stones. Dots mark liberties. Click a column to revisit a change in the group.
 3. Try the variation in which Black captures at D5. Choose **Before capture** and test another move. Escape clears the selection without writing a mark into the SGF.

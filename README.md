@@ -37,7 +37,7 @@ Black plays D6 on the left and C5 on the right. White extends at D5 on both boar
 
 </details>
 
-[Download Crossroads at D4](https://github.com/Slymaster/masame/raw/fd0e285bf8d25301dc59927a815c4fefbaf2b9a7/docs/examples/crossroads-d4.sgf) · [Read the SGF](docs/examples/crossroads-d4.sgf)
+[Download Crossroads at D4](https://github.com/Slymaster/masame/raw/fd0e285bf8d25301dc59927a815c4fefbaf2b9a7/docs/examples/crossroads-d4.sgf) · [Read the SGF](docs/examples/crossroads-d4.sgf) · [Printable lesson (PDF)](docs/examples/Masame-D4-EN.pdf)
 
 Open the file with <kbd>⌘</kbd> + <kbd>O</kbd> or <kbd>Ctrl</kbd> + <kbd>O</kbd>. Choose **Study** and click the eye beside the variation count. Use the numbers above the boards to select **4** and **5**. Step through both lines with <kbd>←</kbd> and <kbd>→</kbd>. You can do this without KataGo.
 

@@ -37,7 +37,7 @@ Noir joue D6 à gauche et C5 à droite. Sur les deux gobans, Blanc s’étend en
 
 </details>
 
-[Télécharger Le carrefour de D4](https://github.com/Slymaster/masame/raw/fd0e285bf8d25301dc59927a815c4fefbaf2b9a7/docs/examples/carrefour-d4.sgf) · [Lire le SGF](docs/examples/carrefour-d4.sgf)
+[Télécharger Le carrefour de D4](https://github.com/Slymaster/masame/raw/fd0e285bf8d25301dc59927a815c4fefbaf2b9a7/docs/examples/carrefour-d4.sgf) · [Lire le SGF](docs/examples/carrefour-d4.sgf) · [Fiche à imprimer (PDF)](docs/examples/Masame-D4-FR.pdf)
 
 Ouvre le fichier avec <kbd>⌘</kbd> + <kbd>O</kbd> ou <kbd>Ctrl</kbd> + <kbd>O</kbd>. Choisis **Étudier** et clique sur l’œil à côté du nombre de variantes. Sélectionne les lignes **4** et **5** à l’aide des numéros au-dessus des gobans. Parcours les deux suites avec <kbd>←</kbd> et <kbd>→</kbd>. Cet exercice fonctionne sans KataGo.
 
