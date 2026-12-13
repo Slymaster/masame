@@ -32,6 +32,22 @@ export function advance(reading: Reading): Reading {
   return { depth: reading.depth + 1, indices: reading.indices, frames, previous: reading }
 }
 
+/** A note follows only its own line. When the shorter line is already at its end,
+ * go straight back to its previous position instead of paging through identical boards. */
+export function stepReading(reading: Reading, direction: -1 | 1, distance: number, side: 0 | 1 | null) {
+  let current = reading
+  for (let i = 0; i < distance; i++) {
+    if (side !== null) {
+      if (direction === 1 && !nextFrame(current, side)) break
+      while (current.previous && current.previous.frames[side] === current.frames[side]) current = current.previous
+    }
+    const next = direction === 1 ? advance(current) : current.previous
+    if (!next || next === current) break
+    current = next
+  }
+  return current
+}
+
 /** Keep the temporary positions local to the open reader. No board is
  * written to a node, no entire branch is expanded, no draft is touched. */
 export function begin(fork: Fork, first: Sign, indices: Pair<number> = [0, fork.selected || 1]) {

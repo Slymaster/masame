@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { loadSgf } from '../sgf'
-import { advance, begin, nextFrame, rotate } from './branchReading'
+import { advance, begin, nextFrame, rotate, stepReading } from './branchReading'
 import { differentPoints } from './comparison'
 import { snapshot } from './document'
 import { nearestFork, visitSample } from './variations'
@@ -63,5 +63,19 @@ describe('side-by-side reading of an SGF fork', () => {
     expect(other.frames[0].node).toBe(fork.node.children[87])
     expect(other.frames[1].node).toBe(fork.node.children[289])
     expect(fork.node.children.slice(1, -1).every(n => !n.board && !n.children[0].board)).toBe(true)
+  })
+
+  it('follows only the open note’s line, skipping a held diagram without moving the actual study', () => {
+    const g = loadSgf('(;SZ[9];B[ee](;W[fe]C[Short])(;W[fd];C[Note];B[];W[ec]))')
+    const before = snapshot(g), one = begin(nearestFork(g)!, g.info.firstSign)
+    const last = stepReading(one, 1, 10, null)
+    expect(last.depth).toBe(4)
+    expect(stepReading(one, 1, 10, 0)).toBe(one)
+    expect(stepReading(last, 1, 1, 0)).toBe(last)
+    expect(stepReading(last, -1, 1, 0)).toBe(one.previous)
+    expect(stepReading(last, -1, 1, 1).depth).toBe(3)
+    expect(stepReading(last, -1, 1, null).depth).toBe(3)
+    expect(stepReading(last, -1, 10, 1)).toBe(one.previous)
+    expect(snapshot(g)).toEqual(before)
   })
 })

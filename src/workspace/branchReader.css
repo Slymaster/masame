@@ -11,7 +11,7 @@
 }
 .br-step button[aria-disabled=true] { opacity: .36; cursor: default }
 .br-step button:not([aria-disabled=true]):hover, .br-switch button:hover { color: var(--accent); background: var(--hover) }
-.branch-reader button svg {
+.branch-reader button svg, .br-byline svg {
   width: 1.25em; height: 1.25em; stroke: currentColor; stroke-width: 1.65;
   fill: none; stroke-linecap: round; stroke-linejoin: round;
 }
@@ -37,3 +37,40 @@
   .branch-reader footer p { font-size: .8em }
 }
 .branch-reader footer label:has([aria-disabled=true]), .branch-reader footer [aria-disabled=true] { color: var(--muted); cursor: default }
+
+/* The note occupies its neighbour’s column without taking space from either canvas. */
+.branch-reader figure { position: relative }
+.branch-reader figure[data-turned] > :not(.br-page) { visibility: hidden }
+.branch-reader footer label[data-hidden] { visibility: hidden }
+.br-read {
+  padding: 0; height: 100%; max-width: 100%; border: 0; background: none; font: inherit;
+  cursor: pointer; color: inherit; border-radius: 3px;
+}
+.br-read span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.br-read:is(:hover, :focus-visible), .br-read svg { color: var(--accent) }
+.br-page {
+  position: absolute; inset: 0; width: min(100%, 42em); margin: auto; min-height: 0;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; align-items: center;
+  gap: clamp(12px, 2.3vh, 32px); text-align: start; color: var(--ink);
+  padding: clamp(14px, 3vh, 36px) clamp(14px, 2.1vw, 42px);
+  background: var(--seg-on); border-radius: 8px; border: 1px solid var(--rule);
+}
+.br-byline {
+  display: flex; gap: .55em; align-items: center; font-size: .92em; font-weight: 650;
+  color: var(--accent); padding-bottom: .9em; border-bottom: 1px solid var(--rule);
+}
+.br-byline svg, .br-read svg { flex: none }
+.br-text {
+  align-self: stretch; min-width: 0; padding: 0 .5em 0 2px; overflow: auto;
+  overscroll-behavior: contain; overflow-wrap: anywhere; white-space: pre-wrap;
+  user-select: text; -webkit-user-select: text; line-height: 1.75; font-size: 1.06em;
+}
+.br-text h3 { font: italic 500 1.8em/1.12 var(--f-title); margin-bottom: .62em; text-wrap: balance }
+.br-empty { color: var(--muted) }
+.br-page button { justify-self: start }
+.branch-reader .br-text:focus-visible { outline-width: 1px; outline-offset: 5px; border-radius: 3px }
+.br-text p { text-align: start }
+@media (max-height: 700px), (max-width: 970px) {
+  .br-text { line-height: 1.5; font-size: 1em }
+  .br-text h3 { font-size: 1.5em }
+}

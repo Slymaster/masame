@@ -1,0 +1,33 @@
+(;FF[4]GM[1]CA[UTF-8]SZ[9]KM[6.5]RU[Japanese]GN[Une dernière liberté]
+;B[cf];W[df];B[dg];W[gg];B[ef];W[fc]C[Noir a le trait. Observe D4 puis trouve la seule intersection qui permette à Blanc de sortir.]
+(;B[ed]N[Et si Blanc sortait ?]C[Pose le doigt sur la pierre blanche en D4. À sa gauche, C4 est occupée. À droite, E4 aussi. En dessous, Noir a déjà joué D3.
+
+Il reste un chemin vers le haut. Suis-le d’une intersection et imagine la forme des deux pierres blanches.
+
+Combien de libertés aura le groupe après la sortie ? Essaie de les nommer avant de tourner la page.]TR[df]
+;W[de]N[Trois portes ouvertes]C[Blanc vient de poser une pierre en D5. Les deux pierres D4 et D5 se touchent. On compte leurs libertés ensemble, en faisant le tour du groupe.
+
+A · D6, vers le haut.
+B · C5, à gauche.
+C · E5, à droite.
+
+Les deux pierres partagent ces trois libertés. Si Noir occupe D6, lesquelles resteront libres ?]TR[de][df]LB[dd:A][ce:B][ee:C]
+;B[dd]N[Deux libertés]C[C5 et E5 restent libres. Pour les fermer toutes les deux, il faudrait encore deux coups noirs si Blanc ne répondait pas.
+
+Reviens aux deux gobans et compare l’intersection D4. À gauche, la pierre blanche est toujours là. À droite, elle a disparu.]LB[ce:B][ee:C])
+(;B[ed]N[Regarder ailleurs]C[Blanc peut aussi jouer plus haut, près de sa pierre en F7. Avant de suivre cette idée, vérifie les quatre intersections autour de D4.
+
+Quelle pierre Noir pourrait-il prendre si Blanc jouait en G7 ?
+
+Les deux lignes commencent de la même manière. La différence se joue au prochain coup.]TR[fc]
+;W[gc]N[Une réponse loin de D4]C[Blanc joue en G7, à côté de F7. À gauche du goban, rien n’a changé. La pierre blanche en D4 a toujours une seule liberté.
+
+Place-toi du côté de Noir. Quel coup prend immédiatement cette pierre ?
+
+Tu peux revenir à la position précédente avec la flèche gauche.]TR[df]LB[de:A]
+;B[de]N[La prise]C[Noir ferme D5. La pierre blanche en D4 n’a plus de liberté et quitte le goban.
+
+Reviens aux deux variantes. Au même numéro de coup, les deux positions diffèrent sur quatre intersections. Repère-les sans les cercles, puis réactive les différences pour vérifier.]SQ[df])
+(;B[de]N[Prendre tout de suite]C[Noir peut aussi occuper D5 sans attendre. La pierre en D4 est aussitôt capturée.
+
+Ces lignes montrent ce qu’il advient de D4. Elles ne disent pas quelle variante donnerait le meilleur score final.]SQ[df]))

@@ -33,8 +33,10 @@ export function Help() {
         'In Study, click a stone or press Enter. Diamonds mark its group and dots mark its liberties. Pick a column to revisit a change. Escape stops following.'}</p>
       <p className="quiet">{fr ? 'Dans Étudier, ouvre Repères pour marquer une pierre ou un point libre. Pour une flèche, choisis le départ puis l’arrivée. Terminer permet de rejouer. L’œil masque les repères sans les effacer.' :
         'In Study, select Markup to mark a stone or an empty point. For an arrow, select the start and then the end. Choose Done to play again. The eye hides marks without deleting them.'}</p>
-      <p className="quiet">{fr ? 'Côte à côte, les cercles marquent les différences. Survole une pierre pour repérer les libertés du groupe sur chaque goban.' :
-        'In the side-by-side view, rings mark differences. Hover over a stone to find the group’s liberties on each board.'}</p>
+      <p className="quiet">{fr ? 'Dans l’arbre, l’œil à côté du nombre de variantes ouvre deux gobans. Avance avec →. Choisis le livre sous un goban pour lire la note complète. Échap revient aux deux variantes.' :
+        'In the tree, the eye beside the variation count opens two boards. Step forward with →. Select the book under a board to read the full note. Esc returns to both variations.'}</p>
+      <p className="quiet">{fr ? 'Dans Analyser, les cercles marquent les différences entre deux coups. Survole une pierre pour repérer les libertés du groupe sur chaque goban.' :
+        'In Analyze, rings mark differences between two moves. Hover over a stone to find the group’s liberties on each board.'}</p>
     </details>
     <details><summary>{fr ? 'Petit lexique du go' : 'Go glossary'}</summary>
       <dl>{terms.map(([a, b, c, d]) => <div key={a}><dt>{fr ? a : b} · <i>{fr ? b : a}</i></dt><dd>{fr ? c : d}</dd></div>)}</dl>

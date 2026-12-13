@@ -229,6 +229,14 @@ Depuis Étudier, ouvrir l’œil du nombre de variantes sur cette étude origina
 - Avec trois branches ou plus, changer une seule colonne avec les chevrons de son numéro. Un commentaire ou un placement avance d’une étape sans changer le numéro de coup. Une passe compte. Deux branches au même premier coup peuvent porter des commentaires différents. À la prochaine bifurcation, ouvrir la position pour en découvrir les suites. Maj avec ← ou → parcourt dix étapes au maximum. La touche Début revient au départ commun.
 - Vérifier en 2D et depuis la 3D, à 150 % et en contraste renforcé. Les diagrammes doivent garder la même échelle pendant la lecture, y compris quand une note apparaît. Sur une copie OGS protégée, Étudier reste indisponible. Aucun appel à KataGo dans le lecteur.
 
+#### Lire le commentaire entier
+
+Ouvrir [Une dernière liberté](examples/derniere-liberte.sgf) ou [One last liberty](examples/last-liberty.sgf). Dans Étudier, choisir « 3 variantes ». Les deux lignes commencent par le même coup en E6. Elles conservent des titres et des commentaires distincts.
+
+- Cliquer sur le livre sous le premier goban. La page apparaît à droite. Lire la question, puis avancer avec →. La pierre blanche en D5 rejoint D4. Le diagramme montre trois libertés en D6, C5 et E5. La note conserve ses paragraphes. Le goban garde sa place et son échelle.
+- Revenir aux deux gobans avec Échap. Le focus doit retrouver le livre de la première variante. Ouvrir le second commentaire au clavier. Le texte apparaît à gauche. Avancer pour lire la prise en D5. Vérifier le retour en haut du commentaire et le défilement au clavier. La touche Début dans le texte défile vers le haut.
+- Appuyer sur Échap. Quatre intersections diffèrent à l’étape 3. Vérifier la troisième ligne, plus courte, face à la première. Si la ligne de la note est terminée, ← retrouve sa position précédente en un geste. Revenir à l’arbre et vérifier la note du brouillon. Aucune lecture ne modifie le SGF ou ne demande le moteur.
+
 ### Position témoin
 
 Dans une copie de test, ouvrir ce SGF puis comparer **D5** et **E6** pour Noir.
@@ -268,7 +276,7 @@ Dans **Vérifier la lecture**, l’avance est signée du point de vue du joueur 
 | Paysages et sons associés | Fiches de [bambous](../public/assets/board3d/bambous/CREDITS.md), [galets](../public/assets/board3d/galets/CREDITS.md), [hanami](../public/assets/board3d/hanami/CREDITS.md), [hanok](../public/assets/board3d/hanok/CREDITS.md), [honinbo](../public/assets/board3d/honinbo/CREDITS.md), [neige](../public/assets/board3d/neige/CREDITS.md), [nuages](../public/assets/board3d/nuages/CREDITS.md), [pavillon](../public/assets/board3d/pavillon/CREDITS.md), [pluie](../public/assets/board3d/pluie/CREDITS.md) et [verre](../public/assets/board3d/verre/CREDITS.md). |
 | Main de l’adversaire | [Modèle MakeHuman, composants CC0 et procédé de fabrication](../src-tauri/assets/hand/CREDITS.md). |
 | Parties anciennes | [Provenance des 21 parties d’Edo](../public/assets/classics/SOURCES.md). Coups et informations factuelles, sans reprendre les commentaires des sources. Réexaminer la provenance avant tout ajout. |
-| Enseignement | [Initiation originale](../src/workspace/firstSteps.ts), [comptages guidés](../src/count/examples.ts) et position témoin ci-dessus. [Générateur local](../scripts/joseki/generate.ts) des arbres de joseki et de fuseki. Les exercices personnels proviennent des parties du joueur. |
+| Enseignement | [Initiation originale](../src/workspace/firstSteps.ts), [comptages guidés](../src/count/examples.ts) et position témoin ci-dessus. Les deux versions de la leçon « Une dernière liberté » et leurs commentaires sont des créations originales pour Masame. [Générateur local](../scripts/joseki/generate.ts) des arbres de joseki et de fuseki. Les exercices personnels proviennent des parties du joueur. |
 
 ## Premier lancement sur ordinateur
 

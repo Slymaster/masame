@@ -1,0 +1,33 @@
+(;FF[4]GM[1]CA[UTF-8]SZ[9]KM[6.5]RU[Japanese]GN[One last liberty]
+;B[cf];W[df];B[dg];W[gg];B[ef];W[fc]C[Black to play. Look at D4. Find the one point where White could extend.]
+(;B[ed]N[What if White extends?]C[Put your finger on the white stone at D4. On its left, Black occupies C4. On its right, Black occupies E4. The point below it, D3, is also taken.
+
+One path leads up the board. Imagine placing a white stone there. The two white stones now touch.
+
+How many liberties would they have? Try to name each one before you move to the next page.]TR[df]
+;W[de]N[Three ways out]C[White has played D5. The stones at D4 and D5 touch, so we count their liberties together. Walk around the outside of the group.
+
+A · D6, above.
+B · C5, on the left.
+C · E5, on the right.
+
+The two stones share these three liberties. If Black plays D6, which ones will remain?]TR[de][df]LB[dd:A][ce:B][ee:C]
+;B[dd]N[Two liberties]C[C5 and E5 are still open. Black would need two more moves to fill them both if White did nothing.
+
+Go back to both boards and look at D4. On the left, the white stone is still there. On the right, it has disappeared.]LB[ce:B][ee:C])
+(;B[ed]N[Playing elsewhere]C[White could play higher up the board, next to the stone at F7. Before you try that idea, check the four points around D4.
+
+Which stone could Black take if White played G7?
+
+Both lines begin with the same move. The difference comes on the next turn.]TR[fc]
+;W[gc]N[An answer far from D4]C[White plays G7, next to F7. On the left side of the board, nothing has changed. The white stone at D4 still has just one liberty.
+
+Now it is Black’s turn. Which move captures that stone immediately?
+
+Use the left arrow to see the previous position again.]TR[df]LB[de:A]
+;B[de]N[The capture]C[Black fills D5. The white stone at D4 has no liberties left and comes off the board.
+
+Go back to both variations. Four points differ at this move. Try to find them without the rings, then turn Differences back on to check.]SQ[df])
+(;B[de]N[Capture at once]C[Black can also play D5 straight away. The white stone at D4 comes straight off the board.
+
+These lines show what happens to D4. They do not tell us which line would give the best final score.]SQ[df]))
