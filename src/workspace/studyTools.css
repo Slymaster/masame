@@ -1,19 +1,20 @@
 .study-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px }
 .study-heading h2 { flex: 1 1 auto }
+.folio .study-heading:has(.markup-visibility) h2 { font-size: 27px }
+.markup-actions { display: inline-flex; align-items: center; gap: 3px; margin-left: auto }
 .markup-toggle, .markup-visibility, .markup-options button {
   appearance: none; border: none; background: none; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   min-height: 34px; border-radius: 7px; font-size: 13px; font-weight: 600;
 }
-.markup-toggle { padding: 0 9px; margin-left: auto; background: var(--well); color: var(--accent) }
+.markup-toggle { padding: 0 9px; background: var(--well); color: var(--accent) }
 .markup-toggle span { font-variant-numeric: tabular-nums }
 .markup-toggle svg, .markup-visibility svg, .markup-options svg {
   fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
 }
 .markup-toggle svg { width: 16px; height: 16px }
-.markup-visibility { min-width: 32px; margin-left: auto; padding: 5px; color: var(--muted) }
+.markup-visibility { min-width: 32px; padding: 5px; color: var(--muted) }
 .markup-visibility svg { width: 20px; height: 20px }
-.markup-visibility + .markup-toggle { margin-left: 0 }
 .markup-visibility:hover, .markup-toggle:hover, .markup-options button:hover { background: var(--hover); color: var(--accent) }
 .markup-tools { container-type: inline-size; min-width: 0 }
 .markup-options {

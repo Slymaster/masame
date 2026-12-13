@@ -59,12 +59,14 @@ export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) =
     : fr ? 'Clique une seconde fois pour retirer le symbole.' : 'Click again to remove the symbol.'
   const heading = <div className="study-heading">
     <h2>{g.onMain ? fr ? 'Ligne principale' : 'Main line' : 'Variation'}</h2>
-    {!drawing && count > 0 && <button type="button" className="markup-visibility" onClick={() => hide(!hidden)}
-      aria-label={visibility} title={visibility}><Icon name={hidden ? 'eye-off' : 'eye'} /></button>}
-    <button type="button" aria-expanded={drawing} className="markup-toggle" onClick={() => choose(drawing ? null : 'TR')}
-      title={drawing ? (fr ? 'Reprendre la pose de pierres · Échap' : 'Return to playing stones · Esc') : (fr ? 'Annoter le goban' : 'Mark the board')}>
-      {glyph(drawing ? tool : 'TR')}{drawing ? done : title}{!drawing && count > 0 && <span>{count}</span>}
-    </button>
+    <div className="markup-actions">
+      {!drawing && count > 0 && <button type="button" className="markup-visibility" onClick={() => hide(!hidden)}
+        aria-label={visibility} title={visibility}><Icon name={hidden ? 'eye-off' : 'eye'} /></button>}
+      <button type="button" aria-expanded={drawing} className="markup-toggle" onClick={() => choose(drawing ? null : 'TR')}
+        title={drawing ? (fr ? 'Reprendre la pose de pierres · Échap' : 'Return to playing stones · Esc') : (fr ? 'Annoter le goban' : 'Mark the board')}>
+        {drawing ? glyph(tool) : !count && glyph('TR')}{drawing ? done : title}{!drawing && count > 0 && <span>{count}</span>}
+      </button>
+    </div>
   </div>
   const panel = <>{heading}
     {tool ? <div className="markup-tools">

@@ -312,6 +312,11 @@ def study_marks(browser):
     entry.press("Enter")
     expect(slider).to_have_value("6")
     assert original == board(page)
+    # The visibility and markup controls stay on one line at compact panel widths.
+    assert page.locator(".markup-actions").evaluate("""el => {
+        const [eye, draw] = Array.from(el.children, e => e.getBoundingClientRect())
+        return Math.abs(eye.y - draw.y) < 1 && eye.right <= draw.left
+    }""")
     page.get_by_role("button", name="Masquer les repères").click()
     page.wait_for_function("!window.__badukState.diagram && window.__badukState.last")
     page.get_by_role("button", name="Afficher les repères").click()
