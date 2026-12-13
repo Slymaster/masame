@@ -52,8 +52,7 @@ def main():
             record = dict(t=round(monotonic() - started, 3), event=event, **data)
             print(json.dumps(record, ensure_ascii=False), file=out, flush=True)
 
-        page, errors = ui.launch(browser, record=FIXTURE, mode='3d', lang='fr', network=False,
-                                commands={'set_menu_enabled':{'ok':None}, 'set_language':{'ok':None}})
+        page, errors = ui.launch(browser, record=FIXTURE, mode='3d', lang='fr', network=False, strict=True)
         page.set_default_timeout(20000)
         page.on('crash', lambda *_: errors.append('crash'))
         page.on('console', lambda e: errors.append('webgl-context-limit') if 'Too many active WebGL' in e.text else None)

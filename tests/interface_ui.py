@@ -10,7 +10,7 @@ RECORD = "(;FF[4]GM[1]SZ[9]RU[Chinese];B[cf];W[df];B[dg];W[gg];B[ef];W[fc])"
 BRANCHES = "(;SZ[9];B[ab];W[bb](;B[cc])(;B[gg];C[notes];W[aa](;B[dc])(;B[ff];W[hh]))(;B[dd]))"
 
 
-def launch(browser, record=RECORD, lang="en", mode="2d", commands=None, mobile=False, network=True):
+def launch(browser, record=RECORD, lang="en", mode="2d", commands=None, mobile=False, network=True, platform=None, strict=False):
     profile = {"lang": lang, "langChosen": True, "renderer": mode, "camera": "study",
                "coords": True, "opponent": "human" if network else "ai", "autoUpdate": False, "opponentHand": False}
     calls = {"take_opened": {"ok": {"name": "example.sgf", "text": record} if record else None},
@@ -23,6 +23,10 @@ def launch(browser, record=RECORD, lang="en", mode="2d", commands=None, mobile=F
     page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce", **device)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    if strict:
+        page.on("console", lambda e: errors.append("console.error") if e.type == "error" else None)
+    if platform:
+        page.add_init_script("Object.defineProperty(navigator, 'platform', {value:" + json.dumps(platform) + "})")
     page.add_init_script("""(([settings, commands]) => {
       if (!localStorage.getItem('baduk.settings')) {
         localStorage.setItem('baduk.settings', JSON.stringify(settings))
@@ -222,6 +226,32 @@ def study(browser):
     page.locator(".workspaces button").first.click()
     assert board(page) == original
     finish(page, errors)
+
+
+def fullscreen(browser):
+    for platform in ("Win32", "Linux x86_64", "MacIntel"):
+        page, errors = launch(browser, platform=platform, strict=True)
+        initial = board(page)
+        settings = page.locator(".doors button").last
+        switch = page.get_by_role("switch", name="Full screen")
+        page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='plugin:window|set_theme' && c.args.value==='light')")
+        if platform == "MacIntel":
+            settings.click()
+            expect(switch).to_have_count(0)  # managed by the native menu
+        else:
+            page.keyboard.press("F11")
+            settings.click()
+            expect(switch).to_be_checked()
+            page.keyboard.press("Escape")
+            expect(page.locator(".sheet")).to_have_count(0)
+            assert page.evaluate("window.__badukMock.calls.filter(c=>c.cmd==='plugin:window|set_fullscreen').length") == 1
+            page.keyboard.press("Escape")
+            page.wait_for_function("window.__badukMock.calls.some(c=>c.cmd==='plugin:window|set_fullscreen' && c.args.value===false)")
+            settings.click()
+            expect(switch).not_to_be_checked()
+        page.keyboard.press("Escape")
+        assert board(page) == initial
+        finish(page, errors)
 
 
 def panels(browser):
@@ -587,7 +617,7 @@ if __name__ == "__main__":
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if driver == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with driver.launch(args=args) as browser:
-            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, study_return, panels, practice_log, workshop, library, keep_file, first_steps, player_cards, new_and_mobile]
+            journeys = [camera] if "--3d" in sys.argv else [compare, offline, study, study_return, fullscreen, panels, practice_log, workshop, library, keep_file, first_steps, player_cards, new_and_mobile]
             for journey in journeys:
                 journey(browser)
                 print(f"{driver.name} {journey.__name__} passed", flush=True)

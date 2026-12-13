@@ -10,7 +10,8 @@
 //     update_install: { err: { code: 'update_failed', detail: 'signature' }, delay: 5000 },
 //   } })); location.reload()
 //
-// take_opened replies null unless listed. Other unlisted commands reject with { code: 'unmocked', detail: <command> }. From the console:
+// Window theme, full screen and native menu changes are local. take_opened defaults to null.
+// Other unlisted commands reject with { code: 'unmocked', detail: <command> }. From the console:
 // window.__badukMock.emit('network-progress', {...}) fires an event (update-progress: { received, total }, then update-installing);
 // window.__badukMock.calls lists every invoke.
 
@@ -22,7 +23,7 @@ const calls: { cmd: string; args: unknown }[] = []
 const count: Record<string, number> = {}
 const callbacks = new Map<number, (e: unknown) => void>()
 const listeners: { event: string; id: number }[] = []
-let nextId = 1
+let nextId = 1, fullscreen = false
 
 async function invoke(cmd: string, args: Record<string, unknown> = {}): Promise<unknown> {
   calls.push({ cmd, args })
@@ -31,6 +32,15 @@ async function invoke(cmd: string, args: Record<string, unknown> = {}): Promise<
     return args.handler
   }
   if (cmd.startsWith('plugin:event|')) return null
+  if (!spec.commands?.[cmd]) {
+    if (cmd === 'plugin:window|is_fullscreen') return fullscreen
+    if (cmd === 'plugin:window|set_fullscreen') {
+      fullscreen = args.value === true
+      window.dispatchEvent(new Event('resize')) // useFullscreen reads the native state on resize
+      return null
+    }
+    if (['plugin:window|set_theme', 'set_menu_enabled', 'set_language'].includes(cmd)) return null
+  }
   const r = spec.commands?.[cmd] ?? (['take_opened', 'ogs_assistance'].includes(cmd) ? { ok: null } : undefined) // asked at every start: no file by default
   if (!r) throw { code: 'unmocked', detail: cmd }
   const n = (count[cmd] = (count[cmd] ?? 0) + 1)
@@ -46,6 +56,7 @@ function emit(event: string, payload: unknown) {
 
 Object.assign(window, {
   __TAURI_INTERNALS__: {
+    metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
     invoke,
     transformCallback: (cb: (e: unknown) => void) => { const id = nextId++; callbacks.set(id, cb); return id },
     unregisterCallback: (id: number) => callbacks.delete(id),
