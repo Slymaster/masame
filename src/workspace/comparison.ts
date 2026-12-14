@@ -6,7 +6,9 @@ export type Pair<T> = [T, T]
 type Reading = { lead: number; visits: number; reply: Vertex | null | undefined }
 type Candidate = { game: Game; move: Vertex; captures: number; liberties: number }
 export type Candidates = { source: Game; at: number; ticket: number; lines: Pair<Candidate> }
-export type Comparison = { probe: Pair<Reading>; deep: Pair<Reading>; delta: number; stable: boolean }
+export const VISITS = { probe: 100, deep: 400 } as const
+type Caution = 'missing' | keyof typeof VISITS | 'close' | 'unstable'
+export type Comparison = { probe: Pair<Reading>; deep: Pair<Reading>; delta: number; stable: boolean; caution: Caution | null }
 export type Ask = (g: Game, q: Record<string, unknown>) => Promise<Analysis>
 
 /** Only offer the reviewed pair at its exact turn. A pass or another branch must not supply a substitute. */
@@ -20,9 +22,14 @@ export function reviewChoices(game: Game, played: Vertex | null | undefined, alt
 
 export function evidence(probe: Pair<Reading>, deep: Pair<Reading>): Comparison {
   const a = probe[1].lead - probe[0].lead, b = deep[1].lead - deep[0].lead
-  const stable = [probe, deep].every((pair, i) => pair.every(r => Number.isFinite(r.lead) && r.visits >= (i ? 400 : 100)))
-    && a * b > 0 && Math.abs(b) >= 1 && Math.abs(b) >= 2 * Math.abs(b - a)
-  return { probe, deep, stable, delta: b }
+  // A time-limited phone may report a large gap with only a few visits. Name the
+  // shortfall instead of suggesting the two moves are close or that either wins.
+  const caution = [...probe, ...deep].some(r => !Number.isFinite(r.lead) || !Number.isSafeInteger(r.visits) || r.visits < 1) ? 'missing'
+    : deep.some(r => r.visits < VISITS.deep) ? 'deep'
+    : probe.some(r => r.visits < VISITS.probe) ? 'probe'
+    : Math.abs(b) < 1 ? 'close'
+    : a * b <= 0 || Math.abs(b) < 2 * Math.abs(b - a) ? 'unstable' : null
+  return { probe, deep, stable: caution === null, caution, delta: b }
 }
 
 /** The board alone tells us captures and liberties. This part works without a model, or while a read is pending. */
@@ -47,13 +54,13 @@ export async function compare({ source, at, lines, ticket }: Candidates, ask: As
   const read = async (maxVisits: number, i: number): Promise<Reading> => {
     check()
     const { game } = lines[i]
-    const r = await ask(game, { maxVisits, analysisPVLen: 4, overrideSettings: { maxTime: maxVisits === 100 ? 3 : 10 } })
+    const r = await ask(game, { maxVisits, analysisPVLen: 4, overrideSettings: { maxTime: maxVisits === VISITS.probe ? 3 : 10 } })
     check()
     const reply = r.pv[0]
     return { lead: r.scoreLead * sign, visits: r.rootVisits ?? 0,
       reply: reply && !game.isLegal(reply) ? undefined : reply }
   }
-  return evidence([await read(100, 0), await read(100, 1)], [await read(400, 0), await read(400, 1)])
+  return evidence([await read(VISITS.probe, 0), await read(VISITS.probe, 1)], [await read(VISITS.deep, 0), await read(VISITS.deep, 1)])
 }
 
 /** Compare occupancy, not just the two played coordinates. A single move may capture many stones. */

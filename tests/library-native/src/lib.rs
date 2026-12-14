@@ -5,3 +5,6 @@ mod failure;
 const MAX_SGF: u64 = 5 * 1024 * 1024;
 #[path = "../../../src-tauri/src/library_store.rs"]
 mod library;
+
+#[cfg(test)]
+mod mobile_050;

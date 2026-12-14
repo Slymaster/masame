@@ -32,9 +32,8 @@ export function Networks({ nets, progress, onClose, onChanged, opener, scanError
   }
   useEffect(() => {
     if (!inTauri()) return setError(t.managerInAppOnly)
-    // The pinned presets are local. Visiting the desktop sheet never requests live ratings.
-    void call<NetEntry[]>('networks_presets').then(list => setEntries(current => current ?? list), e => { if (!isMobile) setError(failureText(e)) })
-    if (isMobile) catalogue()
+    // Pinned presets are local. Fetch live ratings only on an explicit request.
+    void call<NetEntry[]>('networks_presets').then(list => setEntries(current => current ?? list), e => setError(failureText(e)))
   }, [])
   const top = Math.max(0, ...(entries ?? []).map(e => e.elo ?? 0))
   const models = entries && (['recommended', 'current'] as const).map(id => {
@@ -48,22 +47,20 @@ export function Networks({ nets, progress, onClose, onChanged, opener, scanError
   })
   return (
     <Sheet title={game ? (fr ? 'Jouer contre l’IA' : 'Play against AI') : t.networks} onClose={onClose} opener={opener}>
-      {isMobile && <p className="quiet">{t.humanRequired}</p>}
-      {scanError && !isMobile && <p className="net-err" role="alert">{scanError} <button className="link" onClick={onChanged}>{t.retry}</button></p>}
+      {scanError && <p className="net-err" role="alert">{scanError} <button className="link" onClick={onChanged}>{t.retry}</button></p>}
       {!entries && !error && <p className="quiet">{t.loading}</p>}
-      {!isMobile && entries && nets && !scanError && <OfflinePlay entries={entries} nets={nets} progress={progress} onChanged={onChanged} game={game} damaged={damaged} />}
-      {error && (isMobile || !entries) && <p role="alert" className="net-err">{error}</p>}
-      {isMobile ? models : inTauri() && <>
-        <details className="model-options">
-          <summary>{fr ? 'Choisir ou vérifier un modèle' : 'Choose or verify a model'}</summary>
-          <p className="quiet">{fr ? 'Pour étudier seulement, un modèle d’analyse suffit. Le modèle Léger occupe le moins de place.'
-            : 'For study alone, you only need an analysis model. Light uses the least disk space.'}</p>
-          {models}
-          {error && entries && <p role="alert" className="net-err">{error}</p>}
-          <button className="btn" onClick={catalogue} disabled={checking}>{checking ? t.loading : checked
-            ? (fr ? 'Actualiser le catalogue' : 'Refresh catalogue') : (fr ? 'Consulter le catalogue en ligne' : 'Check the online catalogue')}</button>
-        </details>
-      </>}
+      {entries && nets && !scanError && <OfflinePlay entries={entries} nets={nets} progress={progress} onChanged={onChanged} game={game} damaged={damaged} />}
+      {error && !entries && <p role="alert" className="net-err">{error}</p>}
+      {inTauri() && <details className="model-options" open={isMobile && !game || undefined}>
+        <summary>{fr ? 'Choisir ou vérifier un modèle' : 'Choose or verify a model'}</summary>
+        <p className="quiet">{isMobile ? t.humanRequired : fr
+          ? 'Pour étudier seulement, un modèle d’analyse suffit. Le modèle Léger occupe le moins de place.'
+          : 'For study alone, you only need an analysis model. Light uses the least disk space.'}</p>
+        {models}
+        {error && entries && <p role="alert" className="net-err">{error}</p>}
+        <button className="btn" onClick={catalogue} disabled={checking}>{checking ? t.loading : checked
+          ? (fr ? 'Actualiser le catalogue' : 'Refresh catalogue') : (fr ? 'Consulter le catalogue en ligne' : 'Check the online catalogue')}</button>
+      </details>}
       <footer className="foot credits">
         <a href="#" onClick={link('katago')}>{t.creditsKataGo}</a> {t.creditsMid} <a href="#" onClick={link('license')}>{t.creditsLicense}</a>
       </footer>
@@ -93,7 +90,9 @@ function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick
       <Plate name="opponent" />
       <div>
         <h3 role="status">{plan.ready ? (fr ? 'Modèles installés' : 'Models installed') : (fr ? 'Jouer hors ligne' : 'Play offline')}</h3>
-        <p className="quiet">{fr ? 'KataGo joue à ton niveau et analyse tes coups sur cet ordinateur.' : 'KataGo plays at your level and analyses your moves on this computer.'}</p>
+        <p className="quiet">{isMobile
+          ? fr ? 'KataGo joue et analyse tes coups sur cet appareil.' : 'KataGo plays and analyses your moves on this device.'
+          : fr ? 'KataGo joue à ton niveau et analyse tes coups sur cet ordinateur.' : 'KataGo plays at your level and analyses your moves on this computer.'}</p>
       </div>
     </div>
     {[plan.analysis, nets.human].map((name, i) => {
@@ -125,7 +124,9 @@ function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick
           : plan.remaining === 0 ? (fr ? 'Vérifier les fichiers' : 'Verify files')
           : (plan.resume ? t.resume : plan.repair ? (fr ? 'Réparer' : 'Repair') : t.download) + ' · ' + (plan.resume ? '≈ ' : '') + size(plan.remaining)}
       </button>
-      <p className="quiet">{plan.busy || starting ? (fr ? 'Tu peux fermer ce volet. Masame continue tant que l’application reste ouverte.' : 'You can close this panel. Setup continues while Masame stays open.')
+      <p className="quiet">{plan.busy || starting ? isMobile
+        ? (fr ? 'Garde Masame au premier plan. En cas d’interruption, tu pourras reprendre ici.' : 'Keep Masame in the foreground. If interrupted, resume here.')
+        : (fr ? 'Tu peux fermer ce volet. Masame continue tant que l’application reste ouverte.' : 'You can close this panel. Setup continues while Masame stays open.')
         : (fr ? 'Masame vérifie chaque fichier avant de l’utiliser.' : 'Masame verifies each file before using it.')}</p>
     </>}
   </section>
@@ -143,7 +144,7 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
     catch (failure) {
       setCheck('invalid')
       const code = (failure as { code?: string })?.code
-      if (!isMobile && (code === 'hash_mismatch' || code === 'size_mismatch' || code === 'file_missing')) {
+      if (code === 'hash_mismatch' || code === 'size_mismatch' || code === 'file_missing') {
         checkedModel(e.name, false)
         setErr(fr ? 'Le fichier installé ne correspond pas au modèle attendu. Répare-le avant de jouer.'
           : 'The installed file does not match the expected model. Repair it before playing.')
@@ -157,7 +158,8 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
   const act = (cmd: string) => { setErr(null); call(cmd, { name: e.name }).then(onChanged, x => setErr(failureText(x))) }
   const remove = async () => {
     try {
-      if (isMobile || await askFirst(fr ? `Supprimer le modèle « ${label(e)} » de cet ordinateur ?` : `Remove the ${label(e)} model from this computer?`, t.remove)) act('network_delete')
+      const device = isMobile ? (fr ? 'cet appareil' : 'this device') : (fr ? 'cet ordinateur' : 'this computer')
+      if (await askFirst(fr ? `Supprimer le modèle « ${label(e)} » de ${device} ?` : `Remove the ${label(e)} model from ${device}?`, t.remove)) act('network_delete')
     } catch (e) { setErr(failureText(e)) }
   }
   const pct = (n: number, d: number) => Math.floor((100 * n) / Math.max(1, d))
@@ -172,7 +174,7 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
   else if (check === 'valid') status = fr ? 'Intégrité vérifiée' : 'Integrity verified'
   else if (damaged) status = fr ? 'À réparer' : 'Needs repair'
   else if (inst?.complete) status = t.installed
-  else if (repairing && !isMobile) status = fr ? 'À réparer' : 'Needs repair'
+  else if (repairing) status = fr ? 'À réparer' : 'Needs repair'
   else if (inst) status = t.interruptedAt(pct(inst.bytes, e.bytes))
   else status = '' // the size is on the details line
   const message = err ?? (!busy && p?.state === 'error' && p.error ? failureText(p.error) : null)

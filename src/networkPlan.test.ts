@@ -62,3 +62,17 @@ it('offers to repair the selected model after a failed manual hash check even wh
   })
   expect(setupStatus(list, nets, {}, new Set(['analysis'])).ready).toBe(true)
 })
+
+it.each([['compact', 14_466_254], ['fast', 97_898_094]] as const)('uses the offline %s phone preset and preserves alternate models', (key, bytes) => {
+  const fast = { ...balanced, name: 'default', key, bytes }
+  const light = { ...balanced, name: 'alternative', key: 'light' }
+  const catalog = [opponent, light, fast]
+  const nets = empty()
+  expect(setupStatus(catalog, nets, {})).toMatchObject({
+    analysis: fast.name, needed: [fast, opponent], remaining: bytes + opponent.bytes,
+  })
+  nets.installed.push({ name: fast.name, bytes: 10_000_000, partial: true, complete: false })
+  expect(setupStatus(catalog, nets, {})).toMatchObject({ resume: true, remaining: bytes + opponent.bytes - 10_000_000 })
+  nets.active = light.name
+  expect(setupStatus(catalog, nets, {})).toMatchObject({ analysis: light.name, needed: [opponent] })
+})

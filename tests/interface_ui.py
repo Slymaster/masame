@@ -18,7 +18,9 @@ def launch(browser, record=RECORD, lang="en", mode="2d", commands=None, mobile=F
              "engine_status": {"ok": {"state": "ready" if network else "idle"}},
              "library_current_read": {"ok": None}, "library_list": {"ok": []},
              "plugin:app|version": {"ok": "1.0.0"}, **(commands or {})}
-    device = {"is_mobile": True, "has_touch": True, "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"} if mobile else {"has_touch": True} if touch else {}
+    ua = ("Mozilla/5.0 (Linux; Android 15; Pixel 7) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
+          if mobile == "android" else "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")
+    device = {"is_mobile": True, "has_touch": True, "user_agent": ua} if mobile else {"has_touch": True} if touch else {}
     width, height = (390, 844) if mobile else (1440, 900) if mode == "3d" else (900, 640)
     page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce", **device)
     errors = []
@@ -2325,7 +2327,8 @@ def new_and_mobile(browser):
         expect(page.locator(".mobile-replay [data-act=review]")).to_have_count(0)
         fits(page, ".mobile-replay, .card, .acts")
     page.locator(".doors button").last.tap()
-    expect(page.locator(".studio-entry, .sheet header .seg, .panel-position, [data-panel-left]")).to_have_count(0)
+    expect(page.locator(".studio-entry")).to_be_visible()
+    expect(page.locator(".sheet header .seg, .panel-position, [data-panel-left]")).to_have_count(0)
     finish(page, errors)
 
 

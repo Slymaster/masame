@@ -1,0 +1,165 @@
+/* The native phone view shares the real goban with its workshop. There is
+   only one WebGL context, even while a room or saved view is being tried. */
+.mobile .board-wrap > canvas[data-r="3d"] { position: absolute; inset: 0; touch-action: none }
+.mobile .board-loading {
+  position: absolute; pointer-events: none; color: var(--ink); font: italic 500 21px/1.3 var(--f-title);
+  animation: fade .2s .15s backwards;
+}
+.mobile canvas[data-ready="true"] + .board-loading { display: none }
+[data-skin="laque"] .mobile { background: var(--sheet) }
+.mobile .mobile-look {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 5px;
+  min-width: 44px; min-height: 44px; padding: 0 5px; border: none; background: transparent;
+  color: var(--accent); font: 600 13px/1.3 var(--f-ui);
+}
+.mobile-look svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round }
+.mobile .meta .icon { flex-shrink: 0 }
+.mobile .meta > span { min-width: 0; overflow-wrap: anywhere }
+.mobile .mobile-look:focus-visible, .mobile ~ .studio-back button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.mobile.preview .card, .mobile.preview .board-wrap > .note { display: none }
+.mobile.preview .board-wrap { margin: 0 }
+.mobile ~ .studio-back { background: none; pointer-events: none; animation: none }
+.mobile ~ .studio-back .sheet {
+  pointer-events: auto; overscroll-behavior: contain; overflow-x: hidden;
+  border-bottom: 0; padding: 0 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  gap: 10px; scroll-padding: 62px 0 16px;
+}
+.mobile ~ .studio-back .sheet > * { flex: none; min-width: 0 }
+.mobile ~ .studio-back .sheet > header {
+  display: flex; align-items: center; justify-content: space-between; min-height: 52px;
+  background: var(--sheet); position: sticky; top: 0; z-index: 2; margin-inline: -18px; padding: 4px 8px 2px 18px;
+}
+.mobile ~ .studio-back .sheet .title { font-size: 31px }
+.mobile ~ .studio-back .sheet .close { order: 1; position: static; width: 44px; height: 44px; font-size: 26px }
+.mobile ~ .studio-back .mobile-silence {
+  min-height: 44px; padding: 0 10px; margin-left: auto; font: 600 13px/1.3 var(--f-ui);
+  background: none; border: none; color: var(--accent);
+}
+.mobile.silent .board-wrap { flex: 1; min-height: 0; aspect-ratio: auto; margin: 0 }
+.mobile-return {
+  position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); z-index: 1;
+  width: max-content; max-width: 95%; transform: translateX(-50%); background: var(--sheet);
+  min-height: 44px; padding: 8px 18px; border: 1px solid var(--rule); border-radius: 25px;
+  font: 600 14px/1.4 var(--f-ui); color: var(--ink); transition: opacity .25s;
+}
+.mobile-return[data-quiet]:not(:focus-visible) { opacity: 0; pointer-events: none }
+.mobile ~ .studio-back .atelier { gap: 12px; grid-template-columns: minmax(0, 1fr) }
+.mobile ~ .studio-back .collections { gap: 12px; grid-template-columns: minmax(0, 1fr) }
+.mobile ~ .studio-back .atelier :is(.gallery, .opts, .field, .saved-looks) { min-width: 0 }
+.mobile ~ .studio-back .atelier .gallery {
+  display: flex; align-items: flex-start; overflow-x: auto; gap: 15px; margin: 0 -18px; padding: 6px 18px 10px;
+  scroll-padding-inline: 18px; scroll-snap-type: x proximity; overscroll-behavior-inline: contain;
+}
+.mobile ~ .studio-back .atelier .gallery button { flex: none; width: min(42vw, 171px); scroll-snap-align: start }
+.mobile ~ .studio-back .atelier .gallery .name { font-size: 21px }
+.mobile ~ .studio-back .seg button { flex: 1 1 0; min-width: 0; padding: 6px 3px; min-height: 44px; font-size: 13px; white-space: normal }
+.mobile ~ .studio-back .atelier > .seg { border-radius: 0; padding: 0; box-shadow: none; background: none; border-bottom: 1px solid var(--rule) }
+.mobile ~ .studio-back .atelier > .seg button {
+  color: var(--muted); border-radius: 0; font-weight: 600; border-bottom: 2px solid transparent;
+  background: none; box-shadow: none; margin-bottom: -1px;
+}
+.mobile ~ .studio-back .atelier > .seg button[aria-checked="true"] { color: var(--accent); border-color: var(--accent) }
+.mobile ~ .studio-back :is(.camera-hint, .touch-hint, .view-fallback) { margin: 0; padding: 8px 2px 0; color: var(--muted); font-size: 13px; line-height: 1.48 }
+.mobile ~ .studio-back .view-fallback { padding-top: 0; color: var(--accent) }
+.mobile ~ .studio-back :is(.camera-hint .link, .look-actions button, .confirm-look button, .preset-form button) { min-height: 44px; font-size: 13px }
+.mobile ~ .studio-back #preset-name { min-width: 0; min-height: 44px; font-size: 16px }
+.mobile ~ .studio-back .look-actions { flex-wrap: wrap; justify-content: space-between; gap: 2px 8px }
+.mobile ~ .studio-back .preset-form { grid-template-columns: minmax(0, 1fr) auto }
+.mobile ~ .sheet-back .studio-entry { padding: 0 0 14px; border-bottom: 1px solid var(--rule); border-radius: 0 }
+.mobile ~ .sheet-back .studio-entry img { width: 28% }
+.mobile ~ .sheet-back .sheet :is(.week-range button, .week-days button, .week-heading .link, .more summary) { min-height: 44px }
+.mobile ~ .sheet-back .practice-log .week-range button { width: 44px }
+.mobile ~ .sheet-back .week-note .seg { display: grid; grid-template-columns: repeat(4, 1fr); border-radius: 18px }
+.mobile ~ .sheet-back :is(.week-note, .practice-time) .seg button { min-height: 44px }
+.mobile .first-steps { grid-template-columns: minmax(0, 1fr); gap: 9px; padding-top: 0 }
+.mobile .first-steps :is(.lesson-index summary, button) { min-height: 44px }
+.mobile .first-steps h2 { font-size: 26px }
+.mobile .first-steps .lesson-nav { flex-wrap: wrap }
+.mobile .card:has(.first-steps) .acts .act { justify-content: center; font-size: 12px }
+.mobile .acts > .ink-action {
+  min-height: 44px; background: var(--accent); color: var(--sheet); border: 0;
+  font: 600 14px/1.3 var(--f-ui); padding: 6px 8px; cursor: pointer;
+}
+.mobile .acts:has(> .lesson-count) { grid-template-columns: minmax(108px, .8fr) minmax(144px, 1.2fr) }
+.mobile .acts > .lesson-count { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px }
+.mobile .acts > .lesson-count button { min-height: 44px; padding: 0; font-size: 15px; border-radius: 0 }
+.mobile .acts :is(.ink-action, .lesson-count button):focus-visible { outline-offset: -3px }
+.mobile:has(.first-steps, .candidate-pair, .review-pair) .board-wrap { margin-bottom: 0 }
+.mobile:has(.first-steps, .candidate-pair, .review-pair) .board-wrap > .note { display: none }
+.mobile .compare-feedback { color: var(--accent); font-size: 14px }
+
+@media (max-width: 700px) {
+  #root { --tray-top: calc(var(--safe-t) + max(196px, min(100vw, 46dvh, 100dvh - var(--safe-t) - 298px))) }
+  .mobile.preview { padding: var(--safe-t) 0 0; height: var(--tray-top) }
+  .mobile.preview .board-wrap { flex: 1; min-height: 0; aspect-ratio: auto }
+  .mobile ~ .studio-back { top: var(--tray-top) }
+  .mobile ~ .studio-back .sheet { box-shadow: 0 -1px 0 var(--rule); animation: fade .2s ease-out }
+  .mobile ~ .studio-back .sheet::before { top: var(--tray-top) }
+}
+@media (max-width: 365px) {
+  .mobile .meta { gap: 0; font-size: 11.5px }
+  .mobile .mobile-look { padding: 0; gap: 2px }
+  .mobile .mobile-look svg { width: 18px; height: 18px }
+  .mobile ~ .studio-back .seg button { font-size: 12px }
+  .mobile ~ .studio-back .camera-hint { gap: 8px }
+  .mobile ~ .studio-back .look-actions button { font-size: 12px; padding-inline: 2px }
+  .mobile ~ .sheet-back .first-route.begin-study { gap: 8px }
+  .mobile ~ .sheet-back .first-route.begin-study .exercise-print:first-child { width: 48px; height: 48px }
+}
+@media (min-width: 701px) {
+  .mobile.preview { padding: max(12px, env(safe-area-inset-top)) min(42vw, 420px) max(12px, env(safe-area-inset-bottom)) 0 }
+  .mobile ~ .studio-back .sheet { width: min(42vw, 420px); padding-top: max(env(safe-area-inset-top), 12px) }
+}
+
+/* Keep a lesson, a short session and the first counting exercise within thumb
+   reach. The full daily itinerary is one disclosure away, even without a net. */
+.mobile ~ .sheet-back .td:has(.ritual-steps) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px }
+.mobile ~ .sheet-back .td:has(.ritual-steps) .opts { margin: 0 }
+.mobile ~ .sheet-back .ritual-steps summary { min-height: 44px; padding-block: 11px; font: 600 14px/1.5 var(--f-ui); cursor: pointer }
+.mobile ~ .sheet-back .ritual-steps[open], .mobile ~ .sheet-back .ritual-steps[open] + .opts { grid-column: 1 / -1 }
+.mobile ~ .sheet-back .ritual-steps summary::marker { color: var(--accent) }
+/* Keep both entry points visible before a first game, including on a short phone. */
+.mobile .phone-start { padding: 0 12px }
+.mobile .phone-start .first-route { width: 100%; min-height: 50px; border-top: 0; padding: 9px 0 }
+.mobile .phone-start .first-route:last-child { border-bottom: 0 }
+.mobile .phone-start .first-route b { font-size: 21px }
+.mobile .phone-start .first-route small { line-height: 1.35 }
+.mobile .phone-start .first-route span { min-width: 0 }
+.mobile:has(.phone-start) .board-wrap:has(.note:empty) { margin-bottom: 3px }
+@media (max-width: 700px) and (max-height: 720px) {
+  .mobile .body:has(.phone-start) > .pc { display: none }
+  .mobile .phone-start .first-route { gap: 9px; padding: 6px 0 }
+  .mobile .phone-start .first-route b { font-size: 20px }
+}
+/* WebKit may otherwise expose the horizontal strip's overflow to its vertical
+   parent, which scrolls the whole dialog when a tile receives focus. */
+.mobile ~ .studio-back .atelier .gallery { contain: paint }
+
+/* One full-sized board for A and B so that a phone never has to split its grid. */
+.mobile .folio:has(.candidate-pair, .review-pair) { grid-template-columns: minmax(0, 1fr); gap: 9px; padding-top: 0 }
+.mobile .folio:has(.candidate-pair, .review-pair) h2 { font-size: 25px }
+.mobile .candidate { min-width: 0; min-height: 46px; padding: 0 6px; gap: 5px; font-size: 13px }
+.mobile .candidate .link { min-height: 44px; padding-inline: 2px }
+.mobile .compare-previews { display: grid; grid-template-columns: 2fr 1fr 1fr }
+.mobile .compare-previews button { min-height: 44px; font-size: 14px; background: var(--well) }
+.mobile .compare-previews button[aria-pressed="true"] { background: var(--accent); color: var(--sheet) }
+.mobile .folio :is(.cancel-compare, .local-comparison button, .review-pair, details summary), .mobile .lesson-compare { min-height: 44px }
+.mobile .folio .compare-values { font-size: 12px }
+
+/* The same verified offline setup as on desktop, sized for touch. */
+.mobile ~ .sheet-back .offline-play { gap: 0 }
+.mobile ~ .sheet-back .model-intro { gap: 12px; padding-bottom: 12px }
+.mobile ~ .sheet-back .model-intro .exercise-print { width: 54px; height: 54px }
+.mobile ~ .sheet-back .model-intro h3 { font-size: 25px }
+.mobile ~ .sheet-back .model-part { padding: 11px 0 }
+.mobile ~ .sheet-back .offline-play > .btn { margin-top: 14px }
+.mobile ~ .sheet-back .offline-play > .btn[aria-disabled=true] { background: var(--well); color: var(--ink); border-color: var(--rule) }
+.mobile ~ .sheet-back .model-options summary { padding: 13px 0; cursor: pointer; font: 600 14px/1.4 var(--f-ui) }
+.mobile ~ .sheet-back :is(.model-part .link, .model-options button, .model-options .use, .model-options summary) { min-height: 44px }
+.mobile ~ .sheet-back .model-options .net-acts { gap: 2px 16px }
+.mobile ~ .sheet-back .model-options .net-acts .use { margin-right: auto; display: flex; align-items: center }
+.mobile :is(.acts > .act, .meta .icon, .folio .ink-action) { min-height: 44px }
+@media (max-height: 660px) {
+  .mobile .first-steps { gap: 5px }
+  .mobile .first-steps h2 { font-size: 23px }
+}

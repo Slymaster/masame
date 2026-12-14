@@ -1,5 +1,6 @@
 import { lang, t } from '../i18n'
 import { Seg } from '../Seg'
+import { isMobile } from '../platform'
 import { Icon } from '../Icon'
 import type { Appearance } from './presets'
 
@@ -15,20 +16,21 @@ export function Camera({ look, apply, reset, open }: Props) {
   const fr = lang === 'fr'
   const current = look.renderer === '2d' ? '2d' : look.camera
   const free = current === 'contemplation'
-  const hint = open
+  const hint = isMobile ? t.touchCameraHint : open
     ? fr ? 'Glisse avec le bouton droit pour tourner. Molette pour zoomer.' : 'Right-drag to rotate. Scroll to zoom.'
     : fr ? 'Glisse pour tourner, avec Maj pour déplacer. Molette ou pincement pour zoomer.' : 'Drag to rotate, Shift-drag to pan. Scroll or pinch to zoom.'
   return <div className={open ? 'camera-tools' : 'camera-tools preview-tools'}>
     <div className="camera-line">
       <Seg label={fr ? 'Vue du goban' : 'Board view'} value={current}
-        options={[['2d', '2D', t.render2d], ['study', fr ? '3D fixe' : 'Fixed 3D', t.study + ' · V'],
-          ['contemplation', fr ? 'Caméra libre' : 'Free camera', t.contemplation + ' · V — ' + t.contemplationHint]]}
+        options={[['2d', '2D', t.render2d], ['study', fr ? '3D fixe' : 'Fixed 3D', isMobile ? t.study : t.study + ' · V'],
+          ['contemplation', fr ? 'Caméra libre' : 'Free camera', isMobile ? t.touchCameraHint : t.contemplation + ' · V — ' + t.contemplationHint]]}
         set={v => apply(v === '2d' ? { renderer: '2d' } : { renderer: '3d', camera: v })} />
       {open && <button className="open-atelier" onClick={open} title={t.atelier}><Icon name="view" />{t.atelier}</button>}
     </div>
+    {isMobile && current === 'study' && <p className="touch-hint">{t.tapHint}</p>}
     {free && <div className="camera-hint">
-      <span title={t.contemplationHint}>{hint}</span>
-      <button className="link" onClick={reset} title={t.footer.recentre + ' · R'}>{fr ? 'Recentrer' : 'Recentre'}</button>
+      <span title={isMobile ? undefined : t.contemplationHint}>{hint}</span>
+      <button className="link" onClick={reset} title={isMobile ? t.recentreCamera : t.footer.recentre + ' · R'}>{fr ? 'Recentrer' : 'Recentre'}</button>
     </div>}
   </div>
 }

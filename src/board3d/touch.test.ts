@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import { TouchGesture } from './touch'
+
+describe('3D touch gestures', () => {
+  it('accepts a slightly unsteady tap once, checking the final position even with no move events', () => {
+    const g = new TouchGesture()
+    expect(g.active).toBe(false)
+    g.down(1, 20, 30)
+    expect(g.active).toBe(true)
+    expect(g.move(1, 23, 36)).toBeNull()
+    expect(g.up(1, 24, 36)).toBe(true)
+    expect(g.up(1, 24, 36)).toBe(false)
+    expect(g.active).toBe(false)
+    g.down(1, 20, 30)
+    expect(g.up(1, 26, 36)).toBe(false)
+  })
+
+  it('starts orbiting at 8 px from the initial contact and never taps on returning to the start', () => {
+    const g = new TouchGesture()
+    g.down(4, 10, 10)
+    expect(g.move(4, 10, 17)).toBeNull()
+    expect(g.move(4, 10, 18)).toEqual({ type: 'orbit', dx: 0, dy: 8 })
+    expect(g.move(4, 8, 19)).toEqual({ type: 'orbit', dx: -2, dy: 1 })
+    expect(g.up(4, 10, 10)).toBe(false)
+  })
+
+  it('uses both live contacts for incremental pinch centres and inverse zoom factors', () => {
+    const g = new TouchGesture()
+    g.down(5, 3, 0)
+    g.move(5, 0, 0)
+    g.down(7, 6, 8)
+    expect(g.move(7, 12, 16)).toEqual({ type: 'pinch', x0: 3, y0: 4, x1: 6, y1: 8, scale: 0.5 })
+    expect(g.move(5, 6, 8)).toEqual({ type: 'pinch', x0: 6, y0: 8, x1: 9, y1: 12, scale: 2 })
+    expect(g.up(7, 12, 16)).toBe(false)
+    expect(g.move(5, 30, 0)).toBeNull()
+    expect(g.up(5, 3, 0)).toBe(false)
+  })
+
+  it('keeps zoom finite when two contacts meet, then separate', () => {
+    const g = new TouchGesture()
+    g.down(1, 0, 10)
+    g.down(2, 20, 10)
+    expect(g.move(1, 20, 10)).toMatchObject({ type: 'pinch', scale: 1 })
+    expect(g.move(2, 30, 10)).toMatchObject({ type: 'pinch', scale: 1 })
+  })
+
+  it('never plays after multiple fingers, even without a move or after a capture loss', () => {
+    const g = new TouchGesture()
+    g.down(1, 0, 0)
+    g.down(2, 10, 10)
+    expect(g.up(2, 10, 10)).toBe(false)
+    expect(g.up(1, 0, 0)).toBe(false)
+    g.down(1, 0, 0)
+    g.down(2, 10, 10)
+    g.down(3, 20, 20)
+    expect(g.move(1, 30, 30)).toBeNull()
+    g.cancel(1)
+    g.cancel(2)
+    expect(g.up(3, 20, 20)).toBe(false)
+    expect(g.active).toBe(false)
+  })
+
+  it('ignores stray events, cancelled contacts and events from before a reset', () => {
+    const g = new TouchGesture()
+    g.down(3, 10, 10)
+    expect(g.up(4, 10, 10)).toBe(false)
+    expect(g.up(3, 10, 10)).toBe(true)
+    g.down(4, 10, 10)
+    g.cancel(3)
+    g.cancel(4)
+    expect(g.move(4, 20, 10)).toBeNull()
+    expect(g.up(4, 10, 10)).toBe(false)
+    g.down(5, 0, 0)
+    g.reset()
+    expect(g.active).toBe(false)
+    expect(g.up(5, 0, 0)).toBe(false)
+    g.down(5, 0, 0)
+    expect(g.up(5, 0, 0)).toBe(true)
+  })
+
+  it('distinguishes a cancelled contact from the automatic capture loss following a tap', () => {
+    const g = new TouchGesture()
+    g.down(1, 11, 22)
+    expect(g.up(1, 11, 22)).toBe(true)
+    expect(g.cancel(1)).toBe(false)
+    g.down(1, 11, 22)
+    expect(g.cancel(1)).toBe(true)
+    expect(g.up(1, 11, 22)).toBe(false)
+  })
+
+  it('keeps the surviving contact inert after a cancelled pinch until every finger has left', () => {
+    const g = new TouchGesture()
+    g.down(1, 5, 30)
+    g.down(2, 60, 40)
+    expect(g.cancel(1)).toBe(true)
+    expect(g.move(2, 30, 10)).toBeNull()
+    expect(g.up(2, 60, 40)).toBe(false)
+    g.down(3, 60, 40)
+    expect(g.up(3, 60, 40)).toBe(true)
+  })
+})

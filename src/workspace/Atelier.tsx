@@ -7,6 +7,7 @@ import { readySets, STONE_DATA, type StoneSet } from '../board3d/stoneSets'
 import { Gallery } from '../Gallery'
 import { lang, t } from '../i18n'
 import { Icon } from '../Icon'
+import { isMobile } from '../platform'
 import { subscribeSave, saveWarning } from '../profileSave'
 import { Seg } from '../Seg'
 import type { Unlock } from '../stonesEarned'
@@ -127,7 +128,7 @@ export function Atelier(props: Props) {
   const moods = ambiances(locked)
   return <section className="atelier" id="atelier">
     <Camera look={look} apply={apply} reset={reset} />
-    {three && look.camera === 'contemplation' && <div className="camera-frame" role="group" aria-label={fr ? 'Cadrage' : 'Framing'}>
+    {!isMobile && three && look.camera === 'contemplation' && <div className="camera-frame" role="group" aria-label={fr ? 'Cadrage' : 'Framing'}>
       <button onClick={() => apply({}, { ...HOME, zoom: WIDE_ZOOM })}>{fr ? 'Plan large' : 'Wide shot'}</button>
       {([['↶', fr ? 'Tourner à gauche' : 'Turn left', 'yaw', -.1], ['↷', fr ? 'Tourner à droite' : 'Turn right', 'yaw', .1],
         ['↑', fr ? 'Relever la caméra' : 'Raise camera', 'tilt', -.075], ['↓', fr ? 'Abaisser la caméra' : 'Lower camera', 'tilt', .075],
@@ -143,7 +144,7 @@ export function Atelier(props: Props) {
       <Switch label={t.highContrast} on={look.highContrast} toggle={() => apply({ highContrast: !look.highContrast })} />
       <Switch label={t.depthOfField} title={t.depthOfFieldHint} on={look.depthOfField} toggle={() => apply({ depthOfField: !look.depthOfField })} />
       <Switch label={t.ambientSound} title={t.ambientSoundHint} on={look.ambientSound} toggle={() => apply({ ambientSound: !look.ambientSound })} />
-      <Switch label={t.opponentHand} title={t.opponentHandHint} on={look.opponentHand} toggle={() => apply({ opponentHand: !look.opponentHand })} />
+      {!isMobile && <Switch label={t.opponentHand} title={t.opponentHandHint} on={look.opponentHand} toggle={() => apply({ opponentHand: !look.opponentHand })} />}
       {moods.length > 0 && <div className="field">
         <div className="lab"><span>{t.ambiancesLabel}</span><span /></div>
         <Gallery label={t.ambiancesLabel} value={moods.find(a => a.decor === look.decor && a.stones === look.stones && (!a.goban || a.goban === look.goban))?.id ?? null}

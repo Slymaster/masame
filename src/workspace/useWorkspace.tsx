@@ -1,6 +1,7 @@
 import type { Surface } from './CompareBoards'
 import { MoveTrack } from '../Timeline'
 import { Icon } from '../Icon'
+import { isMobile } from '../platform'
 import { useStudyTools } from './StudyTools'
 import { VariationMap } from './VariationMap'
 import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
@@ -17,7 +18,7 @@ import { askFirst, saveSgfFile } from '../files'
 import { noDead } from '../scoring'
 import { sameOrigin, snapshot, Study } from './document'
 import { FirstSteps, progress, remember, retryHint, STEPS } from './firstSteps'
-import { FirstStepsPanel } from './FirstStepsPanel'
+import { FirstStepsPanel, LessonAction } from './FirstStepsPanel'
 import { compare, prepareComparison, reviewChoices, type Ask, type Candidates, type Comparison } from './comparison'
 
 const DraftPreview = lazy(() => import('./DraftPreview'))
@@ -51,10 +52,15 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const [, draw] = useReducer(x => x + 1, 0)
   const folio = useRef<HTMLElement>(null), editing = useRef<object | null>(null)
   const generation = useRef(0), bound = useRef<Game | null>(null)
-  const cancel = () => {
-    generation.current++; setBusy(false); setCandidates(null); setProof(null); setPreview(null); setMoves([null, null]); say(''); fail('')
+  const clearReading = () => {
+    generation.current++; setBusy(false); setProof(null); setPreview(null); say(''); fail('')
   }
-  useLayoutEffect(() => { cancel(); if (mode && blocked) enter(null); return () => { generation.current++ } }, [mode, blocked, network, source])
+  const cancel = () => {
+    clearReading(); setCandidates(null); setMoves([null, null])
+  }
+  useLayoutEffect(() => { cancel(); if (mode && blocked) enter(null); return () => { generation.current++ } }, [mode, blocked, source])
+  // Keep a phone's two proposed moves when a model arrives, but never attribute a prior reading to it.
+  useLayoutEffect(() => { if (isMobile) clearReading(); else cancel() }, [network])
   // The study owns its position. A replacement game must never inherit the previous document.
   useEffect(() => { setDoc(null); bound.current = null; setPending(null) }, [source])
   // Leaving Compare by another route (including a lock or game switch) discards the return path.
@@ -74,7 +80,13 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     setReview(fromReview ?? null)
     const at = fromReview?.at
     if (target === 'guide') setGuide(new FirstSteps(progress()))
-    else if (!doc || !mode && (bound.current !== source || !sameOrigin(doc.origin, snapshot(source))) || at !== undefined) {
+    // Mobile A/B is an ephemeral preview of the exact position on screen.
+    // An imported desktop study may have its own cursor. Never load or edit it here.
+    else if (isMobile && target === 'compare') {
+      setDoc(new Study(source, undefined, at))
+      setPending(null)
+      bound.current = source
+    } else if (!doc || !mode && (bound.current !== source || !sameOrigin(doc.origin, snapshot(source))) || at !== undefined) {
       const draft = Study.resume()
       const fresh = new Study(source, undefined, at)
       const matching = draft && sameOrigin(draft.origin, fresh.origin) && at === undefined
@@ -196,9 +208,12 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     ? returning.lesson ? frEn('Retour à la leçon', 'Back to the lesson') : t.toReport
     : t.backToGame}</button>
   if (isGuide && guide) {
-    const body = <FirstStepsPanel guide={guide} feedback={msg} pass={() => play(null)} start={onStart}
-      jump={i => { say(''); setGuide(new FirstSteps(i)) }} redraw={() => { say(''); guideProgress() }} />
-    return { ...common, note: null, body, acts: back }
+    const controls = {
+      guide, pass: () => play(null), start: onStart,
+      jump: (i: number) => { say(''); setGuide(new FirstSteps(i)) }, redraw: () => { say(''); guideProgress() },
+    }
+    const body = <FirstStepsPanel {...controls} feedback={msg} />
+    return { ...common, note: null, body, acts: isMobile ? <>{back}<LessonAction {...controls} /></> : back }
   }
   if (!doc) return none
   const pos = g.nodes[g.cursor], comment = pos.data.C?.[0] ?? ''
@@ -218,13 +233,13 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const suggested = returning && doc.atStart && !moves.some(Boolean)
     ? reviewChoices(g, returning.played, returning.alternative) : null
   const body = <section className="folio" ref={folio}>
-    <div className="study-turn"><i aria-hidden="true" className={g.toPlay === 1 ? 'black' : 'white'} />
+    {!isMobile && <div className="study-turn"><i aria-hidden="true" className={g.toPlay === 1 ? 'black' : 'white'} />
       {frEn(`${t.color(g.toPlay)} au trait`, `${t.color(g.toPlay)} to play`)}
       {!choosing && !doc.atStart && <button className="to-start" title={startTitle} aria-label={startTitle} onClick={returnToStart}>
         <Icon name="arrow-back-up" />{frEn('Départ', 'Start')} · {doc.startNumber}
       </button>}
       {g.lastMove && <span>{t.color(g.lastMove.sign)} · {g.lastMove.vertex ? gtp(g.lastMove.vertex, g.info.size) : t.pass}</span>}
-    </div>
+    </div>}
     {choosing ? <>
       <Suspense fallback={<p role="status">{frEn('Lecture du brouillon…', 'Reading draft…')}</p>}>
         <DraftPreview game={pending.game} />
@@ -232,7 +247,8 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
       <button className="ink-action" onClick={() => { setDoc(pending); setPending(null); cancel() }}>{frEn('Reprendre le brouillon', 'Resume draft')}</button>
       <button className="link change-study" onClick={replace}>{frEn('Remplacer le brouillon par cette position…', 'Replace draft with this position…')}</button>
     </> : <>
-      <MoveTrack label={frEn('Position étudiée', 'Study position')} g={g} go={i => browse(i - g.cursor)} />
+      {!isMobile && <MoveTrack label={frEn('Position étudiée', 'Study position')} g={g} go={i => browse(i - g.cursor)} />}
+      {isMobile && comparing && msg && <p role="status" className="compare-feedback">{msg}</p>}
       {!comparing ? <>
         {tools?.panel}
         <VariationMap game={g} surface={surface} navigate={op => edit(s => op(s.game))} />
@@ -252,6 +268,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
       {comparing && pending && !candidates && <p className="quiet draft-kept">{frEn('Ton brouillon reste intact dans Étudier.', 'Your draft is safe in Study.')}</p>}
     </>}
   </section>
+  if (isMobile && comparing) return { ...common, note: null, body, acts: back }
   return { ...common, body, acts: <>{back}<button className="act" onClick={save}>
     {choosing ? frEn('Exporter le brouillon', 'Export draft') : frEn('Exporter le SGF', 'Export SGF')}</button></> }
 }
