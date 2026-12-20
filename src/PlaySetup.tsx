@@ -1,6 +1,7 @@
 import { ui } from './i18n/ui'
 import type { MouseEventHandler } from 'react'
 import { t } from './i18n'
+import { isMobile } from './platform'
 import { Icon } from './Icon'
 import { Plate } from './today/Activities'
 import type { NetState, Progress } from './katago'
@@ -9,7 +10,7 @@ import './playSetup.css'
 interface Props {
   nets: NetState | null; progress: Record<string, Progress>; ready: boolean
   open: MouseEventHandler<HTMLButtonElement>
-  first?: { lesson: string | null; learn: () => void; local: MouseEventHandler<HTMLButtonElement> }
+  first?: { phoneBytes?: number; lesson: string | null; learn: () => void; local: MouseEventHandler<HTMLButtonElement> }
 }
 
 /** The sheet and the empty board share a single entry point. Nothing starts on its own. */
@@ -35,6 +36,18 @@ export function PlaySetup({ nets, progress, ready, open, first }: Props) {
     <button className="btn accent" data-setup onClick={open}>{busy ? (ui('Voir la progression', 'View progress', 'Ver progreso', 'Ver progresso'))
       : (ui('Préparer l’IA', 'Set up the AI', 'Preparar la IA', 'Preparar a IA'))}</button>
     <p className="quiet">{hint}</p>
+  </div>
+  if (isMobile) return <div className="cta phone-start">
+    <button className="first-route" onClick={first.learn}>
+      <Icon name="book" /><span><b>{ui('Premiers gestes', 'First steps', 'Primeros pasos', 'Primeiros passos')}</b>
+        <small>{first.lesson ? t.learnHome.resume(first.lesson) : ui('9 × 9 · hors ligne', '9 × 9 · offline', '9 × 9 · sin conexión', '9 × 9 · offline')}</small></span>
+      <Icon name="chevron-right" />
+    </button>
+    <button className="first-route choose-models" data-setup onClick={open}>
+      <Icon name={ready ? 'play' : 'download'} /><span><b>{ui('Jouer contre l’IA', 'Play against AI', 'Jugar contra la IA', 'Jogar contra a IA')}</b>
+        <small>{ready || busy || problem ? hint : first.phoneBytes ? t.openNetworks + ' · ' + t.mb(first.phoneBytes) : t.openNetworks}</small></span>
+      <Icon name="chevron-right" />
+    </button>
   </div>
   return <div className="cta play-setup">
     <button className="first-route" onClick={first.learn}>

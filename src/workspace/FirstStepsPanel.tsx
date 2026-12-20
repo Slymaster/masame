@@ -1,5 +1,5 @@
 import { ui } from '../i18n/ui'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { lang, t } from '../i18n'
 import { isMobile } from '../platform'
 import { gtp } from '../katago'
@@ -8,13 +8,35 @@ import { type FirstSteps, instructions, lessonTitles, progress, STEPS, tapHint }
 import { captureName } from './CapturePanel'
 import './firstSteps.css'
 
-export function FirstStepsPanel({ guide, feedback, jump, redraw, pass, start, practice }: {
-  guide: FirstSteps; feedback: string; jump: (i: number) => void; redraw: () => void; pass: () => void; start: () => void; practice: () => void
-}) {
+type LessonControls = {
+  guide: FirstSteps; jump: (i: number) => void; redraw: () => void; pass: () => void; start: () => void; practice: () => void
+}
+
+/** On phones the action lives beside Back, outside the scrolling explanation. */
+export function LessonAction({ guide, jump, redraw, pass, start }: LessonControls) {
+  const { step, done, game } = guide
+  if (done) return <button className="ink-action" onClick={() => step === STEPS ? start() : jump(step + 1)}>
+    {step === STEPS ? ui('Jouer en 9 × 9', 'Play on 9 × 9', 'Jugar en 9 × 9', 'Jogar em 9 × 9') : ui('Continuer', 'Continue', 'Continuar', 'Continuar')}</button>
+  if (step !== 5) return null
+  if (!game.ended) return <button className="ink-action" onClick={pass}>{t.pass}</button>
+  return <div className="folio-row lesson-count" role="group" aria-label={ui('Points de Noir', 'Black’s points', 'Puntos de Negro', 'Pontos das pretas')}>
+    {[9, 18, 27].map(n => <button key={n} onClick={() => { guide.count(n); redraw() }}>{n}</button>)}
+  </div>
+}
+
+export function FirstStepsPanel(props: LessonControls & { feedback: string }) {
+  const { guide, feedback, jump, redraw } = props
   const { step, done, game, group } = guide
   const { title, text } = instructions(lang, guide)
   const reached = Math.max(progress(), step + Number(done))
   const menu = useRef<HTMLDetailsElement>(null)
+  // A fresh lesson should start with the prompt even if the previous one was scrolled.
+  useLayoutEffect(() => {
+    if (!isMobile || !menu.current) return
+    menu.current.open = false
+    const panel = menu.current.closest('.body')
+    if (panel) panel.scrollTop = 0
+  }, [guide])
   const go = (index: number) => {
     if (menu.current?.open) {
       menu.current.open = false
@@ -65,16 +87,13 @@ export function FirstStepsPanel({ guide, feedback, jump, redraw, pass, start, pr
       onClick={() => { guide.assisted = !guide.assisted; redraw() }}>
       {guide.assisted ? ui('Masquer l’indice', 'Hide hint', 'Ocultar pista', 'Ocultar dica') : ui('Voir un indice', 'Show a hint', 'Ver una pista', 'Ver dica')}
     </button>}
-    {step === 5 && !done && (!game.ended ? <button className="ink-action" onClick={pass}>{t.pass}</button>
-      : <><div className="folio-row lesson-count">{[9, 18, 27].map(n =>
-        <button key={n} onClick={() => { guide.count(n); redraw() }}>{n}</button>)}</div>
-        {guide.correction && <p role="status">{ui('Compte les deux colonnes marquées, neuf points chacune.',
-          'Count the two marked columns, nine points each.',
-          'Cuenta las dos columnas marcadas, con nueve puntos cada una.',
-          'Conte as duas colunas marcadas, com nove pontos em cada uma.')}</p>}</>)}
-    {step === STEPS && done && <button className="ink-action" onClick={practice}>{captureName()} · 5 × 5</button>}
-    {done && <button className={step === STEPS ? 'link' : 'ink-action'} onClick={() => step === STEPS ? start() : go(step + 1)}>
-      {step === STEPS ? ui('Jouer en 9 × 9', 'Play on 9 × 9', 'Jugar en 9 × 9', 'Jogar em 9 × 9') : ui('Continuer', 'Continue', 'Continuar', 'Continuar')}</button>}
+    {step === STEPS && done && <button className="ink-action" onClick={props.practice}>{captureName()} · 5 × 5</button>}
+    {!isMobile && <LessonAction {...props} jump={go} />}
+    {step === 5 && !done && guide.correction &&
+      <p role="status">{ui('Compte les deux colonnes marquées, neuf points chacune.',
+        'Count the two marked columns, nine points each.',
+        'Cuenta las dos columnas marcadas, con nueve puntos cada una.',
+        'Conte as duas colunas marcadas, com nove pontos em cada uma.')}</p>}
     <div className="lesson-nav">
       {step > 0 && <button className="link" onClick={() => go(step - 1)}>← {ui('Précédent', 'Previous', 'Anterior', 'Anterior')}</button>}
       <button className="link" onClick={() => go(step)}>{ui('Recommencer', 'Try again', 'Reintentar', 'Tentar de novo')}</button>

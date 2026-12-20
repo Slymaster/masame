@@ -1,6 +1,7 @@
 import { ui } from '../i18n/ui'
 import { t } from '../i18n'
 import { Seg } from '../Seg'
+import { isMobile } from '../platform'
 import { Icon } from '../Icon'
 import type { Appearance } from './presets'
 
@@ -15,7 +16,7 @@ type Props = {
 export function Camera({ look, apply, reset, open }: Props) {
   const current = look.renderer === '2d' ? '2d' : look.camera
   const free = current === 'contemplation'
-  const hint = open
+  const hint = isMobile ? t.touchCameraHint : open
     ? ui('Glisse avec le bouton droit pour tourner. Molette pour zoomer.',
       'Right-drag to rotate. Scroll to zoom.',
       'Arrastra con el botón derecho para girar. Usa la rueda para acercar o alejar.',
@@ -27,14 +28,15 @@ export function Camera({ look, apply, reset, open }: Props) {
   return <div className={open ? 'camera-tools' : 'camera-tools preview-tools'}>
     <div className="camera-line">
       <Seg label={ui('Vue du goban', 'Board view', 'Vista del tablero', 'Vista do tabuleiro')} value={current}
-        options={[['2d', '2D', t.render2d], ['study', ui('3D fixe', 'Fixed 3D', '3D fija', '3D fixa'), t.study + ' · V'],
-          ['contemplation', ui('Caméra libre', 'Free camera', 'Cámara libre', 'Câmera livre'), t.contemplation + ' · V — ' + t.contemplationHint]]}
+        options={[['2d', '2D', t.render2d], ['study', ui('3D fixe', 'Fixed 3D', '3D fija', '3D fixa'), isMobile ? t.study : t.study + ' · V'],
+          ['contemplation', ui('Caméra libre', 'Free camera', 'Cámara libre', 'Câmera livre'), isMobile ? t.touchCameraHint : t.contemplation + ' · V — ' + t.contemplationHint]]}
         set={v => apply(v === '2d' ? { renderer: '2d' } : { renderer: '3d', camera: v })} />
       {open && <button className="open-atelier" onClick={open} title={t.atelier}><Icon name="view" />{t.atelier}</button>}
     </div>
+    {isMobile && current === 'study' && <p className="touch-hint">{t.tapHint}</p>}
     {free && <div className="camera-hint">
-      <span title={t.contemplationHint}>{hint}</span>
-      <button className="link" onClick={reset} title={t.footer.recentre + ' · R'}>{ui('Recentrer', 'Recentre', 'Centrar', 'Centralizar')}</button>
+      <span title={isMobile ? undefined : t.contemplationHint}>{hint}</span>
+      <button className="link" onClick={reset} title={isMobile ? t.recentreCamera : t.footer.recentre + ' · R'}>{ui('Recentrer', 'Recentre', 'Centrar', 'Centralizar')}</button>
     </div>}
   </div>
 }

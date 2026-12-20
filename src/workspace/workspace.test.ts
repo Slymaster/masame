@@ -157,6 +157,19 @@ describe('local comparison', () => {
     await expect(compare(candidates, ask, () => true)).rejects.toThrow()
     expect(ask).not.toHaveBeenCalled()
   })
+  it('distinguishes low visits from a narrow gap or an unstable score without relaxing the thresholds', async () => {
+    const why = async (scores: number[], counts: number[]) => {
+      const result = await compare(prepareComparison(source(), moves), () => read([scores.shift()!], counts.shift()!)(), () => true)
+      expect(result.stable).toBe(result.caution === null)
+      return result.caution
+    }
+    expect(await why([4.63, -4.78, 4.77, -4.72], [17, 19, 79, 82])).toBe('deep')
+    expect(await why([0, 4, 0, 4], [100, 99, 400, 401])).toBe('probe')
+    expect(await why([0, 4, 0, 4], [100, 100, 400, 0])).toBe('missing')
+    expect(await why([0, 4, 0, .96], [100, 100, 400, 400])).toBe('close')
+    expect(await why([0, -4, 0, 4], [100, 100, 400, 400])).toBe('unstable')
+    expect(await why([0, 4, 0, 4], [100, 100, 400, 400])).toBeNull()
+  })
   it('abstains on reversals, small gaps, unstable estimates, missing visits and cancelled or online requests', async () => {
     for (const scores of [[0, 2, 1, 0], [0, .5, 0, .4], [0, 4, 0, 2]]) expect((await compare(prepareComparison(source(), moves), read(scores), () => true)).stable).toBe(false)
     expect((await compare(prepareComparison(source(), moves), read([1, 4, 1, 4], 98), () => true)).stable).toBe(false)

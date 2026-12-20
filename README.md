@@ -7,18 +7,20 @@
 
 <p align="center">
   <strong><a href="https://github.com/Slymaster/masame/releases/latest">Download Masame</a></strong>
-  &nbsp; · &nbsp; <a href="docs/release-notes/v1.0.0.md">What’s new in 1.0</a>
+  &nbsp; · &nbsp; <a href="docs/release-notes/v1.1.0.md">What’s new in 1.1</a>
   &nbsp; · &nbsp; <a href="docs/guide.md">Player’s guide</a>
   &nbsp; · &nbsp; <a href="README.fr.md" lang="fr">Français</a>
 </p>
 
-**Masame is a free, open-source Go board for macOS, Windows and Linux.** Play a friend, study an SGF or try a 9×9 lesson offline. Download a model to review your own games with [KataGo](https://github.com/lightvector/KataGo) on your computer. No Masame account required.
+**Masame is a free, open-source Go board for macOS, Windows, Linux, iPhone and Android.** Play a friend, study an SGF or try a 9×9 lesson offline. Download a model to review your own games with [KataGo](https://github.com/lightvector/KataGo) on your computer. No Masame account required.
 
-| Your computer | File to choose in [the latest release](https://github.com/Slymaster/masame/releases/latest) |
+| Your device | File to choose in [the latest release](https://github.com/Slymaster/masame/releases/latest) |
 | --- | --- |
 | Mac · macOS 13+ | `aarch64.dmg` for Apple Silicon or `x64.dmg` for Intel |
 | Windows · x64 | `x64-setup.exe` · [unsigned installer](docs/guide.md#windows) |
 | Linux · x86_64 | `.AppImage`, `.deb` or `.rpm` · [requirements](docs/guide.md#linux) |
+| Android · ARM64 | Signed **Masame GitHub** APK with separate app data |
+| iPhone · iOS 16.4+ | Unsigned developer IPA, requires Apple signing and provisioning |
 
 The examples below use **Masame 1.0**. Check the version on the download page. [Upgrading from 0.9?](docs/guide.md#updates)
 
@@ -52,7 +54,7 @@ Open the file with <kbd>⌘</kbd> + <kbd>O</kbd> or <kbd>Ctrl</kbd> + <kbd>O</kb
 - **Analyze** a finished game. Try a different move before looking at KataGo’s reply and score estimate.
 - **Practice** with [First steps](docs/guide.md#first-steps), then revisit positions from your games with spaced repetition.
 
-[Try the 1.1 preview branch](docs/release-notes/v1.1.0.md#english) · First capture on 5×5, local rules and four interface languages.
+[Explore version 1.1](docs/release-notes/v1.1.0.md#english) · First capture on 5×5, local rules and four interface languages.
 
 ## Project
 

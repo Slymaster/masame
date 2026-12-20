@@ -10,6 +10,7 @@ const plates = {
   guide: ['.....', '.....', '.XOX.', '..X..', '.....'],
   local: ['.....', '.X.O.', '.....', '.O.X.', '.....'],
   opponent: ['.....', '...X.', '..XO.', '..O..', '.....'],
+  compare: ['.....', '...X.', '.XO..', '..O..', '.....'],
   count: ['.X.O.', '.X.O.', 'XX.OO', '.X.O.', '.X.O.'],
   joseki: ['.....', '.....', '...O.', '..X..', '.....'],
   fuseki: ['.....', '.O.X.', '.....', '.X...', '.....'],
@@ -24,6 +25,7 @@ export function Plate({ name }: { name: string }) {
     <path d="M6 6h48v48H6zM6 18h48M6 30h48M6 42h48M18 6v48M30 6v48M42 6v48" />
     {rows.map((line, y) => Array.from(line, (s, x) => s === '.' ? null :
       <circle key={x} cx={6 + x * 12} cy={6 + y * 12} r="5.75" className={s === 'X' ? 'black' : 'white'} />))}
+    {name === 'compare' && <><circle className="point" cx="30" cy="18" r="3" /><circle className="point" cx="42" cy="30" r="3" /></>}
     {name === 'guide' && <circle className="point" cx="30" cy="18" r="3" />}
   </svg>
 }

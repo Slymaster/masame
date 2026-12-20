@@ -39,8 +39,8 @@ export function useToday({ blocked, decks, canPlay, rank, start, onDone, book }:
   const state = (s: Step, i: number) => !s ? t.tdOff[NAMES[i] as 'exercises' | 'game'] : s.empty ? t.learnHome.upToDate : s.done ? t.tdDoneStep : s.left === null ? t.tdLoading : t.tdLeft(s.left)
   const label = flow || steps.some(s => s?.done && !s.empty) ? t.tdContinue : t.tdStart
   const cur = steps.findIndex(s => s && !s.done)
-  const body = (
-    <section className="td" aria-label={t.today}>
+  const itinerary = (
+    <>
       {(isMobile || streak > 0) && <div className="lab"><span>{isMobile ? t.today : t.learnHome.ritual}</span><span>{streak ? `${t.tdStreakLab} · ${t.tdStreak(streak)}` : ''}</span></div>}
       {(isMobile || finished || !avail) && <p className="say">{finished ? t.tdAllDone : avail ? t.tdIntro : isMobile ? t.tdNothing : t.learnHome.noQueue}</p>}
       <ol className="td-rail">
@@ -51,6 +51,14 @@ export function useToday({ blocked, decks, canPlay, rank, start, onDone, book }:
           </li>
         ))}
       </ol>
+    </>
+  )
+  const body = (
+    <section className="td" aria-label={t.today}>
+      {isMobile ? <details className="ritual-steps">
+        <summary>{t.learnHome.ritual}</summary>
+        {itinerary}
+      </details> : itinerary}
       {!finished && avail && <div className="opts"><button className="btn accent" onClick={go} disabled={blocked}>{label}</button></div>}
     </section>
   )

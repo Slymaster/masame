@@ -98,3 +98,16 @@ keyAlias=upload
 `storeFile` est le chemin absolu de ton `.p12` (Gradle ne développe pas `~`), ou un chemin relatif à `src-tauri/gen/android`.
 
 Sans ce fichier, rien ne change pour les builds de debug, et les builds release restent non signés.
+
+## Paquets GitHub 1.1
+
+La publication GitHub peut se faire indépendamment des stores, sans les tags mobiles de distribution. À partir du même commit que le tag de bureau, construire les moteurs comme dans les workflows mobiles, puis utiliser les commandes suivantes sur les plateformes de compilation correspondantes.
+
+```sh
+MASAME_GITHUB_APK=1 pnpm tauri android build --ci --target aarch64 --apk --config '{"bundle":{"android":{"versionCode":1001000}}}'
+pnpm tauri ios build --ci --no-sign
+```
+
+Pour Android, le drapeau choisit le paquet `com.sylvainrey.masame.github` et ignore la configuration de signature Play. Conserver l’identité de signature de cette édition pour ses mises à jour. Contrôler la signature, les versions et les alignements des bibliothèques natives de l’APK.
+
+Pour iPhone, l’archive publique contient uniquement `Payload/Masame.app` et ses ressources. Exclure les signatures de développement, profils et données de test. L’installation nécessite une signature et un profil Apple valides. Garder les éventuelles versions signées pour des appareils enregistrés en privé.

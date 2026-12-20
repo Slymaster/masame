@@ -20,6 +20,7 @@ def stone(page, x, y, mobile):
 
 def beginner(browser, lang, mobile, mode='2d'):
     page, errors = launch(browser, lang=lang, network=False, mobile=mobile, strict=True, mode=mode)
+    page.set_default_timeout(20000)
     if mode == '3d':
         page.wait_for_function("""document.querySelector('canvas[data-r="3d"]')?.style.opacity === '1'""", timeout=90000)
     if mobile:
@@ -28,9 +29,10 @@ def beginner(browser, lang, mobile, mode='2d'):
     page.locator('.doors button').nth(1).click()
     page.locator('.begin-study').click()
     expect(page.locator('.first-steps h2')).to_have_text({'es': 'Tu primera piedra', 'pt': 'Sua primeira pedra', 'fr': 'La première pierre', 'en': 'Your first stone'}[lang])
+    page.wait_for_function('window.__badukState.signMap.length === 9 && window.__badukState.marks?.length === 1')
     stone(page, 3, 5, mobile)
     expect(page.locator('.lesson-group li')).to_have_count(4)
-    page.locator('.first-steps .ink-action').click()
+    page.locator('.acts .ink-action' if mobile else '.first-steps .ink-action').click()
     expect(page.locator('.first-steps h2')).to_have_text({'es':'Libertades', 'pt':'Liberdades', 'fr':'Les libertés', 'en':'Liberties'}[lang])
     page.locator('.acts .act').first.click()
     assert board(page) == original
@@ -64,6 +66,7 @@ def beginner(browser, lang, mobile, mode='2d'):
 
 def rules_and_languages(browser, mobile):
     page, errors = launch(browser, record=None, network=False, strict=True, mobile=mobile)
+    page.set_default_timeout(20000)
     for language, code, door in [('Português','pt-BR','Aprender'), ('Español','es-419','Aprender')]:
         page.locator('.doors button').last.click()
         page.get_by_role('radio', name=language).click()

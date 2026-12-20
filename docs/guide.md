@@ -39,7 +39,7 @@ Save important records before upgrading. In 1.0 open **Settings → General → 
 
 Open **Practice → First steps**. Place a black stone on D4. The four numbered empty intersections are its liberties. Continue through capture, escape, ko and counting, then try a guided 9×9 game. You can revisit an earlier lesson without changing your recorded results.
 
-In the [1.1 preview](release-notes/v1.1.0.md#english), choose **Learn → First capture**. Play Black on a small 5×5 board. White replies automatically. To win, fill the last liberty of an opposing stone or group. **Show a hint** marks a point and explains why to play there. **Undo** takes you back to before your previous move, even after a loss.
+In the [1.1 release](release-notes/v1.1.0.md#english), choose **Learn → First capture**. Play Black on a small 5×5 board. White replies automatically. To win, fill the last liberty of an opposing stone or group. **Show a hint** marks a point and explains why to play there. **Undo** takes you back to before your previous move, even after a loss.
 
 In **Play**, choose a local opponent and the rules. Japanese scoring adds prisoners to territory. Chinese and AGA scoring add living stones to territory. **Auto** restores the suggested komi. Changes apply to the next local game.
 

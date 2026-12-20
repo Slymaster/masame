@@ -59,6 +59,12 @@ export const en = {
   atelier: 'Workshop', coords: 'Coordinates', sound: 'Sound', territory: 'Light and shadow', language: 'Language',
   candidates: 'Candidate moves', renderToggle: '3D / 2D', rendering: 'Rendering', render3d: 'Atelier vivant (3D)', render2d: 'Light (2D)',
   view: 'View', study: 'Study', contemplation: 'Contemplation',
+  preparingBoard: 'Preparing the board…',
+  tapHint: 'Tap an intersection to preview a move, then tap it again to play.',
+  touchReturn: 'Tap the board to return',
+  touchCameraHint: 'Drag with one finger to rotate. With two fingers, pinch to zoom or drag to move the board.',
+  recentreCamera: 'Recentre the 3D view',
+  mobileFallback: 'Back in 2D. You can try 3D again in Settings › Workshop.',
   contemplationHint: 'Right-drag to turn, middle- or Shift+right-drag to move, scroll or pinch to zoom, R or double-click outside the board to recentre',
   sun: {
     manual: 'Time', time: 'Workshop time', hemisphere: 'Hemisphere', north: 'North', south: 'South',

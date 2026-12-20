@@ -59,6 +59,12 @@ export const fr: Dict = {
   atelier: 'Atelier', coords: 'Coordonnées', sound: 'Son', territory: 'Ombre et lumière', language: 'Langue',
   candidates: 'Coups candidats', renderToggle: '3D / 2D', rendering: 'Rendu', render3d: 'Atelier vivant (3D)', render2d: 'Léger (2D)',
   view: 'Regard', study: 'Étude', contemplation: 'Contemplation',
+  preparingBoard: 'Préparation du goban…',
+  tapHint: 'Touche une intersection pour viser, puis touche-la à nouveau pour jouer.',
+  touchReturn: 'Touche le goban pour revenir',
+  touchCameraHint: 'Glisse un doigt pour tourner la vue. Avec deux doigts, pince pour zoomer ou glisse pour déplacer le goban.',
+  recentreCamera: 'Recentrer la vue 3D',
+  mobileFallback: 'Retour en 2D. Tu peux réessayer la 3D dans Réglages › Atelier.',
   contemplationHint: 'Clic droit et glisser pour tourner, avec Maj ou clic molette pour déplacer, molette ou pincement pour zoomer, R ou double-clic hors du plateau pour recentrer',
   sun: {
     manual: 'Heure', time: 'Heure dans l’atelier', hemisphere: 'Hémisphère', north: 'Nord', south: 'Sud',

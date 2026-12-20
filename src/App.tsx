@@ -20,6 +20,7 @@ import { captureName, captureGoal } from './workspace/CapturePanel'
 import { lessonTitles, progress as firstStepsProgress, STEPS } from './workspace/firstSteps'
 import './workspace/atelier.css'
 import './workspace/desktop.css'
+import './mobile.css'
 import { BoardView } from './board/BoardView'
 import { Ambience } from './board3d/ambience'
 import { centreShift } from './board/frame'
@@ -115,6 +116,8 @@ const random = rng(Date.now())
 type Renderer = Appearance['renderer']
 const AUTOPLAY = [0.5, 1, 2, 4] as const // seconds per move
 interface Settings extends Appearance {
+  // A device preference only. Profile exports intentionally omit this flag.
+  mobileRendererChosen?: boolean
   lang: Lang; opponent: 'human' | 'ai' | 'ogs'; ogsSpeed: ogs.Speed; color: 'b' | 'w' | 'r'; myRank: string; aiRank: string; autoAdjust: boolean; botResign: boolean; delay: boolean; territory: boolean
   langChosen: boolean; panelHidden: boolean; coords: boolean; autoUpdate: boolean; updateChecked: number; autoplay: typeof AUTOPLAY[number]
   botResignMigrated: true
@@ -136,7 +139,9 @@ export function loadSettings(): Settings {
     ...s, localRules: localRules(j.localRules), localKomi: validKomi(j.localKomi) ? j.localKomi : undefined, lang: storedLang(j), langChosen: j.langChosen === true,
     opponent: (['human', 'ai', 'ogs'] as const).includes(s.opponent) && !(isMobile && s.opponent === 'ogs') ? s.opponent : 'ai', // OGS on phones: v1.1
     ogsSpeed: (['blitz', 'rapid', 'live', 'correspondence'] as const).includes(s.ogsSpeed) ? s.ogsSpeed : 'rapid', myRank: clampRank(s.myRank), aiRank: clampRank(s.aiRank),
-    renderer: j.renderer === '2d' || j.renderer === '3d' ? j.renderer : webgl2() ? '3d' : '2d',
+    // Pre-1.0 phones persisted a desktop renderer even though they only displayed 2D.
+    renderer: isMobile ? j.mobileRendererChosen === true && j.renderer === '3d' ? '3d' : '2d'
+      : j.renderer === '2d' || j.renderer === '3d' ? j.renderer : webgl2() ? '3d' : '2d',
     camera: s.camera === 'contemplation' ? 'contemplation' : 'study', highContrast: s.highContrast === true,
     light: LIGHTS.includes(s.light) || s.light === 'manual' && validMinute(s.sunMinute) ? s.light : 'auto',
     sunMinute: validMinute(s.sunMinute) ? s.sunMinute : undefined, hemisphere: s.hemisphere === 'south' ? 'south' : undefined,
@@ -179,8 +184,8 @@ function Goban({ state: raw, onPlay, onBrowse, view, framing, panelLeft, mode, o
   const { a11y, state, announcement } = useKeyboardBoard(raw, v => {
     if (onPlay(v)) view.current?.drop(v, raw.toPlay)
   })
-  const latest = useRef({ onPlay, onBrowse, onFallback, state, options, thinking })
-  latest.current = { onPlay, onBrowse, onFallback, state, options, thinking }
+  const latest = useRef({ onPlay, onBrowse, onFallback, state, options, thinking, inert })
+  latest.current = { onPlay, onBrowse, onFallback, state, options, thinking, inert }
   useEffect(() => {
     let live = true, v: View | undefined, ro: ResizeObserver | undefined
     const play = (p: Vertex) => latest.current.onPlay(p)
@@ -206,11 +211,18 @@ function Goban({ state: raw, onPlay, onBrowse, view, framing, panelLeft, mode, o
       // three.js is a lazy chunk; until it boots the canvas stays empty and Board3D fades in on its first frame
       import('./board3d/Board3D').then(({ Board3D }) => {
         if (!live) return
-        const b = three.current = new Board3D(canvas.current!, play, { options: latest.current.options, onFallback: r => latest.current.onFallback(r), onShift: shift })
+        const b = three.current = new Board3D(canvas.current!, play, {
+          options: latest.current.options, mobile: isMobile, onFallback: r => live && latest.current.onFallback(r), onShift: shift,
+        })
+        b.setCovered(!!latest.current.inert)
         b.setThinking(latest.current.thinking)
-        // full-bleed canvas (fixed, the whole window); the board stays framed in .board-wrap's rectangle
-        mount(b, () => b.resize(innerWidth, innerHeight, wrap.current!.getBoundingClientRect()))
-      }, () => live && latest.current.onFallback('webgl2'))
+        // Phones draw only the exposed board. Desktop also paints the room behind its controls.
+        mount(b, () => {
+          const r = wrap.current!.getBoundingClientRect()
+          if (isMobile) b.resize(r.width, r.height)
+          else b.resize(innerWidth, innerHeight, r)
+        })
+      }).catch(() => live && latest.current.onFallback('webgl2'))
     }
     return () => { live = false; fitNow.current = null; ro?.disconnect(); v?.destroy(); view.current = three.current = null; shift(0) }
   }, [mode, view, framing])
@@ -222,13 +234,18 @@ function Goban({ state: raw, onPlay, onBrowse, view, framing, panelLeft, mode, o
   useEffect(() => { view.current?.update(state); if (import.meta.env.DEV) Object.assign(window, { __badukState: state }) })
   useEffect(() => three.current?.setOptions(options), [options.camera, options.time, options.hemisphere, options.sunMinute, options.highContrast, options.decor, options.stones, options.patina, options.dof, options.goban, options.wood]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => three.current?.setThinking(thinking), [thinking])
-  useEffect(() => { // phones keep the Japanese set on kaya
+  useEffect(() => three.current?.setCovered(!!inert), [inert])
+  useEffect(() => {
     if (mode !== '2d') return
     const b = view.current as BoardView | null
-    b?.setStones(isMobile ? 'japonaise' : options.stones); b?.setWood(isMobile ? 'kaya' : options.wood ?? 'kaya')
+    b?.setStones(options.stones); b?.setWood(options.wood ?? 'kaya')
   }, [mode, view, options.stones, options.wood])
   // a fresh canvas per renderer: one canvas can't hold both a 2D and a WebGL context
-  return <div className="board-wrap" ref={wrap} inert={inert}><canvas key={mode} {...(raw.frameOnly ? {} : a11y)} ref={canvas} data-r={mode} aria-label={t.boardLabel(state.signMap.length)} />{announcement}{children}</div>
+  return <div className="board-wrap" ref={wrap} inert={inert}>
+    <canvas key={mode} {...(raw.frameOnly ? {} : a11y)} ref={canvas} data-r={mode} aria-label={t.boardLabel(state.signMap.length)} />
+    {isMobile && mode === '3d' && <div className="board-loading" role="status">{t.preparingBoard}</div>}
+    {announcement}{children}
+  </div>
 }
 
 /** The signed-in OGS player's colour in an imported game, by name (OGS writes usernames in PB/PW). */
@@ -264,6 +281,16 @@ function Stepper({ label, value, step, names = [t.stronger(label), t.weaker(labe
 
 /** The AI's name on the card and in the SGF: a Master of an era, else KataGo at its rank. */
 const botName = (b: { rank: string; era?: number }) => (b.era ? t.masterOf(b.era) : t.botName(b.rank))
+
+/** Keep an accessible way back after the short visual cue disappears, even with animations disabled. */
+function MobileReturn({ exit }: { exit: () => void }) {
+  const [quiet, setQuiet] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setQuiet(true), 2700)
+    return () => clearTimeout(timer)
+  }, [])
+  return <button className="mobile-return" data-quiet={quiet || undefined} onClick={exit}>{t.touchReturn}</button>
+}
 
 export function App() {
   const [game, setGame] = useState(() => new Game({ size: 19 }))
@@ -318,7 +345,7 @@ export function App() {
   const activeRows = useSyncExternalStore(ogs.active.subscribe, ogs.active.get)
   useEffect(() => { if (!isMobile) ogs.startBackground() }, []) // OGS on phones: v1.1
   const [session2d, setSession2d] = useState(false) // 2D after a WebGL context loss, for this session only
-  const renderer: Renderer = session2d || isMobile ? '2d' : settings.renderer // phones: 2D only until v1.1
+  const renderer: Renderer = session2d ? '2d' : settings.renderer
   const panelHidden = (settings.panelHidden || silent) && !isMobile // phones: the card is the only place for the game's controls
   const [fullscreen, setFullscreen] = useFullscreen()
   useEffect(() => { requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.dataset.ready = '' })) }, [])
@@ -369,7 +396,6 @@ export function App() {
   // A size-only inventory cannot detect a hash mismatch. Honour an explicit check until repair.
   const [damaged, setDamaged] = useState<ReadonlySet<string>>(() => new Set())
   const checkedModel = useCallback((name: string, valid: boolean) => {
-    if (isMobile) return
     setDamaged(previous => {
       if (previous.has(name) === !valid) return previous
       const next = new Set(previous)
@@ -519,7 +545,7 @@ export function App() {
     if (pose && (patch.renderer ?? renderer) === '3d' && view.current?.frameCamera) view.current.frameCamera(pose)
     else if (pose || patch.renderer === '2d') framing.current = pose ?? cameraPose()
     if (patch.renderer) setSession2d(false)
-    if (Object.keys(patch).length) setSettings(s => ({ ...s, ...patch }))
+    if (Object.keys(patch).length) setSettings(s => ({ ...s, ...patch, ...(isMobile && patch.renderer && { mobileRendererChosen: true }) }))
   }
   const heirloom = patina(stoneStats.finished, stonesKept.renewedAt)
   const keepStones = (k: typeof stonesKept) => { saveStones(k); setStonesKept(k) }
@@ -633,7 +659,7 @@ export function App() {
   })
   const workMode = panel === 'study' || panel === 'compare' || panel === 'guide' ? panel : null
   const workLocked = assistanceBlocked || !!search || !!challengeWait || (!!clock || !!bot) && !result
-  const restAllowed = !isMobile && !workLocked && !review && !panel && !thinking && !auto
+  const restAllowed = (!isMobile || renderer === '3d') && !workLocked && !review && !panel && !thinking && !auto
   const canRest = restAllowed && !sheet
   useEffect(() => { if (!canRest && silent) setSilent(false) }, [canRest, silent])
   const ws = useWorkspace({
@@ -1325,9 +1351,9 @@ export function App() {
 
   // ⌘/Ctrl commands, shared by the keyboard and the macOS menu bar (whose items emit "menu" with these ids)
   const togglePanel = () => set('panelHidden', !settings.panelHidden)
-  // Never silently start a two-player game when a desktop AI opponent is still being set up.
+  // Never silently start a two-player game while the AI opponent is still being set up.
   const newCommand = () => {
-    if (settings.opponent === 'ogs' || (!isMobile && settings.opponent === 'ai' && !canPlayAI)) door('game')
+    if (settings.opponent === 'ogs' || (settings.opponent === 'ai' && !canPlayAI)) door('game')
     else void newGame()
   }
   /** Opens a door's sheet from the keyboard or the menu bar (focus comes back to what had it). */
@@ -1424,7 +1450,7 @@ export function App() {
       // a window shortcut, so even over a sheet or a field; macOS keeps its menu's full screen only
       if (e.key === 'F11' && !isMac) { e.preventDefault(); return setFullscreen(!fullscreen) }
       if (silent) {
-        if (e.metaKey || e.ctrlKey || e.altKey) return
+        if (e.metaKey || e.ctrlKey || e.altKey || (isMobile && ['Tab', 'Enter', ' '].includes(e.key))) return
         e.preventDefault()
         if (e.key === 'Escape' || !e.repeat && e.key.toLowerCase() === 'q') setSilent(false)
         else if (!e.repeat && e.key.toLowerCase() === 'r') resetCamera()
@@ -1624,7 +1650,6 @@ export function App() {
   // tuning progress: outside the key (no re-fade per update) and aria-hidden (announced once)
   const tuned = message === t.tuningCaption && engine.state === 'tuning' ? t.tuningProgress(engine.step, engine.done, engine.total)
     : review && message === t.reading ? t.percent(review.pct) : ''
-  const humanNet = nets?.installed.find(i => i.name === nets.human)
   const engineLine = !inTauri() ? t.engineInAppOnly
     : engine.state === 'error' ? failureText(engine.error)
     : engine.state === 'starting' ? t.engineStarting
@@ -1679,7 +1704,7 @@ export function App() {
   const settingsLanding = () => engine.state === 'error' && upd.s !== 'available' ? 'data' : 'general'
   const closeSheet = () => setSheet(null)
   // Android's back gesture: what Esc does (closes the topmost sheet, leaves a trainer or a review); otherwise the default
-  const backTakes = isMobile && inTauri() && (sheet !== null || !!cl.sheet || !!panel || !!review)
+  const backTakes = isMobile && inTauri() && (sheet !== null || !!cl.sheet || !!panel || !!review || silent)
   useEffect(() => {
     if (!backTakes) return
     const l = onBackButtonPress(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))).catch(() => null) // iOS: no back button
@@ -1712,6 +1737,14 @@ export function App() {
     { key: 'count', name: t.countDeck, phrase: !ct.available ? t.learnHome.learnCount : isMobile ? t.countPhrase : t.learnHome.reviewed, counts: null, off: ct.median === null ? undefined : t.countFigure(ct.median), open: () => { closeSheet(); setPanel('count') } },
     { key: 'capture', disabled: workLocked, name: captureName(), phrase: captureGoal(), counts: null,
       open: () => { if (!workLocked) { closeSheet(); ws.practice() } } },
+    ...isMobile && !workLocked && !review && !panel && !game.ended && game.info.size <= 19 ? [{
+      key: 'compare', name: ui('Comparer deux coups', 'Compare two moves', 'Comparar dos jugadas', 'Comparar duas jogadas'),
+      phrase: ui('Essaye A et B sur la position actuelle.',
+        'Try A and B from this position.',
+        'Prueba A y B desde esta posición.',
+        'Experimente A e B a partir desta posição.'),
+      counts: null, open: () => { closeSheet(); ws.start('compare') },
+    }] : [],
     { key: 'joseki', name: t.decks.joseki, phrase: t.deckPhrases.joseki, counts: jt.counts ?? null, open: () => { closeSheet(); setPanel('joseki') } },
     { key: 'fuseki', name: t.decks.fuseki, phrase: t.deckPhrases.fuseki, counts: ft.counts ?? null, open: () => { closeSheet(); setPanel('fuseki') } },
     { key: 'classics', name: t.clDeck, phrase: t.clDeckPhrase, counts: null, off: canAnalyze ? cl.deckLine : t.tdOff.exercises, open: () => { closeSheet(); cl.openList() } },
@@ -1770,10 +1803,12 @@ export function App() {
   const setupGame = () => { netsFrom.current = 'game'; setSheet('game') }
   const desktopSetup = !isMobile && inTauri()
   const justPrepared = Object.values(progress).some(p => p.state === 'done')
-  const invitation = welcome && desktopSetup && (firstPlay || settings.opponent === 'ai') && settings.opponent !== 'ogs' && (!canPlayAI || justPrepared)
+  const invitation = welcome && inTauri() && (settings.opponent === 'ai' || desktopSetup && firstPlay && settings.opponent !== 'ogs') && (!canPlayAI || justPrepared)
   const startHere = invitation && <PlaySetup nets={nets} progress={progress} ready={canPlayAI}
     first={{
       lesson: reachedStep ? lessonTitles(settings.lang)[reachedStep] : null, learn: () => ws.start('guide'),
+      // Partial files, repairs and custom models have their own precise remaining count in Networks.
+      phoneBytes: isMobile && nets && !nets.installed.length && !nets.active ? HUMAN_BYTES + PHONE_NET_BYTES : undefined,
       local: e => { set('opponent', 'human'); openSheet('game')(e) },
     }}
     open={e => {
@@ -1783,7 +1818,7 @@ export function App() {
       else { netsFrom.current = 'welcome'; setSheet('nets') }
     }} />
   const cta = settings.opponent === 'ai' && !canPlayAI && (
-    desktopSetup ? <PlaySetup nets={nets} progress={progress} ready={false}
+    inTauri() ? <PlaySetup nets={nets} progress={progress} ready={false}
       open={() => { netsFrom.current = 'game'; setSheet('nets') }} />
     : <div className="cta">
       {sheet !== 'game' && welcome && <button className="first-route" onClick={() => ws.start('guide')}>
@@ -1794,8 +1829,7 @@ export function App() {
               'Aprende sin conexión en un tablero de 9 × 9',
               'Aprenda offline em um tabuleiro de 9 × 9')}</small></span><Icon name="chevron-right" />
       </button>}
-      <p>{!inTauri() ? t.aiOnlyInApp : t.aiNeeds(humanNet?.complete ? null : t.mb(HUMAN_BYTES), !canAnalyze, isMobile ? t.mb(PHONE_NET_BYTES) : undefined)}</p>
-      {inTauri() && <button className="btn" onClick={openSheet('nets')}>{t.openNetworks}</button>}
+      <p>{t.aiOnlyInApp}</p>
     </div>
   )
   const fixedPosition = !isMobile && !!fromPos
@@ -1808,7 +1842,7 @@ export function App() {
       {isMac && <div className="titlebar" data-tauri-drag-region />}
       {/* phones: the tab bar (in the card) stays live over the sheets, so only the board and the card's body go inert */}
       {!dockWarning && <SaveWarning />}
-      <main data-panel-left={panelLeft || undefined} className={`stage${isMobile ? '' : ' desktop'}${silent ? ' silent' : ''}${previewing ? ' preview' : ''}`}
+      <main data-panel-left={!isMobile && panelLeft || undefined} className={`stage${isMobile ? ' mobile' : ' desktop'}${silent ? ' silent' : ''}${previewing ? ' preview' : ''}`}
         inert={sheet !== null && !isMobile && !previewing} aria-hidden={previewing || undefined}
         onDoubleClick={() => { if (silent) setSilent(false) }}>
         <Goban
@@ -1817,7 +1851,11 @@ export function App() {
           options={{ camera: silent ? 'contemplation' : settings.camera, time: look.light, sunMinute: look.sunMinute, hemisphere: look.hemisphere, highContrast: settings.highContrast || comfort.contrast, decor, stones: stonesOn, dof: settings.depthOfField, patina: heirloom, goban: settings.goban, wood: settings.wood }}
           thinking={thinking || ws.busy}
           // while the engine starts (OpenCL tuning loads the GPU) a slow verdict is not the hardware's: this session only
-          onFallback={r => { if (r === 'context-lost' || (r === 'slow' && (engineBusy || reading))) setSession2d(true); else set('renderer', '2d'); setNote(d => d.fellBack) }}
+          onFallback={r => {
+            if (isMobile || r === 'context-lost' || (r === 'slow' && (engineBusy || reading))) setSession2d(true)
+            else set('renderer', '2d')
+            setNote(d => isMobile ? d.mobileFallback : d.fellBack)
+          }}
           state={{
             last: ghost || markedAt(recordMarks, last?.vertex) ? null : last?.vertex ?? null, pending: ghost, toPlay, coords, sound,
             diagram: recordMarks,
@@ -1834,11 +1872,12 @@ export function App() {
             ...tr.board, signMap: visibleStones,
             ...(cands && { marks: cands.flatMap(c => c.v ? [{ v: c.v, label: c.label, tone: tone(c.loss) }] : []) }),
             ...((silent || previewing) && { interactive: false, inspectable: undefined, frameOnly: true }),
+            ...(silent && isMobile && { onFrameTap: () => setSilent(false) }),
             ...(silent && { coords: false, last: null, marks: null, diagram: undefined, drawing: undefined, ownership: null, counting: null, pending: null, lastCat: null }),
           }}
           onPlay={v => !silent && !previewing && play(v)}
           onBrowse={silent || previewing ? undefined : ws.open && panel !== 'guide' ? ws.browse : canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
-          inert={isMobile && sheet !== null}
+          inert={isMobile && sheet !== null && !previewing}
         >
           <p className="note" aria-live="polite" tabIndex={-1}>
             {mobileReplay ? <span className="mobile-replay">
@@ -1859,6 +1898,7 @@ export function App() {
             </span>}
           </p>
         </Goban>
+        {isMobile && silent && <MobileReturn exit={() => setSilent(false)} />}
         <aside className={`card${panelHidden ? ' off' : ''}`} inert={previewing}>
           <header className={isMobile ? "brand" : "brand desk-brand"}>
             {!panelHidden && <>
@@ -1893,12 +1933,17 @@ export function App() {
             <div className="meta">
               {/* wraps only between its parts, never inside one */}
               <span>{boardCaption.split(' · ').map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span>
+              {isMobile && <button className="mobile-look" onClick={openSheet('atelier')} aria-label={t.atelier + ' · ' + (ui('Vue du goban', 'Board view', 'Vista del tablero', 'Vista do tabuleiro'))} aria-haspopup="dialog">
+                <Icon name="cube" />{renderer === '2d' ? '3D' : ui('Vue', 'View', 'Vista', 'Vista')}
+              </button>}
+              {isMobile && renderer === '3d' && settings.camera === 'contemplation' &&
+                <button className="icon sm" onClick={resetCamera} aria-label={t.recentreCamera}><Icon name="recentre" /></button>}
               <button className="icon sm" onClick={openSheet('share')} aria-label={t.share} title={t.share}><Icon name="share" /></button>
               <button className="icon sm" aria-pressed={sound} onClick={() => setSound(v => !v)} aria-label={t.sound} title={`${t.sound} (M)`}>
                 <Icon name={sound ? 'volume' : 'volume-off'} />
               </button>
-              {/* phones: no 3D nor its Atelier yet (v1.1); a toggle for the candidate moves stands in for holding A */}
-              {isMobile && <button className="icon sm cands" aria-pressed={held} onClick={() => setHeld(v => !v)} aria-label={t.candidates} title={t.candidates}><Icon name="target" /></button>}
+              {/* A touch toggle stands in for holding A. */}
+              {isMobile && !workMode && <button className="icon sm cands" aria-pressed={held} onClick={() => setHeld(v => !v)} aria-label={t.candidates} title={t.candidates}><Icon name="target" /></button>}
             </div>
             <div className={`body${!isMobile && !review && !bot && !clock && !online && !result && !countingNow && !recorded && !tr.open ? ' paired' : ''}`}>
               {tr.body ?? <>{cands ? ( // while A is held, the candidates in place of the players (or the review)
@@ -1930,7 +1975,7 @@ export function App() {
                     </>}
                   </> : m && <>
                     <p className="state">{t.moment(review.k + 1, review.moments!.length, game.moveNumber(m.at) + 1, m.loss)}</p>
-                    {!isMobile && !workLocked && <button className="link lesson-compare" disabled={thinking} onClick={() => compareBefore(m.at)}>{ui('Comparer deux coups à ce moment', 'Compare two moves here', 'Comparar dos jugadas aquí', 'Comparar duas jogadas aqui')}</button>}
+                    {!workLocked && <button className="link lesson-compare" disabled={thinking} onClick={() => compareBefore(m.at)}>{ui('Comparer deux coups à ce moment', 'Compare two moves here', 'Comparar dos jugadas aquí', 'Comparar duas jogadas aqui')}</button>}
                     {!isMobile && review.moments!.length > 3 ? (
                       <select className="course-choose" value={review.k} aria-label={t.moments}
                         onChange={e => openMoment(Number(e.target.value), 'try')}>
@@ -1973,7 +2018,7 @@ export function App() {
                   </div>
                 )
               })}
-              {desktopSetup ? startHere : (isMobile ? !review : welcome) && cta}
+              {inTauri() ? startHere : welcome && cta}
               {!course && <Timeline {...timeline} readNotes={readNotes} />}
               {inPanel && <div className="replay-actions">{links.filter(([id]) => id !== 'review').map(([id, label, act]) =>
                 <button key={id} data-act={id} className="link" onClick={() => { refocus.current = id; act() }}>{label}</button>)}</div>}
@@ -2079,7 +2124,9 @@ export function App() {
 
       {previewing && (
         <Sheet preview title={t.atelier} onClose={closeAtelier} opener={opener.current}
-          heading={<button className="enter-silence" onClick={enterSilence} disabled={!restAllowed}
+          heading={isMobile ? restAllowed && <button className="mobile-silence" onClick={enterSilence}>
+            {ui('Sans interface', 'Hide controls', 'Ocultar controles', 'Ocultar controles')}
+          </button> : <button className="enter-silence" onClick={enterSilence} disabled={!restAllowed}
             title={restAllowed ? (ui('Échap ou double-clic pour revenir',
               'Escape or double-click to return',
               'Esc o doble clic para volver',
@@ -2090,6 +2137,7 @@ export function App() {
                 'Disponível fora de partidas em curso ou estudos'))}>
             {ui('Sans interface', 'Hide controls', 'Ocultar controles', 'Ocultar controles')} <kbd>Q</kbd>
           </button>}>
+          {isMobile && session2d && <p className="view-fallback" role="status">{t.mobileFallback}</p>}
           <Atelier look={look} apply={applyLook} previewSun={previewSun} reset={resetCamera} pose={cameraPose} locked={toEarn}
             autoDecor={inClassic ? autoClassic : autoGame}
             renew={heirloom > 0 ? () => keepStones({ ...stonesKept, renewedAt: stoneStats.finished }) : undefined}
@@ -2106,11 +2154,11 @@ export function App() {
           heading={!isMobile && <Seg label={t.settings} value={settingsPage} set={setSettingsPage}
             options={[['general', ui('Général', 'General', 'General', 'Geral')], ['data', ui('Moteur et profil', 'Engine and profile', 'Motor y perfil', 'Motor e perfil')], ['help', ui('Aide', 'Help', 'Ayuda', 'Ajuda')]]} />}>
           {(isMobile || settingsPage === 'general') && <>
-            {!isMobile && <button className="studio-entry" onClick={openSheet('atelier')} data-studio>
+            <button className="studio-entry" onClick={openSheet('atelier')} data-studio>
               <img alt="" src={renderer === '3d' ? thumb('decor', decor) : thumb('stones', stonesOn)} />
               <span><b>{t.atelier}</b><small>{[renderer === '3d' ? t.decors[decor] : '2D', t.woods[settings.wood], t.stoneSets[stonesOn]].join(' · ')}</small></span>
               <Icon name="chevron-right" />
-            </button>}
+            </button>
             {inTauri() && !isMobile && <UpdatePanel version={version} status={upd} check={() => checkUpdate(false)} install={installUpdate}
               automatic={settings.autoUpdate} toggle={() => set('autoUpdate', !settings.autoUpdate)} />}
             <section>
@@ -2125,8 +2173,9 @@ export function App() {
                 disabled={assistanceBlocked} title={assistanceBlocked ? t.ogsUnavailable : undefined} />
             </section>
 
-            {!isMobile && <section>
+            <section>
               <div className="lab"><span>{ui('Confort de lecture', 'Reading comfort', 'Lectura', 'Conforto de leitura')}</span><span /></div>
+              {!isMobile && <>
               <div className="row panel-position"><span>{ui('Panneau', 'Panel', 'Panel', 'Painel')}</span>
                 <Seg label={ui('Position du panneau', 'Panel position', 'Posición del panel', 'Posição do painel')} value={comfort.panelLeft ? 'left' : 'right'}
                   options={[['left', ui('À gauche', 'Left', 'Izquierda', 'Esquerda')], ['right', ui('À droite', 'Right', 'Derecha', 'Direita')]]}
@@ -2137,9 +2186,10 @@ export function App() {
                 <Seg label={ui('Échelle', 'Scale', 'Escala', 'Escala')} value={comfort.zoom} options={[100, 110, 125, 150].map(v => [v, v + '%'])}
                   set={zoom => setComfort({ ...comfort, zoom })} />
               </div>
+              </>}
               <Switch label={ui('Renforcer le contraste', 'Increase contrast', 'Aumentar el contraste', 'Aumentar o contraste')} on={comfort.contrast} toggle={() => setComfort({ ...comfort, contrast: !comfort.contrast })} />
               <Switch label={ui('Réduire les animations', 'Reduce motion', 'Reducir el movimiento', 'Reduzir movimento')} on={comfort.still} toggle={() => setComfort({ ...comfort, still: !comfort.still })} />
-            </section>}
+            </section>
             {!isMobile && <section><StudioControls thinking={thinking || ws.busy} /></section>}
             <section>
               <div className="lab"><span>{t.appSection}</span><span /></div>
@@ -2179,7 +2229,7 @@ export function App() {
 
       {sheet === 'learn' && (
         <LearnSheet onClose={closeSheet} opener={opener.current} games={() => setSheet('games')}
-          today={activities => isMobile ? (reachedStep < STEPS ? <>{activities}{td.body}</> : <>{td.body}{activities}</>) : <PracticePlan blocked={assistanceBlocked || !!review} canAnalyze={canAnalyze}
+          today={activities => <PracticePlan blocked={assistanceBlocked || !!review} canAnalyze={canAnalyze}
           deck={ex.deck} launch={keys => { setSheet(null); ex.start({ only: null, keys }) }} opening={opening === 'fuseki' ? practiseFuseki : practiseJoseki}
           count={() => { setSheet(null); setPanel('count') }} guidedCount={!ct.available}
           game={canPlayAI ? () => { setSheet(null); setPanel(null); void newGame(9, { rank: settings.myRank, handicap: 0, ritual: true }) } : undefined} ritual={td.body}>{activities}</PracticePlan>} decks={decks} blocked={assistanceBlocked || !!review} progress={progressSections} />

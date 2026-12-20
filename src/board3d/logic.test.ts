@@ -266,6 +266,20 @@ describe('governor', () => {
     for (let i = 0; i < 5; i++) expect(g.sample(25)).toBeNull() // 40 fps on the lowest level is acceptable
   })
 
+  it('handles battery-saver cadence, an isolated pause and sustained slowness on a phone', () => {
+    const g = new Governor(qualityLadder(3, true).length)
+    const frames = (ms: number, spike = ms) => {
+      for (let i = 1; i < g.window; i++) expect(g.sample(ms, true)).toBeNull()
+      return g.sample(spike, true)
+    }
+    expect(frames(1000 / 60, 150)).toBeNull()
+    expect(frames(1000 / 30)).toBe('down')
+    expect(frames(1000 / 30)).toBe('down')
+    expect(frames(34, 150)).toBeNull()
+    expect(frames(40)).toBe('fallback')
+    expect(frames(160)).toBe('fallback')
+  })
+
   it('caps the pixel ratio and degrades monotonically', () => {
     for (const d of [1, 1.5, 2, 2.5, 3, 4]) {
       const l = qualityLadder(d)

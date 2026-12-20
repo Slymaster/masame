@@ -57,6 +57,12 @@ export const pt: Dict = {
   atelier: 'Ateliê', coords: 'Coordenadas', sound: 'Som', territory: 'Luz e sombra', language: 'Idioma',
   candidates: 'Jogadas candidatas', renderToggle: '3D / 2D', rendering: 'Renderização', render3d: 'Ateliê vivo (3D)', render2d: 'Leve (2D)',
   view: 'Vista', study: 'Estudo', contemplation: 'Contemplação',
+  preparingBoard: 'Preparando o tabuleiro…',
+  tapHint: 'Toque em um cruzamento para mirar e toque de novo para jogar.',
+  touchReturn: 'Toque no tabuleiro para voltar',
+  touchCameraHint: 'Arraste com um dedo para girar a vista. Com dois dedos, faça uma pinça para ajustar o zoom ou arraste para mover o tabuleiro.',
+  recentreCamera: 'Centralizar a vista 3D',
+  mobileFallback: 'De volta ao 2D. Para tentar o 3D de novo, acesse Configurações › Ateliê.',
   contemplationHint: 'Arraste com o botão direito para girar. Para mover, use o botão do meio ou Shift e o botão direito. Role ou faça o gesto de pinça para ajustar o zoom. Pressione R ou clique duas vezes fora do tabuleiro para centralizar.',
   sun: {
     manual: 'Hora', time: 'Hora do ateliê', hemisphere: 'Hemisfério', north: 'Norte', south: 'Sul',

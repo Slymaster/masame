@@ -17,7 +17,9 @@ val tauriProperties = Properties().apply {
 // Release signing for local builds only, when gen/android/keystore.properties (gitignored) exists: storeFile (relative
 // to gen/android), storePassword, keyAlias and keyPassword (default: storePassword). Without it release builds are
 // unsigned; CI signs the App Bundle in a separate job (docs/mobile-release.md).
-val keystoreProperties = rootProject.file("keystore.properties").takeIf { it.isFile }?.let { file ->
+// Direct downloads use their own package and are signed separately from the Play build.
+val githubApk = providers.environmentVariable("MASAME_GITHUB_APK").orNull == "1"
+val keystoreProperties = rootProject.file("keystore.properties").takeIf { !githubApk && it.isFile }?.let { file ->
     Properties().apply { file.inputStream().use { load(it) } }
 }
 
@@ -30,11 +32,13 @@ android {
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.sylvainrey.masame"
+        if (githubApk) applicationIdSuffix = ".github"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    if (githubApk) sourceSets["release"].res.srcDir("src/github/res")
     signingConfigs {
         keystoreProperties?.let { props ->
             create("release") {

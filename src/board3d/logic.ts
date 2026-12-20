@@ -342,8 +342,14 @@ export const LOOKS = Object.fromEntries(DECORS.map(d => [d, INLINE_LOOKS[d] ?? l
  *  post: Contemplation's depth of field (top level only, when the player keeps it on). */
 export interface Quality { dpr: number; shadow: number; msaa: number; bowlSegments: number; kaya4k: boolean; fx: 0 | 1 | 2; post: boolean }
 /** Quality ladder, best first. The pixel ratio is capped by the display's own (and at 3); for d ≤ 2 the values are v0.2's. */
-export function qualityLadder(deviceDpr: number): Quality[] {
+export function qualityLadder(deviceDpr: number, mobile = false): Quality[] {
   const d = Math.min(Math.max(deviceDpr, 1), 3)
+  // Keep even the first frame within the phone budget, before benchmarking. Static scenes use fx 1.
+  if (mobile) return [
+    { dpr: Math.min(d, 2), shadow: 2048, msaa: 2, bowlSegments: 48, kaya4k: false, fx: 2, post: true },
+    { dpr: Math.min(d, 1.5), shadow: 1024, msaa: 0, bowlSegments: 32, kaya4k: false, fx: 1, post: false },
+    { dpr: 1, shadow: 512, msaa: 0, bowlSegments: 24, kaya4k: false, fx: 1, post: false },
+  ]
   return [
     { dpr: d, shadow: 4096, msaa: 4, bowlSegments: 72, kaya4k: true, fx: 2, post: true },
     { dpr: d, shadow: 2048, msaa: 4, bowlSegments: 72, kaya4k: true, fx: 2, post: false },
@@ -356,7 +362,7 @@ export function qualityLadder(deviceDpr: number): Quality[] {
 /**
  * Quality is decided once: a short measured warm-up at startup and after a resize (`measured`), then only a step down
  * on sustained slowness (`sample`). It never steps back up during play (only `restart`, after a big shrink), so a still
- * board never shifts between levels; the view applies a runtime step only at its next scene change. Render on demand: only animated frames are sampled.
+ * board never shifts between levels. Desktop applies a runtime step at its next scene change. Render on demand: only animated frames are sampled.
  * A window averaging slower than 50 fps steps one level down; at the bottom, a window slower than 30 fps asks for the 2D fallback.
  */
 export class Governor {
@@ -371,14 +377,20 @@ export class Governor {
   /** Back to the top before a fresh warm-up (the canvas shrank a lot, so the old level may be too cautious). */
   restart() { this.level = 0; this.dts = [] }
   /** dt = interval between two consecutive animated frames, ms. */
-  sample(dt: number): 'down' | 'fallback' | null {
+  sample(dt: number, mobile = false): 'down' | 'fallback' | null {
+    // Phones already clear the frame clock when covered. A very slow *visible* device still needs to step down.
+    if (mobile) dt = Math.min(dt, 100)
     if (dt <= 0 || dt > 100) { this.dts = []; return null } // hidden tab, first frame after idle, debugger
     this.dts.push(dt)
     if (this.dts.length < this.window) return null
-    const avg = this.dts.reduce((a, b) => a + b, 0) / this.dts.length
+    // A 30 Hz battery-saving screen may miss a single vsync or pause for collection. Keep the 3D view unless
+    // the rest of the sample is also slow. Desktop keeps its existing thresholds and full sample.
+    const total = this.dts.reduce((a, b) => a + b, 0)
+    const avg = mobile && this.dts.length > 1 ? (total - Math.max(...this.dts)) / (this.dts.length - 1) : total / this.dts.length
     this.dts = []
     if (this.level < this.levels - 1 && avg > this.slowMs) { this.level++; return 'down' }
-    if (this.level === this.levels - 1 && avg > this.fallbackMs) return 'fallback'
+    const limit = mobile ? Math.max(this.fallbackMs, 1000 / 30 + 1) : this.fallbackMs
+    if (this.level === this.levels - 1 && avg > limit) return 'fallback'
     return null
   }
 }
@@ -426,7 +438,12 @@ const DOF_T0 = (26 * Math.PI) / 180, DOF_T1 = (70 * Math.PI) / 180
 /** Depth of field's share (0..1) at a seated tilt: none at the home seat, growing as the eyes lift towards the horizon. */
 export const dofShare = (tilt: number) => { const t = Math.min(1, Math.max(0, (tilt - DOF_T0) / (DOF_T1 - DOF_T0))); return t * t * (3 - 2 * t) }
 /** Visible height (mm) of the seated view: the whole board stays in frame, bowls partly out ("framing A", 1.33× v0.2). */
-export const seatHeight = (BW: number, BD: number, aspect: number) => Math.max(BD * 1.12, ((BW + 380) * 1.04) / 1.33 / Math.max(0.4, aspect))
+export function seatHeight(BW: number, BD: number, aspect: number, mobile = false) {
+  const a = Math.max(0.4, aspect)
+  // At home the near edge appears wider in perspective. On phones fit that edge, letting the bowls run off-screen.
+  if (mobile) return Math.max(BD * 1.08, BW * 1.05 / a + BD * Math.sin(TILT_HOME) * Math.tan(FOV * Math.PI / 360))
+  return Math.max(BD * 1.12, ((BW + 380) * 1.04) / 1.33 / a)
+}
 
 /** yaw/tilt in rad (tilt from vertical), zoom = share of the home distance, (tx, tz) the target on the plane y = TGT_Y. */
 export interface Orbit { yaw: number; tilt: number; zoom: number; tx: number; tz: number }

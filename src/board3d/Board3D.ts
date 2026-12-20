@@ -25,7 +25,8 @@ import { rng } from '../board/noise'
 import type { Decor } from './decors'
 import type { StoneSet } from './stoneSets'
 import { groundY, legInset, shapeOf, TABLE, KAYA, woodOf, type GobanShape, type ShapeData, type Wood, type WoodData } from './gobans'
-import { centreShift } from '../board/frame'
+import { centreShift, tap } from '../board/frame'
+import { TouchGesture } from './touch'
 import { drawBlurred } from '../board/canvasBlur'
 import { ambientOn, contactAt, dofShare, AMBIENT_FPS, bowlHeap, clampOrbit, dims, DROP_MS, dropPose, dropStones, FOV, Governor, gx, gz, HOME, hoshiStep, jitter, LOOKS, orbitEye, panBy, pickPoint, qualityLadder, seatHeight, settle, SLIDE_MM, stepOrbit, SX, SZ, TGT_Y, TOD, wheelIntent, zoomAt, type Ground, type Look, type Orbit, type Placed, type Quality, type Rest, type Tod, type WheelIntent, WIDE_ZOOM, ZOOM_MM, skipPinchWheel } from './logic'
 import { daylight, lightChanged, nextLightCheck, type Sky } from './daylight'
@@ -37,6 +38,8 @@ import { cropRect, postcardCanvas, signatureFonts, toPng } from '../postcard'
 export interface Board3DState extends BoardState {
   /** In the workshop and the UI-free view, left-drag may move the camera without playing. */
   frameOnly?: boolean
+  /** A single deliberate touch returns from a UI-free view, never from a camera gesture. */
+  onFrameTap?: () => void
   /** Prisoners shown on each lid in Contemplation (black = white stones taken by Black). Optional: without it the view counts the captures it animates. */
   captures?: { black: number; white: number }
 }
@@ -77,6 +80,8 @@ export interface HandCtx {
   readonly lamp: THREE.SpotLight
 }
 export interface Board3DInit {
+  /** Smaller render targets and board-first framing in a phone WebView. */
+  mobile?: boolean
   /** The app should switch to the 2D BoardView (WebGL2 missing, context lost, or still too slow at the lowest quality). */
   onFallback?: (reason: FallbackReason) => void
   options?: Partial<Board3DOptions>
@@ -450,10 +455,16 @@ export class Board3D {
   private lastFrame = 0
   private ready = false
   private dead = false
-  private ladder = qualityLadder(window.devicePixelRatio || 1)
-  private governor = new Governor(this.ladder.length)
-  private q: Quality = this.ladder[0]
-  private pendingQ = false // the governor stepped down: applied at the next scene change, never on a still board
+  private readonly mobile: boolean
+  private readonly touch = new TouchGesture()
+  private pointer = 'mouse'
+  private position = ''
+  private covered = false
+  private resumeBoot?: () => void
+  private ladder: Quality[]
+  private readonly governor: Governor
+  private q: Quality
+  private pendingQ = false // apply at the end of the frame on phones, under the next scene change on desktop
   private resizeTimer = 0
   private benchedPx = 0 // canvas area at the last warm-up
   private sound: StoneSound
@@ -466,6 +477,10 @@ export class Board3D {
   private ray = new THREE.Raycaster()
 
   constructor(private canvas: HTMLCanvasElement, private onPlay: (v: Vertex) => boolean, init: Board3DInit = {}) {
+    this.mobile = !!init.mobile
+    this.ladder = qualityLadder(window.devicePixelRatio || 1, this.mobile)
+    this.governor = new Governor(this.ladder.length)
+    this.q = this.ladder[0]
     this.onFallback = init.onFallback ?? (() => {})
     this.onShift = init.onShift ?? (() => {})
     const base = this.base = init.assetBase ?? `${import.meta.env.BASE_URL}assets/board3d/`
@@ -480,7 +495,7 @@ export class Board3D {
     }
     this.sound.preload()
     canvas.style.opacity = '0'
-    canvas.style.transition = reducedMotion(this.reducedMotion) ? '' : 'opacity .6s ease'
+    canvas.style.transition = reducedMotion(this.reducedMotion) ? '' : this.mobile ? 'opacity .2s ease' : 'opacity .6s ease'
     this.setup()
     if (this.opts.stones !== 'japonaise') this.applyStones()
     this.applyWood()
@@ -493,6 +508,7 @@ export class Board3D {
 
   /** Camera, light, contrast and décor. Nothing travels: view, light and décor changes crossfade (instant under reduced motion). */
   setOptions(o: Partial<Board3DOptions>) {
+    if (this.dead) return
     const prev = { ...this.opts }
     Object.assign(this.opts, o)
     if (prev.camera !== this.opts.camera || (prev.time !== this.opts.time && this.opts.time !== 'manual'))
@@ -505,6 +521,7 @@ export class Board3D {
     if (shapeOf(prev.goban) !== shapeOf(this.opts.goban)) { if (this.ready) void this.switchDecor(true); else if (this.N) this.buildBoard() }
     if (woodOf(prev.wood) !== woodOf(this.opts.wood)) void this.transition(() => this.applyWood())
     if (prev.patina !== this.opts.patina) { this.patinaU.value = this.opts.patina ?? 0; this.invalidate() }
+    if (prev.dof !== this.opts.dof) this.invalidate()
   }
   get options(): Readonly<Board3DOptions> { return this.opts }
 
@@ -513,13 +530,49 @@ export class Board3D {
   }
   frameCamera(pose: Orbit) {
     if (this.dead) return
+    this.clearTouch()
     this.orbitGoal = { ...pose }; this.orbit = { ...pose }
     this.placeCameras()
     this.invalidate()
   }
 
+  /** The full-screen sheets and the OS can both hide the board. Resume only when both have let go. */
+  setCovered(covered: boolean) {
+    if (!this.mobile || this.covered === covered) return
+    this.covered = covered
+    this.syncVisibility()
+  }
+
+  private touchPosition(s: Board3DState) {
+    return [s.toPlay, s.interactive, !!s.frameOnly, !!s.onFrameTap, s.inspectable, !!s.counting, s.drawing, ...s.signMap.map(r => r.join(''))].join('/')
+  }
+  private clearTouch() {
+    this.touch.reset()
+    if (this.pointer !== 'mouse' && this.hover) { this.hover = null; this.invalidate() }
+  }
+
+  private get paused() { return this.mobile && (this.covered || document.hidden) }
+  private async waitForVisibility() {
+    while (this.paused && !this.dead) await new Promise<void>(resolve => { this.resumeBoot = resolve })
+  }
+  private syncVisibility() {
+    if (this.dead) return
+    this.refreshLight(true)
+    if (this.mobile && this.state) this.sound.setEnabled(!this.paused && this.state.sound)
+    if (!this.paused) {
+      this.resumeBoot?.(); this.resumeBoot = undefined
+      this.invalidate()
+      return
+    }
+    cancelAnimationFrame(this.raf)
+    this.raf = this.lastFrame = this.ambLast = 0
+    this.clearTouch()
+    this.endFade()
+  }
+
   /** Contemplation: back to the seat (crossfade). */
   resetCamera() {
+    this.clearTouch()
     const g = this.orbitGoal
     if (this.camE && (Object.keys(HOME) as (keyof Orbit)[]).some(k => g[k] !== HOME[k])) void this.transition(() => this.homeCamera())
   }
@@ -562,7 +615,11 @@ export class Board3D {
     if (!!state.drawing !== !!this.state?.drawing || state.inspectable !== this.state?.inspectable) this.canvas.style.cursor = 'default'
     if (!state.interactive || state.counting || state.drawing) this.hover = null
     if (this.ink && !state.diagram) { this.ink.dispose(); this.ink = undefined }
-    this.sound.setEnabled(state.sound)
+    if (this.pointer !== 'mouse' && (this.hover || this.touch.active)) {
+      // Some trainers rebuild equivalent maps. A confirmation belongs to this position and this player only.
+      if (this.touchPosition(state) !== this.position) this.clearTouch()
+    }
+    this.sound.setEnabled(!this.paused && state.sound)
     const N = state.signMap.length
     if (N !== this.N || state.coords !== this.coords) {
       const sizeChanged = N !== this.N
@@ -600,6 +657,7 @@ export class Board3D {
     const fr = { x: Math.round(f.left), y: Math.round(f.top), w: Math.max(1, Math.round(f.width)), h: Math.max(1, Math.round(f.height)) }
     const sized = W !== this.W || H !== this.H, o = this.box
     if (!sized && fr.x === o.x && fr.y === o.y && fr.w === o.w && fr.h === o.h) return
+    this.clearTouch()
     this.box = fr
     if (sized) {
       this.W = W; this.H = H
@@ -609,7 +667,7 @@ export class Board3D {
       // quality is re-decided once the size settles (steps down only, unless the canvas shrank a lot)
       clearTimeout(this.resizeTimer)
       this.resizeTimer = window.setTimeout(() => {
-        if (!this.ready || this.dead) return
+        if (!this.ready || this.dead || this.paused) return
         // a much smaller canvas (window un-maximized) may afford a better level: re-decide from the top
         if (this.W * this.H < 0.7 * this.benchedPx) { this.governor.restart(); this.pendingQ = true }
         this.applyPendingQuality(); this.warmUp(); this.invalidate()
@@ -622,6 +680,7 @@ export class Board3D {
 
   destroy() {
     this.dead = true
+    this.resumeBoot?.(); this.resumeBoot = undefined
     cancelAnimationFrame(this.raf)
     clearTimeout(this.autoTimer); clearTimeout(this.resizeTimer)
     this.cleanup()
@@ -652,6 +711,7 @@ export class Board3D {
     // Release it before the renderer forgets the texture's GPU allocation.
     this.dfgLUT?.value?.dispose()
     this.renderer.dispose()
+    if (this.mobile && !this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss() // free the WebView's limited context slots on repeated 2D/3D switches
   }
 
   /* ---------- setup ---------- */
@@ -844,7 +904,7 @@ export class Board3D {
       this.placePersp(this.orbit)
       return P
     }
-    const zoom = (e: MouseEvent, k: number) => { // about the cursor's point as the goal camera sees it
+    const zoom = (e: Pick<MouseEvent, 'clientX' | 'clientY'>, k: number) => { // about the cursor's point as the goal camera sees it
       const g = this.orbitGoal, zMin = Math.min(1, ZOOM_MM / this.seatH)
       k = Math.min(WIDE_ZOOM, Math.max(zMin, g.zoom * k)) / g.zoom
       const P = planeAt(e.clientX, e.clientY, g)
@@ -855,6 +915,18 @@ export class Board3D {
       if (A && B) { this.orbitGoal = panBy(g, A.x, A.z, B.x, B.z); this.invalidate() }
     }
     const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') {
+        const action = this.touch.move(e.pointerId, e.clientX, e.clientY)
+        if (!action) return
+        leave()
+        if (!this.camE) return
+        if (action.type === 'orbit') turn(-action.dx * 0.005, -action.dy * 0.005)
+        else {
+          zoom({ clientX: action.x0, clientY: action.y0 }, action.scale)
+          pan(action.x0, action.y0, action.x1, action.y1)
+        }
+        return
+      }
       if (drag) {
         if (drag.pan) pan(drag.x, drag.y, e.clientX, e.clientY)
         else if (e.buttons & 2 || this.state?.frameOnly && e.buttons & 1) turn(-(e.clientX - drag.x) * 0.005, -(e.clientY - drag.y) * 0.005)
@@ -876,19 +948,44 @@ export class Board3D {
       if (nh?.[0] === this.hover?.[0] && nh?.[1] === this.hover?.[1]) return
       this.hover = nh; this.invalidate()
     }
-    const leave = () => { this.hover = null; this.invalidate() }
+    const leave = (e?: PointerEvent) => {
+      if (e && e.pointerType !== 'mouse') return // touch fires pointerleave after every tap
+      if (this.hover) { this.hover = null; this.invalidate() }
+    }
     const down = (e: PointerEvent) => {
+      if (this.paused || !this.ready) return
       this.sound.prime()
+      const wasMouse = this.pointer === 'mouse'
+      this.pointer = e.pointerType || 'mouse'
+      if (this.pointer !== 'mouse') {
+        if (wasMouse || this.touch.active) leave()
+        // Record the position before the first tap, even if React does not re-render between taps.
+        if (this.state) this.position = this.touchPosition(this.state)
+        this.touch.down(e.pointerId, e.clientX, e.clientY)
+        if (e.isTrusted && !c.hasPointerCapture(e.pointerId)) c.setPointerCapture(e.pointerId)
+        return
+      }
       if (!this.camE || (e.button !== 2 && e.button !== 1 && !(e.button === 0 && this.state?.frameOnly))) return
       e.preventDefault() // no middle-click autoscroll
       c.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, pan: e.button === 1 || e.shiftKey }
       if (this.hover) { this.hover = null; this.invalidate() }
     }
-    const up = () => { drag = null }
+    const up = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') drag = null
+      else if (this.touch.up(e.pointerId, e.clientX, e.clientY)) {
+        if (this.state?.frameOnly && !this.paused) this.state.onFrameTap?.()
+        else act(e)
+      }
+      else leave() // a release beyond the tap threshold may be the only motion event
+    }
+    const cancel = (e: PointerEvent) => {
+      drag = null
+      if (this.touch.cancel(e.pointerId)) leave()
+    }
     const menu = (e: Event) => e.preventDefault()
     const wheel = (e: WheelEvent) => {
       if (e.ctrlKey) e.preventDefault() // a pinch must never zoom the UI
-      if (!this.camE || skipPinchWheel(e.ctrlKey, 'GestureEvent' in window)) return
+      if (!this.camE || this.touch.active || skipPinchWheel(e.ctrlKey, 'GestureEvent' in window)) return
       e.preventDefault()
       const now = performance.now(), how = wheelWas = wheelIntent(e, wheelWas, now - wheelAt), px = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1
       wheelAt = now
@@ -899,29 +996,38 @@ export class Board3D {
     }
     // WebKit (the macOS app): a pinch is a gesture event, e.scale since its start
     const gStart = (e: Event) => { e.preventDefault(); gesture = 1 }
-    const gChange = (e: Event) => { e.preventDefault(); const sc = (e as Event & { scale: number }).scale; if (this.camE && sc > 0) zoom(e as MouseEvent, gesture / sc); gesture = sc }
-    const dbl = (e: MouseEvent) => { if (this.camE && !this.state?.frameOnly && !this.pick(e)) this.resetCamera() }
-    const click = (e: MouseEvent) => {
+    const gChange = (e: Event) => {
+      e.preventDefault()
+      const sc = (e as Event & { scale: number }).scale
+      // A direct pinch already moved the camera through pointer events. A trackpad has no active contacts here.
+      if (!this.touch.active && this.camE && sc > 0 && gesture > 0) zoom(e as MouseEvent, gesture / sc)
+      gesture = sc
+    }
+    const dbl = (e: MouseEvent) => { if (this.pointer === 'mouse' && this.camE && !this.state?.frameOnly && !this.pick(e)) this.resetCamera() }
+    // A touch plays on pointerup. WebKit may merge two taps into one compatibility click.
+    const click = (e: MouseEvent) => { if (this.pointer === 'mouse') act(e) }
+    const act = (e: MouseEvent) => {
       const v = this.pick(e), s = this.state
-      if (!v || !s) return
-      if (s.inspectable && s.signMap[v[1]][v[0]]) { this.onPlay(v); return }
+      if (!v || !s || this.paused || s.frameOnly) { if (this.pointer !== 'mouse') leave(); return }
+      if (s.inspectable && s.signMap[v[1]][v[0]]) { leave(); this.onPlay(v); return }
       if (!s.interactive) return
       if (s.counting || s.drawing) { this.onPlay(v); return }
+      const r = tap(this.hover, v, this.pointer)
+      if (!r.play) { this.hover = s.signMap[v[1]][v[0]] ? null : v; this.invalidate(); return }
       const col = s.toPlay
       if (this.onPlay(v)) this.drop(v, col)
+      else if (this.pointer !== 'mouse') leave()
     }
     const lost = (e: Event) => { e.preventDefault(); this.fallback('context-lost') }
     const motion = () => this.invalidate()
-    const resume = () => {
-      this.refreshLight(true)
-      this.invalidate() // the window shown or focused again resumes a décor's animation
-    }
+    const resume = () => this.syncVisibility()
     c.addEventListener('pointermove', move)
     c.addEventListener('pointerleave', leave)
     c.addEventListener('pointerdown', down)
     c.addEventListener('click', click)
     c.addEventListener('pointerup', up)
-    c.addEventListener('lostpointercapture', up)
+    c.addEventListener('lostpointercapture', cancel)
+    c.addEventListener('pointercancel', cancel)
     c.addEventListener('contextmenu', menu)
     c.addEventListener('wheel', wheel, { passive: false })
     c.addEventListener('gesturestart', gStart)
@@ -937,7 +1043,7 @@ export class Board3D {
     const arm = () => { mq = matchMedia(`(resolution: ${devicePixelRatio}dppx)`); mq.addEventListener('change', onDpr) }
     onDpr = () => {
       mq.removeEventListener('change', onDpr); arm()
-      this.ladder = qualityLadder(devicePixelRatio || 1); this.applyQuality(this.ladder[this.governor.level])
+      this.ladder = qualityLadder(devicePixelRatio || 1, this.mobile); this.applyQuality(this.ladder[this.governor.level])
     }
     arm()
     this.cleanup = () => {
@@ -947,7 +1053,8 @@ export class Board3D {
       c.removeEventListener('pointerdown', down)
       c.removeEventListener('click', click)
       c.removeEventListener('pointerup', up)
-      c.removeEventListener('lostpointercapture', up)
+      c.removeEventListener('lostpointercapture', cancel)
+      c.removeEventListener('pointercancel', cancel)
       c.removeEventListener('contextmenu', menu)
       c.removeEventListener('wheel', wheel)
       c.removeEventListener('gesturestart', gStart)
@@ -978,7 +1085,10 @@ export class Board3D {
       if (this.dead) return
       setMaps(maps)
       if (!this.N) { this.N = 19; this.D = dims(19, false); this.buildBoard() }
+      const initialFx = this.q.fx
       const sc = await this.loadScene(decor)
+      // Do not compile or lock the GPU for calibration under an opaque sheet or in the background.
+      if (this.paused) await this.waitForVisibility()
       if (this.dead) { freeScene(sc); return }
       this.applyDecor(decor, env)
       this.mountScene(sc)
@@ -987,8 +1097,10 @@ export class Board3D {
       this.renderer.setRenderTarget(this.composer.readBuffer)
       this.decor.visible = true
       await this.renderer.compileAsync(this.scene, this.ortho)
+      if (this.paused) await this.waitForVisibility()
       if (this.dead) return
       await this.renderer.compileAsync(this.scene, this.persp)
+      if (this.paused) await this.waitForVisibility()
       if (this.dead) return
       this.renderer.setRenderTarget(null)
       this.warmUp() // still invisible: quality is decided here, once
@@ -1004,8 +1116,13 @@ export class Board3D {
       }
       this.ready = true
       this.frame(performance.now())
-      requestAnimationFrame(() => { this.canvas.style.opacity = '1' })
-      if (this.opts.decor !== decor) void this.switchDecor()
+      requestAnimationFrame(() => {
+        if (this.dead) return
+        this.canvas.dataset.ready = 'true'
+        this.canvas.style.opacity = '1'
+      })
+      // A lower level chosen during warm-up needs the static version of the initially loaded scene.
+      if (this.opts.decor !== decor || (this.mobile && sc && initialFx !== this.q.fx)) void this.switchDecor(true)
     } catch (e) {
       if (this.dead) return // a cancelled load must not switch the next board back to 2D
       console.error('Board3D: failed to start', e)
@@ -1031,14 +1148,14 @@ export class Board3D {
       this.sunlight = next
       if (!force) this.invalidate()
     }
-    if (document.hidden) return
+    if (document.hidden || this.paused) return
     const wait = nextLightCheck(date, decor, this.opts, this.sunlight)
     if (wait !== null) this.autoTimer = window.setTimeout(() => this.refreshLight(false), wait)
   }
 
   private applyOptions() {
     const cam = this.opts.camera === 'contemplation' ? 1 : 0
-    if (cam !== this.camE) { this.camE = cam; this.hover = null; this.placeFrame() }
+    if (cam !== this.camE) { this.camE = cam; this.touch.reset(); this.hover = null; this.placeFrame() }
     this.extrasOn()
     this.refreshLight(true)
     this.hcK = this.opts.highContrast ? 1 : 0
@@ -1050,15 +1167,21 @@ export class Board3D {
    * still shows the old frame, then the old frame fades out over the new one. Instant under reduced motion or before boot.
    */
   private async transition(change: () => void, ms = FADE_MS) {
-    if (!this.ready || this.dead) { change(); return }
+    if (this.dead) return
+    if (!this.ready || this.paused) { change(); return }
     const snap = this.instant() ? null : this.grabFrame()
     change()
     this.applyPendingQuality() // a step down the governor asked for lands under the fade, never on a still board
     this.holding = true
     const vis = this.decor.visible
     this.decor.visible = true
-    try { await this.renderer.compileAsync(this.scene, this.camE ? this.persp : this.ortho) } finally { this.decor.visible = vis; this.holding = false }
-    if (this.dead) { snap?.dispose(); return }
+    try { await this.renderer.compileAsync(this.scene, this.camE ? this.persp : this.ortho) }
+    catch {
+      snap?.dispose()
+      if (!this.dead) this.fallback('webgl2')
+      return
+    } finally { this.decor.visible = vis; this.holding = false }
+    if (this.dead || this.paused) { snap?.dispose(); return }
     this.endFade()
     if (snap) this.fade = { tex: snap, t0: performance.now(), ms }
     this.invalidate()
@@ -1093,8 +1216,9 @@ export class Board3D {
   private async switchDecor(force = false) {
     if (!this.ready) return // boot picks up opts.decor
     const job = ++this.decorJob, d = this.opts.decor
-    const [env, sc] = await Promise.all([this.envFor(LOOKS[d].sky).then(t => t.texture), this.loadScene(d)])
+    const [env, sc] = await Promise.all([this.envFor(LOOKS[d].sky).then(t => t.texture, () => null), this.loadScene(d)])
     if (job !== this.decorJob || this.dead || (d === this.decorOn && !force)) { freeScene(sc); return }
+    if (!env) { freeScene(sc); this.fallback('webgl2'); return }
     await this.transition(() => { if (this.N && shapeOf(this.opts.goban) !== this.shape) this.buildBoard(); this.applyDecor(d, env); this.mountScene(sc) })
   }
 
@@ -1165,10 +1289,12 @@ export class Board3D {
         try {
           if (!sky) { const room = new RoomEnvironment(), t = pm.fromScene(room, 0.04); room.dispose(); return t }
           const hdr = await new HDRLoader().loadAsync(`${this.base}${sky}_1k.hdr`)
-          hdr.mapping = THREE.EquirectangularReflectionMapping
-          const t = pm.fromEquirectangular(hdr)
-          hdr.dispose()
-          return t
+          try {
+            // A quick return to 2D may already have released the WebView's context while the HDRI was loading.
+            if (this.dead) throw new Error('Board3D view disposed')
+            hdr.mapping = THREE.EquirectangularReflectionMapping
+            return pm.fromEquirectangular(hdr)
+          } finally { hdr.dispose() }
         } finally { pm.dispose() }
       })()
       e.catch(() => this.envs.delete(k))
@@ -1264,7 +1390,7 @@ export class Board3D {
   /** Startup and after a resize: measure, step down while over budget. Never steps up. */
   private warmUp() {
     this.updateScene(performance.now())
-    while (this.governor.measured(this.benchMs(8))) this.applyQuality(this.ladder[this.governor.level])
+    while (this.governor.measured(this.benchMs(this.mobile ? 4 : 8))) this.applyQuality(this.ladder[this.governor.level])
     this.benchedPx = this.W * this.H
   }
 
@@ -1661,7 +1787,7 @@ export class Board3D {
   private placeCameras() {
     const { BW, BD } = this.D, a = this.fr.w / this.fr.h, hs = Math.max(BD * 1.1, (BW * 1.1) / Math.max(0.4, a)), o = this.ortho
     o.top = hs / 2; o.bottom = -hs / 2; o.left = (-hs / 2) * a; o.right = (hs / 2) * a; o.updateProjectionMatrix()
-    this.seatH = seatHeight(BW, BD, a); this.persp.aspect = a
+    this.seatH = seatHeight(BW, BD, a, this.mobile); this.persp.aspect = a
     const tm = LOOKS[this.decorOn ?? this.opts.decor].tiltMax
     this.orbitGoal = clampOrbit(this.orbitGoal, this.seatH, BW, BD, tm)
     this.orbit = clampOrbit(this.orbit, this.seatH, BW, BD, tm)
@@ -1720,7 +1846,7 @@ export class Board3D {
 
   /* ---------- frame loop (render on demand) ---------- */
 
-  private invalidate() { this.ambWait = false; if (!this.raf && !this.dead) this.raf = requestAnimationFrame(t => this.frame(t)) }
+  private invalidate() { this.ambWait = false; if (!this.raf && !this.dead && !this.paused) this.raf = requestAnimationFrame(t => this.frame(t)) }
 
   private updateScene(now: number): boolean {
     let busy = false
@@ -1865,16 +1991,16 @@ export class Board3D {
 
   private frame(now: number) {
     cancelAnimationFrame(this.raf); this.raf = 0
-    if (this.dead || !this.ready || this.holding) return
+    if (this.dead || !this.ready || this.holding || this.paused) return
     // only the décor's animation wants this frame, and its next one isn't due yet (≤ AMBIENT_FPS): wait for a later vsync
     if (this.ambWait && now - this.ambLast < 1000 / AMBIENT_FPS - 4) { this.raf = requestAnimationFrame(t => this.frame(t)); return }
     this.ambWait = false
     const moving = this.camE > 0 && stepOrbit(this.orbit, this.orbitGoal, this.lastFrame ? now - this.lastFrame : 16, this.instant())
     let busy = this.updateScene(now) || moving
-    // camera frames are paced by the hand, not the GPU, and the governor never steps back up: they are not sampled
-    if (busy && !moving && this.lastFrame && !this.pendingQ) {
-      const r = this.governor.sample(now - this.lastFrame)
-      if (r === 'down') this.pendingQ = true // applied under the next crossfade, resize or new board
+    // Include touch-driven camera motion on phones. Desktop retains its existing sampling policy.
+    if (busy && (!moving || this.mobile) && this.lastFrame && !this.pendingQ) {
+      const r = this.governor.sample(now - this.lastFrame, this.mobile)
+      if (r === 'down') this.pendingQ = true
       else if (r === 'fallback') this.fallback('slow')
     }
     // the décor's animation keeps running while stones fall or the camera glides (playing must not freeze the rain or the
@@ -1885,15 +2011,16 @@ export class Board3D {
     if (this.drawFade(now)) busy = true
     recordFrame('3D', now, busy, amb)
     this.lastFrame = busy ? now : 0
+    if (this.mobile && this.pendingQ) this.applyPendingQuality() // no desktop scene change needed to recover
     if (busy) this.invalidate()
     else if (amb) { this.ambWait = true; this.raf = requestAnimationFrame(t => this.frame(t)) }
   }
 
-  /** The board's frame as the camera shows it, animations settled, at a pixel ratio of at least 2, signed; null until ready. */
+  /** Signed snapshot, animations settled. Keep the measured pixel budget on a phone. */
   async snapshot(): Promise<Blob | null> {
     await signatureFonts()
     if (!this.ready || this.dead || this.holding) return null
-    const r0 = this.renderer.getPixelRatio(), r = Math.max(2, r0), up = r !== r0
+    const r0 = this.renderer.getPixelRatio(), r = this.mobile ? r0 : Math.max(2, r0), up = r !== r0
     if (up) { this.renderer.setPixelRatio(r); this.composer.setPixelRatio(r) }
     this.updateScene(performance.now() + 1e5)
     this.render()

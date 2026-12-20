@@ -60,6 +60,12 @@ export const es: Dict = {
   atelier: 'Taller', coords: 'Coordenadas', sound: 'Sonido', territory: 'Luz y sombra', language: 'Idioma',
   candidates: 'Jugadas candidatas', renderToggle: '3D / 2D', rendering: 'Gráficos', render3d: 'Taller vivo (3D)', render2d: 'Ligero (2D)',
   view: 'Vista', study: 'Estudio', contemplation: 'Contemplación',
+  preparingBoard: 'Preparando el tablero…',
+  tapHint: 'Toca un cruce para apuntar y vuelve a tocarlo para jugar.',
+  touchReturn: 'Toca el tablero para volver',
+  touchCameraHint: 'Desliza un dedo para girar la vista. Con dos dedos, pellizca para cambiar el zoom o desliza para mover el tablero.',
+  recentreCamera: 'Centrar la vista 3D',
+  mobileFallback: 'Volviste a 2D. Puedes volver a probar la vista 3D en Ajustes › Taller.',
   contemplationHint: 'Arrastra con el botón derecho para girar y con el central o Mayús + derecho para desplazarte. Usa la rueda o dos dedos para cambiar el zoom. Pulsa R o haz doble clic fuera del tablero para volver a centrarlo.',
   sun: {
     manual: 'Hora', time: 'Hora del taller', hemisphere: 'Hemisferio', north: 'Norte', south: 'Sur',

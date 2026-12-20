@@ -62,7 +62,7 @@ export function LearnSheet({ onClose, opener, today, decks, blocked, progress, g
           <small>{intro.off}</small><Icon name="chevron-right" />
         </button>}
         {today(activityList)}
-      </> : isMobile ? progress.map(section) : <>
+      </> : <>
         <PracticeLog empty={empty.length > 0 && <section className="progress journal-start">
           <Plate name="fuseki" />
           <h3>{c.start}</h3>
