@@ -1,163 +1,208 @@
-# iPhone build. On an ios-vX.Y.Z tag push only: a signed App Store build (Xcode's cloud signing through the App Store
-# Connect API key) uploaded to TestFlight, with the secrets of the `testflight` environment (restricted to ios-v* tags).
-# Otherwise (pushes and pull requests touching the iOS build): the same build without signing, upload or secrets.
-# Actions are pinned to commit SHAs (tag in the comment), as in build.yml. docs/mobile-release.md has the owner's setup.
-name: iOS
-
+# One-off deployment record for the iPhone binary already uploaded from ios-v1.1.0.
+# No source checkout, external actions, untrusted inputs, new grants, or credential files.
+name: Masame 1.1.0 App Store submission
 on:
   push:
-    branches: ['**']
-    tags: ['ios-v*'] # path filters are not evaluated for tag pushes
-    paths: &ios-paths
-      - .github/workflows/ios.yml
-      - src-tauri/gen/apple/**
-      - src-tauri/tauri.conf.json
-      - src-tauri/tauri.ios.conf.json
-      - src-tauri/build.rs
-      - src-tauri/Cargo.toml
-      - src-tauri/Cargo.lock
-      - src-tauri/src/**
-      - src-tauri/capabilities/**
-      - src-tauri/resources/**
-      - src/**
-      - public/**
-      - index.html
-      - package.json
-      - pnpm-lock.yaml
-      - tsconfig*.json
-      - vite.config.*
-      - scripts/build-katago.sh
-      - scripts/build-katago-ios.sh
-      - scripts/ios/**
-  pull_request:
-    paths: *ios-paths
-  workflow_dispatch: # runs only once this file is on the default branch; on a tag ref it is a release
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
-
+    tags: ['ios-v1.1.0-appstore-2']
+permissions: {}
+concurrency: masame-1-1-app-store
 jobs:
-  build:
-    runs-on: macos-26
-    # The App Store Connect API key lives in this environment; no environment (empty name) for other refs.
-    environment: ${{ startsWith(github.ref, 'refs/tags/ios-v') && 'testflight' || '' }}
-    env:
-      RELEASE: ${{ startsWith(github.ref, 'refs/tags/ios-v') }}
+  submit:
+    if: github.repository == 'Slymaster/masame' && github.ref == 'refs/tags/ios-v1.1.0-appstore-2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    environment: testflight
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # App Store uploads need the Xcode 26 SDK and refuse betas: take the newest Xcode 26.x release on the image.
-      - name: Select Xcode 26
-        id: xcode
-        run: |
-          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | grep -viE 'beta|_rc' | sort -V | tail -1)
-          [ -n "$xcode" ] || { echo "::error::no Xcode 26 release on this runner: $(ls -d /Applications/Xcode*)"; exit 1; }
-          sudo xcode-select -s "$xcode/Contents/Developer"
-          xcodebuild -version
-          version=$(xcodebuild -version | awk 'NR==1{print $2}')
-          build=$(xcodebuild -version | awk 'NR==2{print $3}')
-          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
-          [[ $version == 26.* && $sdk == 26.* ]] || { echo "::error::$xcode is Xcode $version with iOS SDK $sdk, not 26.x"; exit 1; }
-          [[ ! $build =~ [a-z]$ ]] || { echo "::error::$xcode is a beta ($build)"; exit 1; }
-          echo "version=$version-$build" >> "$GITHUB_OUTPUT"
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable branch
-        with:
-          toolchain: stable
-          targets: aarch64-apple-ios
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: src-tauri
-          key: ios
-
-      # libkatago_ios.a, its iOS deps and the host protoc that compiles its .proto files (built by build-katago.sh,
-      # which also builds the Mac engine on the way: one more cached build).
-      - name: Cache the KataGo build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: vendor
-          key: katago-ios-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.version }}-${{ hashFiles('scripts/build-katago.sh', 'scripts/build-katago-ios.sh', 'scripts/ios/**') }}
-      - name: Build KataGo for iOS (Metal)
-        run: |
-          brew install ninja pkg-config
-          scripts/build-katago.sh
-          scripts/build-katago-ios.sh iphoneos
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Check the tag matches the app version
-        if: env.RELEASE == 'true'
-        run: |
-          version=$(jq -r .version src-tauri/tauri.conf.json)
-          if [ "${GITHUB_REF_NAME#ios-v}" != "$version" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match tauri.conf.json version $version"
-            exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-
-      - name: Build without signing
-        if: env.RELEASE != 'true'
-        run: pnpm tauri ios build --ci --no-sign
-
-      # Tauri archives, then has Xcode export and sign it for the App Store with a cloud-managed distribution certificate
-      # and an App Store profile it creates through the API key: nothing to keep in the repository or the keychain.
-      # CFBundleVersion is major.minor.<run number>: Tauri appends --build-number to bundleVersion, and the App Store
-      # takes at most three integers. The API key file exists only during this step.
-      - name: Build and sign for the App Store (tags only)
-        if: env.RELEASE == 'true'
+      - name: Check the signed build and submit only Masame 1.1.0 to App Review
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        shell: bash
         run: |
-          for name in APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_P8; do
-            [ -n "${!name}" ] || { echo "::error::secret $name is missing from the testflight environment"; exit 1; }
-          done
-          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
-          trap 'rm -f "$APPLE_API_KEY_PATH"' EXIT
-          (umask 077 && printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH")
-          unset APPLE_API_KEY_P8
-          IFS=. read -r major minor _ <<< "$VERSION"
-          echo "BUILD_VERSION=$major.$minor.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          pnpm tauri ios build --ci --export-method app-store-connect --build-number "$GITHUB_RUN_NUMBER" \
-            --config "{\"bundle\":{\"iOS\":{\"bundleVersion\":\"$major.$minor\"}}}"
-
-      # No secrets here: the IPA is this app, at this version, signed for the App Store by this team.
-      - name: Check the IPA (tags only)
-        if: env.RELEASE == 'true'
-        run: |
-          ipas=(src-tauri/gen/apple/build/arm64/*.ipa)
-          [ ${#ipas[@]} -eq 1 ] && [ -f "${ipas[0]}" ] || { echo "::error::expected one IPA, found: ${ipas[*]}"; exit 1; }
-          mkdir "$RUNNER_TEMP/ipa" && unzip -q "${ipas[0]}" -d "$RUNNER_TEMP/ipa"
-          app=("$RUNNER_TEMP"/ipa/Payload/*.app)
-          plist() { /usr/libexec/PlistBuddy -c "Print :$1" "${app[0]}/Info.plist"; }
-          [ "$(plist CFBundleIdentifier)" = com.sylvainrey.masame ] || { echo "::error::bundle id $(plist CFBundleIdentifier)"; exit 1; }
-          [ "$(plist CFBundleShortVersionString)" = "$VERSION" ] || { echo "::error::short version $(plist CFBundleShortVersionString)"; exit 1; }
-          [ "$(plist CFBundleVersion)" = "$BUILD_VERSION" ] || { echo "::error::bundle version $(plist CFBundleVersion)"; exit 1; }
-          codesign --verify --strict --verbose=2 "${app[0]}"
-          info=$(codesign -dvv "${app[0]}" 2>&1)
-          grep -qxF 'TeamIdentifier=CN9TKA949C' <<< "$info" || { echo "::error::not signed by team CN9TKA949C"; exit 1; }
-          grep -q '^Authority=Apple Distribution: ' <<< "$info" || { echo "::error::not signed for distribution"; exit 1; }
-          echo "IPA=${ipas[0]}" >> "$GITHUB_ENV"
-
-      # Through the App Store Connect API (not altool, which can attach a build to the wrong app).
-      - name: Upload to TestFlight (tags only)
-        if: env.RELEASE == 'true'
-        uses: Apple-Actions/upload-testflight-build@155ea93be9ee6d5186c71f660a612f5eddb14510 # v5.6.0
-        with:
-          app-path: ${{ env.IPA }}
-          app-type: ios
-          issuer-id: ${{ secrets.APPLE_API_ISSUER }}
-          api-key-id: ${{ secrets.APPLE_API_KEY }}
-          api-private-key: ${{ secrets.APPLE_API_KEY_P8 }}
+          node --input-type=module <<'MASAME'
+          import crypto from 'node:crypto'
+          import {setTimeout as wait} from 'node:timers/promises'
+          
+          // Only this app, version and already-signed iPhone build may be submitted.
+          const app='6824075437', version='1.1.0', build='1.1.176'
+          const notes={
+            "fr": "Dans « Apprendre », essaie « Première capture » sur un goban 5×5. Tu joues Noir, Blanc répond automatiquement. Le premier qui capture gagne. Demande un indice ou annule ton dernier coup, même après une défaite. Aucun téléchargement supplémentaire n’est nécessaire.\n\n• Choisis les règles japonaises, chinoises ou AGA et ajuste le komi.\n• Joue aussi en espagnol d’Amérique latine ou en portugais du Brésil.",
+            "en": "Open Learn and try First capture on a 5×5 board. Play Black against an offline opponent. The first player to capture a stone wins. Get a hint or take back your last move, even after a loss. No extra downloads needed.\n\n• Choose Japanese, Chinese or AGA rules and adjust komi.\n• Play in Latin American Spanish or Brazilian Portuguese, alongside English and French."
+          }
+          const reviewNotes="No sign-in is required. Open Learn (book icon) and select First capture to try the new 5×5 activity. Tap the same intersection twice to place a stone. White replies automatically. Hints and undo work offline without a model download.\n\nIn Play, set up a local two-player game to choose Japanese, Chinese or AGA rules and adjust komi. Change the language in Settings. The optional KataGo opponent requires a separate download of model weights from katagotraining.org. The engine is included in the app. Play and review run on the device once the weights are installed."
+          const cfg={
+            en:['Available in English and French.', 'Available in English, French, Latin American Spanish and Brazilian Portuguese.',
+                'PLAY','Choose Japanese, Chinese or AGA rules and set komi automatically or by hand.',
+                'LEARN','Try “First capture” on a 5×5 board. Play Black, ask for a hint or undo a move. The first player to capture wins.'],
+            fr:['Disponible en français et en anglais.', 'Disponible en français, en anglais, en espagnol d’Amérique latine et en portugais du Brésil.',
+                'JOUER','Choisis les règles japonaises, chinoises ou AGA et règle le komi automatiquement ou à la main.',
+                'APPRENDRE','Essaie « Première capture » sur un goban 5×5. Joue Noir, demande un indice ou annule un coup. Le premier qui capture gagne.']
+          }
+          let step='init'
+          function check(ok,code){if(!ok){console.log('STOP '+code);throw Error()}}
+          function stage(s){step=s;console.log('STEP '+s)}
+          function token(){
+            const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url')
+            const now=Math.floor(Date.now()/1000)
+            const h=encode({alg:'ES256',kid:process.env.APPLE_API_KEY,typ:'JWT'})
+            const b=encode({iss:process.env.APPLE_API_ISSUER,iat:now-5,exp:now+300,aud:'appstoreconnect-v1'})
+            const input=h+'.'+b
+            const sig=crypto.sign('sha256',Buffer.from(input),{key:process.env.APPLE_API_KEY_P8,dsaEncoding:'ieee-p1363'})
+            return input+'.'+sig.toString('base64url')
+          }
+          async function api(path,q={},data=null,method='GET'){
+            const url=new URL('https://api.appstoreconnect.apple.com/v1/'+path)
+            check(url.origin==='https://api.appstoreconnect.apple.com' && url.pathname.startsWith('/v1/'),'ORIGIN')
+            url.search=new URLSearchParams(q).toString()
+            const r=await fetch(url,{method,redirect:'error',signal:AbortSignal.timeout(30000),
+              headers:{Authorization:'Bearer '+token(),'Content-Type':'application/json'},
+              body:data?JSON.stringify({data}):undefined})
+            const result=await r.json().catch(()=>({}))
+            if(!r.ok){
+              for(const e of (result.errors||[]).slice(0,5)){
+                const code=String(e.code||'')
+                console.log('API '+r.status+' '+(/^[A-Z][A-Z_.]{1,85}$/.test(code)?code:'ERROR'))
+                const msg=String(e.detail||'').toLowerCase()
+                for(const k of ['screenshot','contact','privacy','whatsnew','copyright','age rating','review detail','export compliance','encryption','metadata','build','version string','locale','agreement','submission','incomplete','processing','release type','missing','invalid','not allowed','not supported','already','required','compliance','contract','localization','relationship','category','territories','routing','app information','trade representative','content rights']){
+                  if(msg.includes(k))console.log('CHECK '+k)
+                }
+              }
+              check(false,'HTTP_'+r.status)
+            }
+            check(!result.links?.next,'PAGINATION')
+            return result
+          }
+          const read=async (path,q)=>(await api(path,q)).data
+          const link=(type,id)=>({data:{type,id}})
+          const post=async(type,relationships,attributes)=>(await api(type,{}, {type,attributes,relationships},'POST')).data
+          const patch=async(type,id,attributes,relationships)=>(await api(type+'/'+id,{}, {type,id,attributes,relationships},'PATCH')).data
+          const appPath='apps/'+app
+          const platform={'filter[platform]':'IOS'}
+          const versions=()=>read(appPath+'/appStoreVersions',{...platform,limit:100})
+          const reviews=async()=> (await read(appPath+'/reviewSubmissions',{...platform,limit:100})).filter(x=>x.attributes.state!=='COMPLETE')
+          const state=v=>v.attributes.appVersionState||v.attributes.appStoreState
+          const accepted=['WAITING_FOR_REVIEW','IN_REVIEW','ACCEPTED','PENDING_APPLE_RELEASE','PROCESSING_FOR_DISTRIBUTION','READY_FOR_DISTRIBUTION','READY_FOR_SALE']
+          const items=async(id)=>read('reviewSubmissions/'+id+'/items',{include:'appStoreVersion'})
+          function sameItem(list,id){return list.length===1&&list[0].relationships?.appStoreVersion?.data?.id===id}
+          function description(old,lang){
+            const [oldLine,line,play,rules,learn,lesson]=cfg[lang]
+            const d=old.replace(oldLine,line).replace('\n'+play+'\n','\n'+play+'\n• '+rules+'\n').replace('\n'+learn+'\n','\n'+learn+'\n• '+lesson+'\n')
+            check(d.includes(line)&&d.includes(rules)&&d.includes(lesson)&&d.length<=4000,'DESCRIPTION_'+lang)
+            return d
+          }
+          async function shots(loc){
+            const sets=await read('appStoreVersionLocalizations/'+loc.id+'/appScreenshotSets')
+            let count=0
+            for(const set of sets){
+              const list=await read('appScreenshotSets/'+set.id+'/appScreenshots',{'fields[appScreenshots]':'assetDeliveryState'})
+              if(!list.every(x=>x.attributes.assetDeliveryState?.state==='COMPLETE'))return -1
+              count+=list.length
+            }
+            return count
+          }
+          async function run(){
+            stage('identity')
+            const info=await read(appPath,{'fields[apps]':'bundleId,name'})
+            check(info.id===app&&info.attributes.bundleId==='com.sylvainrey.masame'&&info.attributes.name.startsWith('Masame'),'APP')
+            const vs=await versions(),old=vs.find(x=>x.attributes.versionString==='1.0.0')
+            let v=vs.find(x=>x.attributes.versionString===version)
+            if(v&&accepted.includes(state(v))){console.log('RESULT '+state(v));return}
+            check(old&&['READY_FOR_DISTRIBUTION','READY_FOR_SALE'].includes(state(old)),'PREVIOUS_RELEASE')
+            // App Store Connect may still report a distribution status for historical 0.x versions.
+            for(const entry of vs){
+              if(entry.id===old.id||entry.id===v?.id)continue
+              const historical=/^0[.]\d+([.]\d+)?$/.test(entry.attributes.versionString)
+              check(historical&&!['WAITING_FOR_REVIEW','IN_REVIEW','READY_FOR_REVIEW','PENDING_DEVELOPER_RELEASE'].includes(state(entry)),'OTHER_VERSION')
+            }
+            check(!v||['PREPARE_FOR_SUBMISSION','READY_FOR_REVIEW'].includes(state(v)),'EXISTING_VERSION')
+            let active=await reviews()
+            check(!active.length||(active.length===1&&v&&active[0].attributes.state==='READY_FOR_REVIEW'&&sameItem(await items(active[0].id),v.id)),'OTHER_REVIEW')
+            stage('signed-build')
+            let b
+            for(let i=0;i<36;i++){
+              let rows=await read('builds',{'filter[app]':app,'filter[version]':build,'filter[preReleaseVersion.version]':version,'filter[preReleaseVersion.platform]':'IOS'})
+              check(rows.length<=1,'BUILD_MATCH')
+              b=rows[0]
+              if(b&&b.attributes.processingState==='VALID')break
+              check(!b||b.attributes.processingState==='PROCESSING','FAILED_BUILD')
+              await wait(15000)
+            }
+            check(b&&b.attributes.processingState==='VALID'&&b.attributes.version===build&&!b.attributes.expired,'BUILD_NOT_READY')
+            check(b.attributes.usesNonExemptEncryption===false,'CHECK_ENCRYPTION')
+            console.log('CHECK valid 1.1.176')
+            stage('locales')
+            const localizations=id=>read('appStoreVersions/'+id+'/appStoreVersionLocalizations')
+            const original=await localizations(old.id)
+            const languages=original.map(x=>x.attributes.locale.split('-')[0])
+            check(languages.sort().join(',')==='en,fr','LOCALES')
+            const texts=new Map(original.map(x=>{
+              const lang=x.attributes.locale.split('-')[0]
+              return [x.attributes.locale,{description:description(x.attributes.description,lang),whatsNew:notes[lang]}]
+            }))
+            stage('version')
+            if(!v)v=await post('appStoreVersions',{app:link('apps',app),build:link('builds',b.id)},{platform:'IOS',versionString:version,releaseType:'AFTER_APPROVAL',copyright:old.attributes.copyright})
+            const base='appStoreVersions/'+v.id
+            const inspect=()=>read(base,{include:'build,appStoreVersionPhasedRelease,appStoreReviewDetail','fields[appStoreReviewDetails]':'demoAccountRequired'})
+            let detail=await inspect()
+            check(!detail.relationships.appStoreVersionPhasedRelease.data&&detail.attributes.releaseType==='AFTER_APPROVAL','RELEASE_SETTINGS')
+            const currentBuild=detail.relationships.build.data
+            check(!currentBuild||currentBuild.id===b.id,'BUILD_CONFLICT')
+            if(!currentBuild)await patch('appStoreVersions',v.id,{}, {build:link('builds',b.id)})
+            if(!active.length){
+              stage('store-text')
+              const locs=await localizations(v.id)
+              check(locs.length===2,'COPY_LOCALES')
+              for(const loc of locs){
+                const locale=loc.attributes.locale, target=texts.get(locale), prev=original.find(x=>x.attributes.locale===locale)
+                check(target&&prev&&[prev.attributes.description,target.description].includes(loc.attributes.description),'LOCAL_EDITS')
+                check(!loc.attributes.whatsNew||[prev.attributes.whatsNew,target.whatsNew].includes(loc.attributes.whatsNew),'NEW_NOTES')
+                await patch('appStoreVersionLocalizations',loc.id,target)
+              }
+              stage('review-notes')
+              const rd=detail.relationships.appStoreReviewDetail.data
+              if(rd)await patch('appStoreReviewDetails',rd.id,{notes:reviewNotes})
+              else{
+                const fields=['contactFirstName','contactLastName','contactPhone','contactEmail','demoAccountRequired']
+                const previous=await read('appStoreVersions/'+old.id+'/appStoreReviewDetail',{'fields[appStoreReviewDetails]':fields.join(',')})
+                check(previous?.attributes?.demoAccountRequired===false&&fields.slice(0,4).every(k=>previous.attributes[k]),'CONTACT')
+                const attrs=Object.fromEntries(fields.map(k=>[k,previous.attributes[k]]))
+                await post('appStoreReviewDetails',{appStoreVersion:link('appStoreVersions',v.id)},{...attrs,notes:reviewNotes})
+              }
+            }
+            stage('verify-listing')
+            const updated=await localizations(v.id)
+            check(updated.length===2,'NUMBER_LOCALES')
+            for(const l of updated){
+              const t=texts.get(l.attributes.locale)
+              check(t&&l.attributes.description===t.description&&l.attributes.whatsNew===t.whatsNew,'READBACK')
+              let count=0
+              for(let i=0;i<12;i++){count=await shots(l);if(count===6)break;await wait(10000)}
+              check(count===6,'SCREENSHOTS')
+            }
+            console.log('CHECK en fr 6 screenshots each')
+            detail=await inspect()
+            check(detail.relationships.build.data?.id===b.id&&detail.attributes.releaseType==='AFTER_APPROVAL'&&!detail.relationships.appStoreVersionPhasedRelease.data,'FINAL_BUILD')
+            stage('review-item')
+            let sub=active[0]
+            if(!sub){
+              check((await reviews()).length===0,'REVIEW_CHANGED')
+              sub=await post('reviewSubmissions',{app:link('apps',app)},{platform:'IOS'})
+              await post('reviewSubmissionItems',{reviewSubmission:link('reviewSubmissions',sub.id),appStoreVersion:link('appStoreVersions',v.id)})
+            }
+            check(sameItem(await items(sub.id),v.id),'ONLY_MASAME_110')
+            stage('submit')
+            await patch('reviewSubmissions',sub.id,{submitted:true})
+            stage('receipt')
+            for(let i=0;i<15;i++){
+              const after=await read(base),rec=await read('reviewSubmissions/'+sub.id)
+              if(accepted.includes(state(after))&&['WAITING_FOR_REVIEW','IN_REVIEW','COMPLETE','COMPLETING'].includes(rec.attributes.state)){
+                console.log('RESULT '+state(after)+' '+rec.attributes.state+' AFTER_APPROVAL 1 item')
+                return
+              }
+              await wait(4000)
+            }
+            check(false,'RECHECK_SUBMISSION')
+          }
+          try{await run()}catch{console.log('FAILED '+step);process.exitCode=1}
+          MASAME
