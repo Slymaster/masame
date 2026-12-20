@@ -52,6 +52,8 @@ Ouvre le fichier avec <kbd>⌘</kbd> + <kbd>O</kbd> ou <kbd>Ctrl</kbd> + <kbd>O<
 - **Analyser** une partie terminée. Essaie un autre coup avant de consulter la réponse et l’estimation du score de KataGo.
 - **S’entraîner** avec les [Premiers gestes](docs/guide.fr.md#premiers-gestes), puis retrouver des positions de tes parties par répétition espacée.
 
+[À essayer dans la branche 1.1](docs/release-notes/v1.1.0.md#français) · Première capture sur 5×5, règles locales et interface en quatre langues.
+
 ## Le projet
 
 [Compiler depuis les sources](docs/build.md#français) · [Contribuer](CONTRIBUTING.md#français) · [Signaler un problème](https://github.com/Slymaster/masame/issues/new) · [Vie privée](PRIVACY.md)

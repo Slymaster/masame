@@ -1,10 +1,11 @@
+import { ui } from './i18n/ui'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CatIcon } from './CatIcon'
 import { CATS, type Cat } from './classify'
 import { CAT_COLORS } from './cats'
 import type { Game } from './game'
 import { isMobile } from './platform'
-import { lang, t } from './i18n'
+import { t } from './i18n'
 import { Icon } from './Icon'
 import { controlFraction } from './workspace/pointer'
 import { RecordNotes } from './workspace/RecordNotes'
@@ -83,7 +84,7 @@ function MoveNumber({ g, floor, go }: { g: Game; floor: number; go: (i: number) 
   const [typing, edit] = useState(false)
   const field = useRef<HTMLInputElement>(null), trigger = useRef<HTMLButtonElement>(null)
   const min = g.moveNumber(floor), max = g.moveNumber(g.moves.length), n = g.moveNumber()
-  const label = lang === 'fr' ? 'Aller au coup' : 'Go to move'
+  const label = ui('Aller au coup', 'Go to move', 'Ir a la jugada', 'Ir para a jogada')
   const close = () => { edit(false); requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true })) }
   useLayoutEffect(() => { if (typing) { field.current?.focus(); field.current?.select() } }, [typing])
   if (isMobile || min === max) return <span className="mv">{t.moveOf(n, max)}</span>

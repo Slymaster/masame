@@ -1,3 +1,4 @@
+import { ui } from './i18n/ui'
 import { Seal, Watermark } from './Seal'
 import { ProgressBar } from './ProgressBar'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
@@ -15,6 +16,7 @@ import { diagram, hasMarkup, markedAt } from './workspace/markup'
 import { useKeyboardBoard } from './workspace/keyboard'
 import { applyComfort, preferences, reducedMotion } from './workspace/comfort'
 import { PracticePlan } from './today/PracticePlan'
+import { captureName, captureGoal } from './workspace/CapturePanel'
 import { lessonTitles, progress as firstStepsProgress, STEPS } from './workspace/firstSteps'
 import './workspace/atelier.css'
 import './workspace/desktop.css'
@@ -26,7 +28,8 @@ import type { Board3D, Board3DOptions, Board3DState, FallbackReason } from './bo
 import { rng } from './board/noise'
 import { adjustRank, botProfile, clampEra, clampRank, decide, DEFAULT_RANK, lessonFlags, MASTER_RANK, RANKS, stepEra, stepRank } from './bot'
 import { askFirst, confirmDiscard, openSgfFile, readDroppedSgf, savePngFile, saveSgfFile } from './files'
-import { analysisRulesLabel, canCountLocally } from './rules'
+import { RuleOptions, areaTally } from './RuleOptions'
+import { analysisRulesLabel, canCountLocally, gameRules, localRules, scoringMethod, validKomi, type LocalRules } from './rules'
 import { Game, type GameNode, type Move, type Sign, type Vertex } from './game'
 import { analyze, call, candidates, gtp, inTauri, on, type Analysis, type EngineStatus, type NetState, type Progress } from './katago'
 import { Networks } from './Networks'
@@ -115,13 +118,14 @@ interface Settings extends Appearance {
   lang: Lang; opponent: 'human' | 'ai' | 'ogs'; ogsSpeed: ogs.Speed; color: 'b' | 'w' | 'r'; myRank: string; aiRank: string; autoAdjust: boolean; botResign: boolean; delay: boolean; territory: boolean
   langChosen: boolean; panelHidden: boolean; coords: boolean; autoUpdate: boolean; updateChecked: number; autoplay: typeof AUTOPLAY[number]
   botResignMigrated: true
+  localRules: LocalRules; localKomi?: number
   handicap: number; clock: ClockSetting
   style: 'level' | 'era'; era: number; mentor: boolean // a Master of an era instead of the AI level; the mentor (v0.5 B)
 }
 const SETTINGS_KEY = 'baduk.settings'
 export function loadSettings(): Settings {
   const d: Settings = {
-    lang: 'en', opponent: 'ai', ogsSpeed: 'rapid', color: 'b', myRank: DEFAULT_RANK, aiRank: DEFAULT_RANK, autoAdjust: true, botResign: false, botResignMigrated: true, delay: true, territory: false,
+    localRules: 'japanese', lang: 'en', opponent: 'ai', ogsSpeed: 'rapid', color: 'b', myRank: DEFAULT_RANK, aiRank: DEFAULT_RANK, autoAdjust: true, botResign: false, botResignMigrated: true, delay: true, territory: false,
     renderer: '3d', camera: 'study', light: 'auto', highContrast: false, decor: 'atelier', stones: 'japonaise', ambientSound: false, depthOfField: true, opponentHand: true, goban: 'table', wood: 'kaya', langChosen: false, panelHidden: false,
     coords: true, autoUpdate: true, updateChecked: 0, autoplay: 1, handicap: 0, clock: 'off', style: 'level', era: 1850, mentor: false,
   }
@@ -129,7 +133,7 @@ export function loadSettings(): Settings {
   try { j = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') ?? {} } catch { /* private mode or garbage: defaults */ }
   const s = { ...d, ...j }
   return {
-    ...s, lang: storedLang(j), langChosen: j.langChosen === true,
+    ...s, localRules: localRules(j.localRules), localKomi: validKomi(j.localKomi) ? j.localKomi : undefined, lang: storedLang(j), langChosen: j.langChosen === true,
     opponent: (['human', 'ai', 'ogs'] as const).includes(s.opponent) && !(isMobile && s.opponent === 'ogs') ? s.opponent : 'ai', // OGS on phones: v1.1
     ogsSpeed: (['blitz', 'rapid', 'live', 'correspondence'] as const).includes(s.ogsSpeed) ? s.ogsSpeed : 'rapid', myRank: clampRank(s.myRank), aiRank: clampRank(s.aiRank),
     renderer: j.renderer === '2d' || j.renderer === '3d' ? j.renderer : webgl2() ? '3d' : '2d',
@@ -280,7 +284,6 @@ export function App() {
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings(s => ({ ...s, [k]: v }))
   const [comfort, setComfort] = useState(preferences)
   const [silent, setSilent] = useState(false)
-  const fr = settings.lang === 'fr'
   useLayoutEffect(() => { applyComfort(comfort) }, [comfort])
   const coords = settings.coords
   const toggleCoords = () => setSettings(s => ({ ...s, coords: !s.coords }))
@@ -332,7 +335,7 @@ export function App() {
   const [atelierBack, setAtelierBack] = useState(false)
   const [finding, setFinding] = useState(false)
   const [settingsTarget, setSettingsTarget] = useState<'updates' | 'profile' | 'layout' | null>(null)
-  const findLabel = (fr ? 'Aller à…' : 'Go to…') + ' · ' + shortcut('K')
+  const findLabel = (ui('Aller à…', 'Go to…', 'Ir a…', 'Ir para…')) + ' · ' + shortcut('K')
   const [sheet, setSheet] = useState<'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
   const previewing = sheet === 'atelier'
   // Commit the new layout on closing Settings, so the controls don't jump across the screen during selection.
@@ -793,6 +796,7 @@ export function App() {
     const from = o.from && { setup: o.from.info.setup, firstSign: o.from.info.firstSign }
     if (o.from) { size = o.from.info.size; o.handicap = 0; ed.close() }
     resize(size)
+    const rules = (h: number) => gameRules(settings.localRules, h, settings.localKomi)
     let g: Game
     if ((settings.opponent === 'ai' || o.ritual) && canPlayAI) {
       const h = o.handicap ?? settings.handicap // with a handicap the player takes Black, White plays first
@@ -800,11 +804,11 @@ export function App() {
       const b = { sign: -me as Sign, rank: o.rank ?? settings.aiRank, ...o.ritual && { ritual: true as const },
         ...!o.ritual && settings.style === 'era' && { era: settings.era, rank: MASTER_RANK }, ...!o.ritual && settings.mentor && canAnalyze && { mentor: true as const } }
       const name = botName(b)
-      g = new Game({ size, playerBlack: me === 1 ? '' : name, playerWhite: me === 1 ? name : '', ...from,
-        ...h > 0 && { komi: 0.5, setup: { black: handicapStones(size, h), white: [] }, firstSign: -1 as Sign } })
+      g = new Game({ size, ...rules(h), playerBlack: me === 1 ? '' : name, playerWhite: me === 1 ? name : '', ...from,
+        ...h > 0 && { setup: { black: handicapStones(size, h), white: [] }, firstSign: -1 as Sign } })
       if (h > 0) g.root.data.HA = [String(h)]
       start(local(g), b)
-    } else start(g = local(new Game({ size, ...from })), null)
+    } else start(g = local(new Game({ size, ...rules(0), ...from })), null)
     if (settings.clock !== 'off') { Object.assign(g.root.data, sgfTime(CLOCKS[settings.clock])); setClock(startClock(CLOCKS[settings.clock])) }
   }
   // from: an OGS game imported (kept in the library), or a game of the library (an unfinished local one is played again)
@@ -1065,7 +1069,8 @@ export function App() {
     const id = setTimeout(() => loseOnTime(s), flagAt(clock)! - Date.now())
     return () => clearTimeout(id)
   }, [clock, result]) // eslint-disable-line react-hooks/exhaustive-deps
-  const final = countingNow && score(game.board.signMap, countingNow.dead, { black: game.board.getCaptures(1), white: game.board.getCaptures(-1) }, game.info.komi, countingNow.own)
+  const method = scoringMethod(game.info.rules, Number(game.root.data.HA?.[0]))
+  const final = countingNow && score(game.board.signMap, countingNow.dead, { black: game.board.getCaptures(1), white: game.board.getCaptures(-1) }, game.info.komi, countingNow.own, method)
   const validate = () => {
     if (!final || result) return
     finish(d => d.score(final.lead), bot && final.lead !== 0 ? (final.lead > 0) === (bot.sign === 1) : null, scoreResult(final.lead))
@@ -1191,7 +1196,7 @@ export function App() {
   }, [botTurn, ver, game, botRetry, settings.botResign]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Two passes: counting. KataGo's ownership suggests the dead stones (without an engine, none are suggested);
-  // the player corrects them, then validates a Japanese count (territory + prisoners + komi).
+  // the player corrects them, then validates the score under the game’s own rules.
   useEffect(() => {
     if (assistanceBlocked || !game.ended || !atEnd || result || counting || online || recorded || externalCount) return // OGS counts its own games; a game with its result is not counted again
     let live = true
@@ -1487,7 +1492,7 @@ export function App() {
 
   const { size, komi, playerBlack, playerWhite } = game.info
   const boardInfo: { size: number; komi: number; rules?: string } = tr.info ?? game.info
-  const boardCaption = online && !review && !tr.info ? t.ogsBoard(size, komi, pick(t.rules, online.rules) ?? online.rules)
+  const boardCaption = ws.capturing ? '5×5 · ' + captureName() : online && !review && !tr.info ? t.ogsBoard(size, komi, pick(t.rules, online.rules) ?? online.rules)
     : [!tr.open && endgamePractice && t.endgamePractice, t.board(boardInfo.size, boardInfo.komi, analysisRulesLabel(boardInfo.rules, t))].filter(Boolean).join(' · ')
   const played = jm && game.moves[judgedAt]
   // KataGo's line, cut at its first move on an occupied or repeated point (a capture or ko replay would hide a real stone);
@@ -1650,9 +1655,12 @@ export function App() {
   // the count, shown while counting and, once validated, at every cursor position (scored on the final board)
   const end = game.boards.at(-1)!
   const count = counting?.game === game && (countingOpen || (!!re && !resignation && !timeout))
-    ? score(end.signMap, counting.dead, { black: end.getCaptures(1), white: end.getCaptures(-1) }, komi, counting.own) : null
+    ? score(end.signMap, counting.dead, { black: end.getCaptures(1), white: end.getCaptures(-1) }, komi, counting.own, method) : null
   const sideOf = (s: Sign) => count ? s === 1 ? count.black : count.white : null
-  const tallyOf = (s: Sign) => { const c = sideOf(s)!; return t.tally(c.territory, c.prisoners, s === -1 ? komi : undefined) }
+  const tallyOf = (s: Sign) => {
+    const c = sideOf(s)!, extra = s === -1 ? komi : undefined
+    return method.area ? areaTally(c, extra, s === -1 ? method.bonus : 0) : t.tally(c.territory, c.prisoners, extra)
+  }
   // counting: points over the tally; counted: "wins" over points and tally; a draw: the points alone
   const subOf = (s: Sign) => !count || re === '0' ? null : countingOpen ? tallyOf(s) : `${t.points(sideOf(s)!.total)} · ${tallyOf(s)}`
   const stateOf = (s: Sign) => count && (countingOpen || re === '0') ? t.points(sideOf(s)!.total)
@@ -1688,17 +1696,22 @@ export function App() {
   const closeAtelier = () => setSheet(atelierBack ? 'settings' : null)
   const enterSilence = () => { closeSheet(); setHeld(false); setSilent(true) }
   // Apprendre: one row per deck, then Progrès's sections; a new activity appends its own (see Panel above)
-  const reachedStep = isMobile ? 0 : firstStepsProgress()
+  const reachedStep = firstStepsProgress()
   const decks: DeckRow[] = [
-    ...isMobile ? [] : [{ key: 'guide', introductory: reachedStep < STEPS, disabled: workLocked, name: fr ? 'Premiers gestes' : 'First steps',
-      phrase: reachedStep ? t.learnHome.resume(lessonTitles(fr)[reachedStep]) : fr ? 'Six gestes et une partie guidée sur 9 × 9.' : 'Six steps and a guided game on 9 × 9.',
-      counts: null, off: workLocked ? (fr ? 'Après la partie' : 'After the game') : reachedStep + ' / ' + STEPS,
-      open: () => { if (!workLocked) { closeSheet(); ws.start('guide') } } }],
+    { key: 'guide', introductory: reachedStep < STEPS, disabled: workLocked, name: ui('Premiers gestes', 'First steps', 'Primeros pasos', 'Primeiros passos'),
+      phrase: reachedStep ? t.learnHome.resume(lessonTitles(settings.lang)[reachedStep]) : ui('Six gestes et une partie guidée sur 9 × 9.',
+        'Six steps and a guided game on 9 × 9.',
+        'Seis lecciones y una partida guiada de 9 × 9.',
+        'Seis lições e uma partida guiada em 9 × 9.'),
+      counts: null, off: workLocked ? (ui('Après la partie', 'After the game', 'Después de la partida', 'Após a partida')) : reachedStep + ' / ' + STEPS,
+      open: () => { if (!workLocked) { closeSheet(); ws.start('guide') } } },
     { key: 'exercises', hasHistory: ex.hasFind, name: isMobile ? t.decks.exercises : t.learnHome.exercises, phrase: t.deckPhrases.exercises, counts: ex.counts, off: canAnalyze ? undefined : t.tdOff.exercises,
       open: () => { closeSheet(); ex.start({}) } },
     { key: 'tsumego', hasHistory: ex.hasLife, name: isMobile ? t.tsDeck : t.learnHome.tsumego, phrase: t.tsPhrase, counts: ex.tsCounts, off: canAnalyze ? undefined : t.tdOff.exercises, open: () => { closeSheet(); ex.tsumego() } },
     // the counter's place shows the counting error, the same figure as Progrès
     { key: 'count', name: t.countDeck, phrase: !ct.available ? t.learnHome.learnCount : isMobile ? t.countPhrase : t.learnHome.reviewed, counts: null, off: ct.median === null ? undefined : t.countFigure(ct.median), open: () => { closeSheet(); setPanel('count') } },
+    { key: 'capture', disabled: workLocked, name: captureName(), phrase: captureGoal(), counts: null,
+      open: () => { if (!workLocked) { closeSheet(); ws.practice() } } },
     { key: 'joseki', name: t.decks.joseki, phrase: t.deckPhrases.joseki, counts: jt.counts ?? null, open: () => { closeSheet(); setPanel('joseki') } },
     { key: 'fuseki', name: t.decks.fuseki, phrase: t.deckPhrases.fuseki, counts: ft.counts ?? null, open: () => { closeSheet(); setPanel('fuseki') } },
     { key: 'classics', name: t.clDeck, phrase: t.clDeckPhrase, counts: null, off: canAnalyze ? cl.deckLine : t.tdOff.exercises, open: () => { closeSheet(); cl.openList() } },
@@ -1737,6 +1750,7 @@ export function App() {
     if (!workLocked && !review && !panel) {
       available.today = openLearn
       available.guide = () => ws.start('guide')
+      available.capture = ws.practice
       available.journal = () => { storeTab('progress'); door('learn') }
     }
     if (!workLocked && !review && !ws.busy && (!panel || panel === 'study' || panel === 'compare')) {
@@ -1759,7 +1773,7 @@ export function App() {
   const invitation = welcome && desktopSetup && (firstPlay || settings.opponent === 'ai') && settings.opponent !== 'ogs' && (!canPlayAI || justPrepared)
   const startHere = invitation && <PlaySetup nets={nets} progress={progress} ready={canPlayAI}
     first={{
-      lesson: reachedStep ? lessonTitles(fr)[reachedStep] : null, learn: () => ws.start('guide'),
+      lesson: reachedStep ? lessonTitles(settings.lang)[reachedStep] : null, learn: () => ws.start('guide'),
       local: e => { set('opponent', 'human'); openSheet('game')(e) },
     }}
     open={e => {
@@ -1772,10 +1786,13 @@ export function App() {
     desktopSetup ? <PlaySetup nets={nets} progress={progress} ready={false}
       open={() => { netsFrom.current = 'game'; setSheet('nets') }} />
     : <div className="cta">
-      {!isMobile && sheet !== 'game' && welcome && <button className="first-route" onClick={() => ws.start('guide')}>
-        <Icon name="book" /><span><b>{fr ? 'Premiers gestes' : 'First steps'}</b>
-          <small>{reachedStep ? t.learnHome.resume(lessonTitles(fr)[reachedStep])
-            : fr ? 'Apprendre sur un 9 × 9 hors ligne' : 'Learn offline on a 9 × 9 board'}</small></span><Icon name="chevron-right" />
+      {sheet !== 'game' && welcome && <button className="first-route" onClick={() => ws.start('guide')}>
+        <Icon name="book" /><span><b>{ui('Premiers gestes', 'First steps', 'Primeros pasos', 'Primeiros passos')}</b>
+          <small>{reachedStep ? t.learnHome.resume(lessonTitles(settings.lang)[reachedStep])
+            : ui('Apprendre sur un 9 × 9 hors ligne',
+              'Learn offline on a 9 × 9 board',
+              'Aprende sin conexión en un tablero de 9 × 9',
+              'Aprenda offline em um tabuleiro de 9 × 9')}</small></span><Icon name="chevron-right" />
       </button>}
       <p>{!inTauri() ? t.aiOnlyInApp : t.aiNeeds(humanNet?.complete ? null : t.mb(HUMAN_BYTES), !canAnalyze, isMobile ? t.mb(PHONE_NET_BYTES) : undefined)}</p>
       {inTauri() && <button className="btn" onClick={openSheet('nets')}>{t.openNetworks}</button>}
@@ -1856,7 +1873,8 @@ export function App() {
                   const hint = d === 'settings' ? alert : doorHints[d], name = key && !isMobile ? `${t.doors[d]} (${key})` : t.doors[d], label = hint ? `${name} · ${hint}` : name
                   const on = sheet === s || s === 'settings' && sheet === 'atelier'
                   return <button key={d} className="door" onClick={on ? closeSheet : openSheet(s)} aria-label={label} title={label} aria-current={on || undefined}>
-                    <Icon name={icon} /><span aria-hidden="true">{t.doors[d]}</span>{hint && <i className="dot" />}</button>
+                    <Icon name={icon} /><span aria-hidden="true">{isMobile && settings.lang === 'pt'
+                      ? d === 'games' ? 'Partidas' : d === 'settings' ? 'Ajustes' : t.doors[d] : t.doors[d]}</span>{hint && <i className="dot" />}</button>
                 })}
               </nav>
             </>}
@@ -1912,7 +1930,7 @@ export function App() {
                     </>}
                   </> : m && <>
                     <p className="state">{t.moment(review.k + 1, review.moments!.length, game.moveNumber(m.at) + 1, m.loss)}</p>
-                    {!isMobile && !workLocked && <button className="link lesson-compare" disabled={thinking} onClick={() => compareBefore(m.at)}>{fr ? 'Comparer deux coups à ce moment' : 'Compare two moves here'}</button>}
+                    {!isMobile && !workLocked && <button className="link lesson-compare" disabled={thinking} onClick={() => compareBefore(m.at)}>{ui('Comparer deux coups à ce moment', 'Compare two moves here', 'Comparar dos jugadas aquí', 'Comparar duas jogadas aqui')}</button>}
                     {!isMobile && review.moments!.length > 3 ? (
                       <select className="course-choose" value={review.k} aria-label={t.moments}
                         onChange={e => openMoment(Number(e.target.value), 'try')}>
@@ -2013,6 +2031,9 @@ export function App() {
                   onChallenge={challengePlayer} onAccept={accept} onCancelChallenge={cancelSent} onWatch={id => { closeSheet(); resume(id) }} onOpenLink={openLink}
                   onSignedIn={() => { if (online && online.me === 0) follow(online.id) }} />
               ) : <>
+              <RuleOptions rules={settings.localRules} komi={settings.localKomi}
+                handicap={settings.opponent === 'ai' && !fromPos ? settings.handicap : 0}
+                select={r => set('localRules', r)} adjust={k => set('localKomi', k)} />
               {settings.opponent === 'ai' && (canPlayAI ? <>
                 <Seg label={t.yourColor} value={!fixedPosition && settings.handicap ? 'b' : settings.color} options={[['b', t.black], ['w', t.white], ['r', t.random]]} set={v => set('color', v)}
                   disabled={!fixedPosition && !!settings.handicap} title={!fixedPosition && settings.handicap ? t.handicapBlack : undefined} />
@@ -2059,9 +2080,15 @@ export function App() {
       {previewing && (
         <Sheet preview title={t.atelier} onClose={closeAtelier} opener={opener.current}
           heading={<button className="enter-silence" onClick={enterSilence} disabled={!restAllowed}
-            title={restAllowed ? (fr ? 'Échap ou double-clic pour revenir' : 'Escape or double-click to return') :
-              (fr ? 'Disponible en dehors d’une partie active ou d’une étude' : 'Available outside an active game or study')}>
-            {fr ? 'Sans interface' : 'Hide controls'} <kbd>Q</kbd>
+            title={restAllowed ? (ui('Échap ou double-clic pour revenir',
+              'Escape or double-click to return',
+              'Esc o doble clic para volver',
+              'Esc ou clique duas vezes para voltar')) :
+              (ui('Disponible en dehors d’une partie active ou d’une étude',
+                'Available outside an active game or study',
+                'Disponible fuera de partidas activas o estudios',
+                'Disponível fora de partidas em curso ou estudos'))}>
+            {ui('Sans interface', 'Hide controls', 'Ocultar controles', 'Ocultar controles')} <kbd>Q</kbd>
           </button>}>
           <Atelier look={look} apply={applyLook} previewSun={previewSun} reset={resetCamera} pose={cameraPose} locked={toEarn}
             autoDecor={inClassic ? autoClassic : autoGame}
@@ -2077,7 +2104,7 @@ export function App() {
             : netsFrom.current === 'settings' ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
           page={settingsPage}
           heading={!isMobile && <Seg label={t.settings} value={settingsPage} set={setSettingsPage}
-            options={[['general', fr ? 'Général' : 'General'], ['data', fr ? 'Moteur et profil' : 'Engine and profile'], ['help', fr ? 'Aide' : 'Help']]} />}>
+            options={[['general', ui('Général', 'General', 'General', 'Geral')], ['data', ui('Moteur et profil', 'Engine and profile', 'Motor y perfil', 'Motor e perfil')], ['help', ui('Aide', 'Help', 'Ayuda', 'Ajuda')]]} />}>
           {(isMobile || settingsPage === 'general') && <>
             {!isMobile && <button className="studio-entry" onClick={openSheet('atelier')} data-studio>
               <img alt="" src={renderer === '3d' ? thumb('decor', decor) : thumb('stones', stonesOn)} />
@@ -2099,27 +2126,27 @@ export function App() {
             </section>
 
             {!isMobile && <section>
-              <div className="lab"><span>{fr ? 'Confort de lecture' : 'Reading comfort'}</span><span /></div>
-              <div className="row panel-position"><span>{fr ? 'Panneau' : 'Panel'}</span>
-                <Seg label={fr ? 'Position du panneau' : 'Panel position'} value={comfort.panelLeft ? 'left' : 'right'}
-                  options={[['left', fr ? 'À gauche' : 'Left'], ['right', fr ? 'À droite' : 'Right']]}
+              <div className="lab"><span>{ui('Confort de lecture', 'Reading comfort', 'Lectura', 'Conforto de leitura')}</span><span /></div>
+              <div className="row panel-position"><span>{ui('Panneau', 'Panel', 'Panel', 'Painel')}</span>
+                <Seg label={ui('Position du panneau', 'Panel position', 'Posición del panel', 'Posição do painel')} value={comfort.panelLeft ? 'left' : 'right'}
+                  options={[['left', ui('À gauche', 'Left', 'Izquierda', 'Esquerda')], ['right', ui('À droite', 'Right', 'Derecha', 'Direita')]]}
                   icon={side => <span aria-hidden="true" className={`panel-print ${side}`} />}
                   set={side => setComfort({ ...comfort, panelLeft: side === 'left' })} />
               </div>
-              <div className="row"><span>{fr ? 'Échelle' : 'Scale'}</span>
-                <Seg label={fr ? 'Échelle' : 'Scale'} value={comfort.zoom} options={[100, 110, 125, 150].map(v => [v, v + '%'])}
+              <div className="row"><span>{ui('Échelle', 'Scale', 'Escala', 'Escala')}</span>
+                <Seg label={ui('Échelle', 'Scale', 'Escala', 'Escala')} value={comfort.zoom} options={[100, 110, 125, 150].map(v => [v, v + '%'])}
                   set={zoom => setComfort({ ...comfort, zoom })} />
               </div>
-              <Switch label={fr ? 'Renforcer le contraste' : 'Increase contrast'} on={comfort.contrast} toggle={() => setComfort({ ...comfort, contrast: !comfort.contrast })} />
-              <Switch label={fr ? 'Réduire les animations' : 'Reduce motion'} on={comfort.still} toggle={() => setComfort({ ...comfort, still: !comfort.still })} />
+              <Switch label={ui('Renforcer le contraste', 'Increase contrast', 'Aumentar el contraste', 'Aumentar o contraste')} on={comfort.contrast} toggle={() => setComfort({ ...comfort, contrast: !comfort.contrast })} />
+              <Switch label={ui('Réduire les animations', 'Reduce motion', 'Reducir el movimiento', 'Reduzir movimento')} on={comfort.still} toggle={() => setComfort({ ...comfort, still: !comfort.still })} />
             </section>}
             {!isMobile && <section><StudioControls thinking={thinking || ws.busy} /></section>}
             <section>
               <div className="lab"><span>{t.appSection}</span><span /></div>
               {!isMac && !isMobile && inTauri() && <Switch label={t.fullscreen} k="F11" on={fullscreen} toggle={() => setFullscreen(!fullscreen)} />}
-              <div className="row" style={{ cursor: 'default', gap: 16 }}>
+              <div className="field language-picker">
                 <span>{t.language}</span>
-                <Seg label={t.language} value={settings.lang} options={[['fr', 'Français'], ['en', 'English']]} set={v => { setLang(v); setSettings(s => ({ ...s, lang: v, langChosen: true })) }} />
+                <Seg label={t.language} value={settings.lang} options={[['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português']]} set={v => { setLang(v); setSettings(s => ({ ...s, lang: v, langChosen: true })) }} />
               </div>
             </section>
           </>}
@@ -2152,7 +2179,7 @@ export function App() {
 
       {sheet === 'learn' && (
         <LearnSheet onClose={closeSheet} opener={opener.current} games={() => setSheet('games')}
-          today={activities => isMobile ? <>{td.body}{activities}</> : <PracticePlan blocked={assistanceBlocked || !!review} canAnalyze={canAnalyze}
+          today={activities => isMobile ? (reachedStep < STEPS ? <>{activities}{td.body}</> : <>{td.body}{activities}</>) : <PracticePlan blocked={assistanceBlocked || !!review} canAnalyze={canAnalyze}
           deck={ex.deck} launch={keys => { setSheet(null); ex.start({ only: null, keys }) }} opening={opening === 'fuseki' ? practiseFuseki : practiseJoseki}
           count={() => { setSheet(null); setPanel('count') }} guidedCount={!ct.available}
           game={canPlayAI ? () => { setSheet(null); setPanel(null); void newGame(9, { rank: settings.myRank, handicap: 0, ritual: true }) } : undefined} ritual={td.body}>{activities}</PracticePlan>} decks={decks} blocked={assistanceBlocked || !!review} progress={progressSections} />

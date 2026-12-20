@@ -2,12 +2,14 @@
 // dictionary on their next read. App keeps the language in its settings state, so a switch re-renders the whole UI.
 import { en, type Dict } from './en'
 import { pseudoDictionary } from './pseudo'
+import { es } from './es'
+import { pt } from './pt'
 import { fr } from './fr'
 
-export type Lang = 'fr' | 'en'
+export type Lang = 'fr' | 'en' | 'es' | 'pt'
 export type { Dict }
-export const dicts: Record<Lang, Dict> = { fr, en }
-export const isLang = (x: unknown): x is Lang => x === 'fr' || x === 'en'
+export const dicts: Record<Lang, Dict> = { fr, en, es, pt }
+export const isLang = (x: unknown): x is Lang => typeof x === 'string' && Object.hasOwn(dicts, x)
 /** English unless the user picked a language in the UI. Older settings stored the OS language without `langChosen`:
  *  those reset to English once. */
 export const storedLang = (s: { lang?: unknown; langChosen?: unknown }): Lang => (s.langChosen === true && isLang(s.lang) ? s.lang : 'en')
@@ -21,7 +23,7 @@ export function setLang(l: Lang) {
   if (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('pseudo') === '1') {
     t = pseudoDictionary(t)
   }
-  if (typeof document !== 'undefined') document.documentElement.lang = l
+  if (typeof document !== 'undefined') document.documentElement.lang = l === 'pt' ? 'pt-BR' : l === 'es' ? 'es-419' : l
 }
 setLang(lang)
 

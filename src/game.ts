@@ -1,3 +1,4 @@
+import { preset } from './rules'
 import GoBoard, { type Sign, type Vertex } from '@sabaki/go-board'
 
 export type { Sign, Vertex }
@@ -27,7 +28,7 @@ export interface GameInfo {
   result?: string
 }
 
-export type PlayResult = 'ok' | 'occupied' | 'suicide' | 'ko' | 'ended'
+export type PlayResult = 'ok' | 'occupied' | 'suicide' | 'ko' | 'superko' | 'ended'
 
 const RULE_ERRORS: Record<string, PlayResult> = {
   'Overwrite prevented': 'occupied',
@@ -113,6 +114,19 @@ export class Game {
     return null
   }
 
+  /** Situational superko under AGA rules. Passes are always allowed. Only
+   * compare with the current line, back to the most recent setup position. */
+  private repeats(next: GoBoard) {
+    if (preset(this.info.rules) !== 'aga') return false
+    for (let i = this.cursor; i >= 0; i--) {
+      const turn = i ? -this.moves[i - 1].sign : this.info.firstSign
+      if (turn === -this.toPlay && this.boards[i].signMap.every((row, y) =>
+        row.every((stone, x) => stone === next.signMap[y][x]))) return true
+      if (this.nodes[i].stones || this.nodes[i].data.PL) break
+    }
+    return false
+  }
+
   play(vertex: Vertex | null): PlayResult {
     if (this.ended) return 'ended'
     const sign = this.toPlay
@@ -120,6 +134,7 @@ export class Game {
     if (vertex) {
       try {
         next = this.board.makeMove(sign, vertex, { preventOverwrite: true, preventSuicide: true, preventKo: true })
+        if (this.repeats(next)) return 'superko'
       } catch (e) {
         const r = RULE_ERRORS[(e as Error).message]
         if (r) return r
@@ -142,8 +157,8 @@ export class Game {
 
   isLegal(vertex: Vertex): boolean {
     try {
-      this.board.makeMove(this.toPlay, vertex, { preventOverwrite: true, preventSuicide: true, preventKo: true })
-      return true
+      const next = this.board.makeMove(this.toPlay, vertex, { preventOverwrite: true, preventSuicide: true, preventKo: true })
+      return !this.repeats(next)
     } catch {
       return false
     }

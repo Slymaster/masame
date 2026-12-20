@@ -1,3 +1,4 @@
+import { ui } from '../i18n/ui'
 import type { GameNode, Vertex } from '../game'
 
 // FF[4] node markup. Keep unknown properties, invalid values and untouched rectangles verbatim.
@@ -18,11 +19,16 @@ export interface Diagram {
   group?: { stones: Vertex[]; liberties: Vertex[] }
 }
 const names = {
-  TR: ['Triangle', 'Triangle'], CR: ['Cercle', 'Circle'], SQ: ['Carré', 'Square'], MA: ['Croix', 'Cross'],
-  LB: ['Lettre ou nombre', 'Letter or number'], AR: ['Flèche', 'Arrow'], LN: ['Trait', 'Line'], erase: ['Gomme', 'Eraser'],
-  SL: ['Point sélectionné', 'Selected point'],
+  TR: ['Triangle', 'Triangle', 'Triángulo', 'Triângulo'], CR: ['Cercle', 'Circle', 'Círculo', 'Círculo'],
+  SQ: ['Carré', 'Square', 'Cuadrado', 'Quadrado'], MA: ['Croix', 'Cross', 'Cruz', 'Cruz'],
+  LB: ['Lettre ou nombre', 'Letter or number', 'Letra o número', 'Letra ou número'], AR: ['Flèche', 'Arrow', 'Flecha', 'Seta'],
+  LN: ['Trait', 'Line', 'Línea', 'Linha'], erase: ['Gomme', 'Eraser', 'Borrador', 'Borracha'],
+  SL: ['Point sélectionné', 'Selected point', 'Punto seleccionado', 'Ponto selecionado'],
+} as const
+export const markName = (tool: Tool) => {
+  const [fr, en, es, pt] = names[tool]
+  return ui(fr, en, es, pt)
 }
-export const markName = (tool: Tool, fr: boolean) => names[tool][fr ? 0 : 1]
 
 type Properties = GameNode['data']
 type Rect = [Vertex, Vertex]

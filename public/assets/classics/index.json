@@ -9,11 +9,15 @@
   "moves": 241,
   "title": {
    "fr": "Dosaku et le visiteur de Ryukyu",
-   "en": "Dosaku and the visitor from Ryukyu"
+   "en": "Dosaku and the visitor from Ryukyu",
+   "es": "Dosaku y el visitante de Ryukyu",
+   "pt": "Dosaku e o visitante de Ryukyu"
   },
   "context": {
    "fr": "Venu des îles Ryukyu, Peichin Hamahika reçoit quatre pierres du Meijin et perd de quatorze points.",
-   "en": "Visiting from the Ryukyu Islands, Peichin Hamahika takes four stones from the Meijin and loses by fourteen points."
+   "en": "Visiting from the Ryukyu Islands, Peichin Hamahika takes four stones from the Meijin and loses by fourteen points.",
+   "es": "Peichin Hamahika llega de las islas Ryukyu. El Meijin le da cuatro piedras de ventaja y lo vence por catorce puntos.",
+   "pt": "Vindo das ilhas Ryukyu, Peichin Hamahika recebe quatro pedras de vantagem do Meijin e perde por quatorze pontos."
   }
  },
  {
@@ -26,11 +30,15 @@
   "moves": 277,
   "title": {
    "fr": "Le chef-d’œuvre de Dosaku",
-   "en": "Dosaku’s masterpiece"
+   "en": "Dosaku’s masterpiece",
+   "es": "La obra maestra de Dosaku",
+   "pt": "A obra-prima de Dosaku"
   },
   "context": {
    "fr": "Avec deux pierres, Shunchi joue un milieu de partie superbe ; Dosaku reprend presque tout et ne perd que d’un point.",
-   "en": "With two stones, Shunchi plays a superb middle game; Dosaku wins nearly all of it back and loses by a single point."
+   "en": "With two stones, Shunchi plays a superb middle game; Dosaku wins nearly all of it back and loses by a single point.",
+   "es": "Con dos piedras de ventaja, Shunchi se luce en el medio juego. Dosaku recupera casi todo lo perdido y cae por un solo punto.",
+   "pt": "Com duas pedras de vantagem, Shunchi brilha no meio de jogo. Dosaku recupera quase tudo o que perdeu e é derrotado por apenas um ponto."
   }
  },
  {
@@ -43,11 +51,15 @@
   "moves": 281,
   "title": {
    "fr": "Le tesuji de fin de partie de Dochi",
-   "en": "Dochi’s endgame tesuji"
+   "en": "Dochi’s endgame tesuji",
+   "es": "El tesuji de Dochi en el final",
+   "pt": "O tesuji de Dochi no fim de jogo"
   },
   "context": {
    "fr": "Partie du château : en fin de partie, un tesuji inattendu rapporte deux points à Dochi, qui gagne d’un point.",
-   "en": "A castle game: late in the endgame an unexpected tesuji earns Dochi two points, and he wins by one."
+   "en": "A castle game: late in the endgame an unexpected tesuji earns Dochi two points, and he wins by one.",
+   "es": "En las últimas jugadas de esta partida de castillo, un tesuji inesperado le da dos puntos a Dochi, que gana por uno.",
+   "pt": "Nas últimas jogadas desta partida de castelo, um tesuji inesperado rende dois pontos a Dochi, que vence por um."
   }
  },
  {
@@ -60,11 +72,15 @@
   "moves": 184,
   "title": {
    "fr": "Senkaku joue l’influence",
-   "en": "Senkaku plays for influence"
+   "en": "Senkaku plays for influence",
+   "es": "Senkaku apuesta por la influencia",
+   "pt": "Senkaku aposta na influência"
   },
   "context": {
    "fr": "Senkaku, avec Blanc, construit de l’influence plutôt que du territoire, puis renverse la partie dans le combat.",
-   "en": "Playing White, Senkaku builds influence rather than territory, then turns the game around in the fighting."
+   "en": "Playing White, Senkaku builds influence rather than territory, then turns the game around in the fighting.",
+   "es": "Con blancas, Senkaku da prioridad a la influencia sobre el territorio y le da la vuelta a la partida en la lucha.",
+   "pt": "De brancas, Senkaku prioriza a influência sobre o território e vira a partida durante a luta."
   }
  },
  {
@@ -77,11 +93,15 @@
   "moves": 155,
   "title": {
    "fr": "Genjo contre Chitoku",
-   "en": "Genjo against Chitoku"
+   "en": "Genjo against Chitoku",
+   "es": "Genjo contra Chitoku",
+   "pt": "Genjo contra Chitoku"
   },
   "context": {
    "fr": "Genjo et Chitoku furent les grands rivaux de leur génération ; ici, Chitoku, avec Noir, pousse Genjo à l’abandon.",
-   "en": "Genjo and Chitoku were the great rivals of their generation; here Chitoku, with Black, forces Genjo to resign."
+   "en": "Genjo and Chitoku were the great rivals of their generation; here Chitoku, with Black, forces Genjo to resign.",
+   "es": "Genjo y Chitoku fueron los grandes rivales de su generación. Aquí, Chitoku juega con negras y obliga a Genjo a rendirse.",
+   "pt": "Genjo e Chitoku foram os grandes rivais de sua geração. Nesta partida, Chitoku joga de pretas e força Genjo a desistir."
   }
  },
  {
@@ -94,11 +114,15 @@
   "moves": 223,
   "title": {
    "fr": "Le chef-d’œuvre du jeune Gennan",
-   "en": "Young Gennan’s masterpiece"
+   "en": "Young Gennan’s masterpiece",
+   "es": "La obra maestra del joven Gennan",
+   "pt": "A obra-prima do jovem Gennan"
   },
   "context": {
    "fr": "Encore appelé Hattori Rittetsu, le futur Gennan Inseki bat de quatre points Jowa, son rival de toujours.",
-   "en": "Still named Hattori Rittetsu, the future Gennan Inseki beats Jowa, his lifelong rival, by four points."
+   "en": "Still named Hattori Rittetsu, the future Gennan Inseki beats Jowa, his lifelong rival, by four points.",
+   "es": "El futuro Gennan Inseki, que aún se llama Hattori Rittetsu, vence por cuatro puntos a Jowa, su rival de toda la vida.",
+   "pt": "Ainda com o nome de Hattori Rittetsu, o futuro Gennan Inseki vence Jowa, seu rival de toda a vida, por quatro pontos."
   }
  },
  {
@@ -111,11 +135,15 @@
   "moves": 259,
   "title": {
    "fr": "La plus belle partie d’Edo",
-   "en": "The finest game of the Edo period"
+   "en": "The finest game of the Edo period",
+   "es": "La mejor partida del período Edo",
+   "pt": "A melhor partida do período Edo"
   },
   "context": {
    "fr": "Chitoku, avec Blanc, cède du terrain pour attaquer plus tard ; Jowa garde l’avantage du premier coup et gagne de deux points.",
-   "en": "Chitoku, with White, gives up ground to attack later; Jowa keeps the edge of moving first and wins by two points."
+   "en": "Chitoku, with White, gives up ground to attack later; Jowa keeps the edge of moving first and wins by two points.",
+   "es": "Chitoku, con blancas, cede terreno para atacar más adelante. Jowa conserva la ventaja del primer turno y gana por dos puntos.",
+   "pt": "De brancas, Chitoku cede terreno para atacar mais tarde. Jowa mantém a vantagem de jogar primeiro e vence por dois pontos."
   }
  },
  {
@@ -128,11 +156,15 @@
   "moves": 246,
   "title": {
    "fr": "La partie du sang craché",
-   "en": "The blood-vomiting game"
+   "en": "The blood-vomiting game",
+   "es": "La partida del vómito de sangre",
+   "pt": "A partida do vômito de sangue"
   },
   "context": {
    "fr": "Une variante secrète de l’école Inoue donne l’avance à Intetsu, mais trois coups brillants de Jowa renversent la partie ; Intetsu meurt peu après.",
-   "en": "A secret variation of the Inoue house puts Intetsu ahead, but three brilliant moves by Jowa turn the game; Intetsu dies soon after."
+   "en": "A secret variation of the Inoue house puts Intetsu ahead, but three brilliant moves by Jowa turn the game; Intetsu dies soon after.",
+   "es": "Una variante secreta de la casa Inoue pone a Intetsu en ventaja, pero tres jugadas brillantes de Jowa cambian el rumbo de la partida. Intetsu muere poco después.",
+   "pt": "Uma variante secreta da casa Inoue dá a vantagem a Intetsu, mas três jogadas brilhantes de Jowa viram a partida. Intetsu morre pouco depois."
   }
  },
  {
@@ -145,11 +177,15 @@
   "moves": 256,
   "title": {
    "fr": "Gennan et le long ko",
-   "en": "Gennan and the long ko"
+   "en": "Gennan and the long ko",
+   "es": "Gennan y el largo ko",
+   "pt": "Gennan e o longo ko"
   },
   "context": {
    "fr": "Publiée en 1908 dans l’un des premiers livres de go en anglais, cette partie se joue autour d’un long ko ; Gennan gagne de sept points.",
-   "en": "Printed in 1908 in one of the first go books in English, this game turns on a long ko; Gennan wins by seven points."
+   "en": "Printed in 1908 in one of the first go books in English, this game turns on a long ko; Gennan wins by seven points.",
+   "es": "Publicada en 1908 en uno de los primeros libros de go en inglés, esta partida se decide en un largo ko. Gennan gana por siete puntos.",
+   "pt": "Publicada em 1908 em um dos primeiros livros de go em inglês, esta partida se decide em um longo ko. Gennan vence por sete pontos."
   }
  },
  {
@@ -162,11 +198,15 @@
   "moves": 270,
   "title": {
    "fr": "Gennan joue le tout pour le tout",
-   "en": "Gennan goes for broke"
+   "en": "Gennan goes for broke",
+   "es": "Gennan se juega el todo por el todo",
+   "pt": "Gennan arrisca tudo"
   },
   "context": {
    "fr": "Deux joueurs de la force d’un Meijin qui ne le furent jamais ; perdant d’un point, Gennan tente de vivre dans un coin, échoue et perd de six.",
-   "en": "Two players of Meijin strength who never held the title; one point behind, Gennan tries to live in a corner, fails and loses by six."
+   "en": "Two players of Meijin strength who never held the title; one point behind, Gennan tries to live in a corner, fails and loses by six.",
+   "es": "Ambos jugadores tenían nivel de Meijin, aunque nunca obtuvieron el título. Un punto por detrás, Gennan intenta vivir en una esquina, falla y pierde por seis.",
+   "pt": "Os dois jogadores tinham nível de Meijin, mas nunca conquistaram o título. Um ponto atrás, Gennan tenta viver em um canto, não consegue e perde por seis."
   }
  },
  {
@@ -179,11 +219,15 @@
   "moves": 169,
   "title": {
    "fr": "Shusaku chez Akai Gorosaku",
-   "en": "Shusaku at Akai Gorosaku’s"
+   "en": "Shusaku at Akai Gorosaku’s",
+   "es": "Shusaku en casa de Akai Gorosaku",
+   "pt": "Shusaku na casa de Akai Gorosaku"
   },
   "context": {
    "fr": "Chez Akai Gorosaku, le jeune Shusaku prend les noirs contre Yasui Sanchi, septième dan, et le fait abandonner.",
-   "en": "At Akai Gorosaku’s house, the young Shusaku takes Black against Yasui Sanchi, seventh dan, and makes him resign."
+   "en": "At Akai Gorosaku’s house, the young Shusaku takes Black against Yasui Sanchi, seventh dan, and makes him resign.",
+   "es": "En casa de Akai Gorosaku, el joven Shusaku juega con negras contra Yasui Sanchi, séptimo dan, y lo obliga a rendirse.",
+   "pt": "Na casa de Akai Gorosaku, o jovem Shusaku joga de pretas contra Yasui Sanchi, sétimo dan, e o força a desistir."
   }
  },
  {
@@ -196,11 +240,15 @@
   "moves": 131,
   "title": {
    "fr": "Shusaku et Kishimoto Saichiro",
-   "en": "Shusaku and Kishimoto Saichiro"
+   "en": "Shusaku and Kishimoto Saichiro",
+   "es": "Shusaku y Kishimoto Saichiro",
+   "pt": "Shusaku e Kishimoto Saichiro"
   },
   "context": {
    "fr": "Avec les noirs, Shusaku mène la partie contre Kishimoto Saichiro et obtient l’abandon au 131e coup.",
-   "en": "With Black, Shusaku leads the game against Kishimoto Saichiro and gets the resignation at move 131."
+   "en": "With Black, Shusaku leads the game against Kishimoto Saichiro and gets the resignation at move 131.",
+   "es": "Con negras, Shusaku toma la delantera frente a Kishimoto Saichiro, que se rinde en la jugada 131.",
+   "pt": "De pretas, Shusaku abre vantagem sobre Kishimoto Saichiro, que desiste na jogada 131."
   }
  },
  {
@@ -213,11 +261,15 @@
   "moves": 239,
   "title": {
    "fr": "La partie du château de 1844",
-   "en": "The 1844 castle game"
+   "en": "The 1844 castle game",
+   "es": "La partida de castillo de 1844",
+   "pt": "A partida de castelo de 1844"
   },
   "context": {
    "fr": "Partie du château décidée d’un point : Sanchi, avec Noir, devance Shuwa, futur chef de la maison Honinbo.",
-   "en": "A castle game decided by one point: Sanchi, with Black, edges out Shuwa, future head of the Honinbo house."
+   "en": "A castle game decided by one point: Sanchi, with Black, edges out Shuwa, future head of the Honinbo house.",
+   "es": "En esta partida de castillo, Sanchi juega con negras y vence por un punto a Shuwa, futuro jefe de la casa Honinbo.",
+   "pt": "Nesta partida de castelo, Sanchi joga de pretas e vence Shuwa, futuro chefe da casa Honinbo, por um ponto."
   }
  },
  {
@@ -230,11 +282,15 @@
   "moves": 325,
   "title": {
    "fr": "La partie de l’oreille rouge",
-   "en": "The ear-reddening game"
+   "en": "The ear-reddening game",
+   "es": "La partida de las orejas rojas",
+   "pt": "A partida das orelhas vermelhas"
   },
   "context": {
    "fr": "Au 127e coup, Shusaku, 17 ans, joue près du centre ; les oreilles de Gennan rougissent, et Shusaku gagne de deux points.",
-   "en": "At move 127, Shusaku, aged 17, plays near the centre; Gennan’s ears turn red, and Shusaku wins by two points."
+   "en": "At move 127, Shusaku, aged 17, plays near the centre; Gennan’s ears turn red, and Shusaku wins by two points.",
+   "es": "En la jugada 127, Shusaku, de 17 años, juega cerca del centro. A Gennan se le enrojecen las orejas y Shusaku gana por dos puntos.",
+   "pt": "Na jogada 127, Shusaku, de 17 anos, joga perto do centro. As orelhas de Gennan ficam vermelhas e Shusaku vence por dois pontos."
   }
  },
  {
@@ -247,11 +303,15 @@
   "moves": 197,
   "title": {
    "fr": "Après l’oreille rouge",
-   "en": "After the ear-reddening game"
+   "en": "After the ear-reddening game",
+   "es": "Después de la partida de las orejas rojas",
+   "pt": "Depois da partida das orelhas vermelhas"
   },
   "context": {
    "fr": "Quelques jours après la partie de l’oreille rouge, Shusaku retrouve Gennan Inseki et gagne encore, cette fois par abandon.",
-   "en": "A few days after the ear-reddening game, Shusaku meets Gennan Inseki again and wins once more, this time by resignation."
+   "en": "A few days after the ear-reddening game, Shusaku meets Gennan Inseki again and wins once more, this time by resignation.",
+   "es": "Pocos días después de la partida de las orejas rojas, Shusaku vuelve a enfrentarse a Gennan Inseki y gana de nuevo, esta vez por rendición.",
+   "pt": "Poucos dias depois da partida das orelhas vermelhas, Shusaku enfrenta Gennan Inseki de novo e vence mais uma vez, agora por desistência."
   }
  },
  {
@@ -264,11 +324,15 @@
   "moves": 141,
   "title": {
    "fr": "Shusaku à Kurumazaka",
-   "en": "Shusaku at Kurumazaka"
+   "en": "Shusaku at Kurumazaka",
+   "es": "Shusaku en Kurumazaka",
+   "pt": "Shusaku em Kurumazaka"
   },
   "context": {
    "fr": "Dans la maison Honinbo, à Kurumazaka, Shusaku prend les noirs contre Shuwa, huitième dan, et le fait abandonner.",
-   "en": "In the Honinbo house at Kurumazaka, Shusaku takes Black against Shuwa, eighth dan, and makes him resign."
+   "en": "In the Honinbo house at Kurumazaka, Shusaku takes Black against Shuwa, eighth dan, and makes him resign.",
+   "es": "En la casa Honinbo de Kurumazaka, Shusaku juega con negras contra Shuwa, octavo dan, y lo obliga a rendirse.",
+   "pt": "Na casa Honinbo em Kurumazaka, Shusaku joga de pretas contra Shuwa, oitavo dan, e o força a desistir."
   }
  },
  {
@@ -281,11 +345,15 @@
   "moves": 157,
   "title": {
    "fr": "Shusaku et Tsuruoka Saburosuke",
-   "en": "Shusaku and Tsuruoka Saburosuke"
+   "en": "Shusaku and Tsuruoka Saburosuke",
+   "es": "Shusaku y Tsuruoka Saburosuke",
+   "pt": "Shusaku e Tsuruoka Saburosuke"
   },
   "context": {
    "fr": "Contre Tsuruoka Saburosuke, Shusaku prend les noirs et l’emporte par abandon au 157e coup.",
-   "en": "Against Tsuruoka Saburosuke, Shusaku takes Black and wins by resignation at move 157."
+   "en": "Against Tsuruoka Saburosuke, Shusaku takes Black and wins by resignation at move 157.",
+   "es": "Shusaku juega con negras contra Tsuruoka Saburosuke y gana por rendición en la jugada 157.",
+   "pt": "Shusaku joga de pretas contra Tsuruoka Saburosuke e vence por desistência na jogada 157."
   }
  },
  {
@@ -298,11 +366,15 @@
   "moves": 181,
   "title": {
    "fr": "Sanchi, quatre ans plus tard",
-   "en": "Sanchi, four years on"
+   "en": "Sanchi, four years on",
+   "es": "Sanchi, cuatro años después",
+   "pt": "Sanchi, quatro anos depois"
   },
   "context": {
    "fr": "Quatre ans après leur partie de 1843, Shusaku bat de nouveau Yasui Sanchi, septième dan, par abandon.",
-   "en": "Four years after their 1843 game, Shusaku beats Yasui Sanchi, seventh dan, again by resignation."
+   "en": "Four years after their 1843 game, Shusaku beats Yasui Sanchi, seventh dan, again by resignation.",
+   "es": "Cuatro años después de su partida de 1843, Shusaku vuelve a vencer por rendición a Yasui Sanchi, séptimo dan.",
+   "pt": "Quatro anos depois da partida de 1843, Shusaku volta a vencer Yasui Sanchi, sétimo dan, por desistência."
   }
  },
  {
@@ -315,11 +387,15 @@
   "moves": 227,
   "title": {
    "fr": "Shusaku face à Shuwa",
-   "en": "Shusaku facing Shuwa"
+   "en": "Shusaku facing Shuwa",
+   "es": "Shusaku frente a Shuwa",
+   "pt": "Shusaku diante de Shuwa"
   },
   "context": {
    "fr": "Shusaku, avec Noir, bat de quatre points Shuwa, le chef de la maison Honinbo dont il est l’héritier.",
-   "en": "Shusaku, with Black, beats Shuwa by four points, the head of the Honinbo house whose heir he is."
+   "en": "Shusaku, with Black, beats Shuwa by four points, the head of the Honinbo house whose heir he is.",
+   "es": "Con negras, Shusaku vence por cuatro puntos a Shuwa, a quien está destinado a suceder al frente de la casa Honinbo.",
+   "pt": "De pretas, Shusaku vence Shuwa por quatro pontos. Shusaku é o sucessor escolhido para chefiar a casa Honinbo."
   }
  },
  {
@@ -332,11 +408,15 @@
   "moves": 154,
   "title": {
    "fr": "Deux générations",
-   "en": "Two generations"
+   "en": "Two generations",
+   "es": "Dos generaciones",
+   "pt": "Duas gerações"
   },
   "context": {
    "fr": "Shusaku, 22 ans, avec Blanc, pousse à l’abandon Ito Showa, de près de trente ans son aîné.",
-   "en": "Shusaku, aged 22, with White, forces Ito Showa, nearly thirty years his senior, to resign."
+   "en": "Shusaku, aged 22, with White, forces Ito Showa, nearly thirty years his senior, to resign.",
+   "es": "A sus 22 años, Shusaku juega con blancas y obliga a rendirse a Ito Showa, casi treinta años mayor que él.",
+   "pt": "Aos 22 anos, Shusaku joga de brancas e força Ito Showa, quase trinta anos mais velho, a desistir."
   }
  },
  {
@@ -349,11 +429,15 @@
   "moves": 228,
   "title": {
    "fr": "Le match contre Ota Yuzo",
-   "en": "The Ota Yuzo match"
+   "en": "The Ota Yuzo match",
+   "es": "El duelo con Ota Yuzo",
+   "pt": "O duelo com Ota Yuzo"
   },
   "context": {
    "fr": "En gagnant de trois points avec Blanc, Shusaku oblige Yuzo à recevoir un handicap et remporte le match le plus célèbre d’Edo.",
-   "en": "Winning by three points with White, Shusaku forces Yuzo to take a handicap and wins the most famous match of the Edo period."
+   "en": "Winning by three points with White, Shusaku forces Yuzo to take a handicap and wins the most famous match of the Edo period.",
+   "es": "Al ganar por tres puntos con blancas, Shusaku obliga a Yuzo a aceptar un hándicap y se lleva el duelo más famoso del período Edo.",
+   "pt": "Ao vencer por três pontos de brancas, Shusaku obriga Yuzo a aceitar um handicap e ganha o duelo mais famoso do período Edo."
   }
  }
 ]

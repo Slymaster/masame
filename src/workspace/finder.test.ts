@@ -4,7 +4,7 @@ import { findDestinations, type Actions } from './finder'
 
 describe('local destinations', () => {
   const actions: Actions = { free: vi.fn(), silent: vi.fn(), updates: vi.fn(), models: vi.fn(), studio: vi.fn(), fixed: vi.fn() }
-  const ids = (q: string, fr = true) => findDestinations(q, actions, null, fr).map(m => m.id)
+  const ids = (q: string, fr = true) => findDestinations(q, actions, null, fr ? 'fr' : 'en').map(m => m.id)
   it('recalls both names for the camera across languages, accents, case and full-width text', () => {
     expect(ids('  CAMEra   libre ')).toEqual(['free'])
     expect(ids('caméra')[0]).toBe('free')
@@ -15,24 +15,31 @@ describe('local destinations', () => {
     expect(ids('download offline')).toEqual(['models'])
     expect(ids('3D fixe')).toEqual(['fixed'])
   })
+  it('finds the offline practice by name in every language', () => {
+    const capture = vi.fn()
+    for (const q of ['5x5', 'premiere capture', 'first capture', 'primera captura', 'primeira captura']) {
+      expect(findDestinations(q, { capture }, null, 'pt')[0]).toMatchObject({ id: 'capture', title: 'Primeira captura' })
+    }
+    expect(capture).not.toHaveBeenCalled()
+  })
   it('locates Study from the group-reading vocabulary without starting a session', () => {
     const study = vi.fn()
     for (const q of ['libertés', 'liberties', 'atari']) {
-      expect(findDestinations(q, { study }, null, true).map(r => r.id)).toEqual(['study'])
+      expect(findDestinations(q, { study }, null, 'fr').map(r => r.id)).toEqual(['study'])
     }
     expect(study).not.toHaveBeenCalled()
   })
   it('locates the sharing sheet for an isolated SGF in both languages', () => {
     const share = vi.fn()
     for (const query of ['position seule', 'sans noms', 'position only', 'without names']) {
-      expect(findDestinations(query, { share }, null, true).map(r => r.id)).toEqual(['share'])
+      expect(findDestinations(query, { share }, null, 'fr').map(r => r.id)).toEqual(['share'])
     }
     expect(share).not.toHaveBeenCalled()
   })
   it('locates the panel on either side without changing any preference', () => {
     const layout = vi.fn()
     for (const query of ['panneau à gauche', 'côté droit', 'right panel', 'left side', 'disposition']) {
-      expect(findDestinations(query, { layout }, null, false).map(m => m.id)).toEqual(['layout'])
+      expect(findDestinations(query, { layout }, null, 'en').map(m => m.id)).toEqual(['layout'])
     }
     expect(layout).not.toHaveBeenCalled()
   })
@@ -49,7 +56,7 @@ describe('finding a move on the current line', () => {
   const make = () => {
     const game = loadSgf('(;SZ[9];B[ih];C[comment];W[];AE[ih]PL[B];B[cb];W[ih])')
     const go = vi.fn()
-    const find = (q: string, fr = true) => findDestinations(q, {}, { game, go }, fr)
+    const find = (q: string, fr = true) => findDestinations(q, {}, { game, go }, fr ? 'fr' : 'en')
     return { game, go, find }
   }
   it('uses move numbers as on the timeline, ignoring setup nodes but counting passes', () => {
@@ -91,7 +98,7 @@ describe('finding a move on the current line', () => {
   it('filters actual captures on the record, including multi-stone captures and root notes', () => {
     const game = loadSgf('(;SZ[9]AB[bc][cb][cd][db][dd]AW[cc][dc]C[Start];B[ec];W[aa];B[];W[])')
     const go = vi.fn()
-    const find = (q: string) => findDestinations(q, {}, { game, go }, true)
+    const find = (q: string) => findDestinations(q, {}, { game, go }, 'fr')
     expect(find('notes')[0].at).toBe(0)
     expect(find('prises')).toMatchObject([{ at: 1, stone: 1, section: 'Noir · E7 · 2 prises' }])
     expect(find('captures')).toHaveLength(1)
@@ -101,7 +108,7 @@ describe('finding a move on the current line', () => {
 
   it('searches just the displayed variation, including moves after the cursor', () => {
     const game = loadSgf('(;SZ[9];B[ee](;W[cf])(;W[gg]))')
-    const find = (q: string) => findDestinations(q, {}, { game, go: vi.fn() }, true)
+    const find = (q: string) => findDestinations(q, {}, { game, go: vi.fn() }, 'fr')
     expect(find('c4')).toHaveLength(1)
     expect(find('g3')).toHaveLength(0)
     game.switchVariation(1)

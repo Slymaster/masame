@@ -1,5 +1,5 @@
+import { ui } from '../i18n/ui'
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
-import { lang } from '../i18n'
 import type { Surface } from './CompareBoards'
 import type { Fork } from './variations'
 import type { Entry } from './branchLookup'
@@ -30,7 +30,7 @@ export function ChooseVariation({ children, label, onChoose, ...choice }: Choice
         if (e.key === 'Escape') { e.preventDefault(); finish() }
       }}
       onClick={e => { e.currentTarget.focus({ preventScroll: true }); show(true) }}>{children}</button>
-    {open && <Suspense fallback={<span className="vm-loading" role="status">{lang === 'fr' ? 'Lecture…' : 'Reading…'}</span>}>
+    {open && <Suspense fallback={<span className="vm-loading" role="status">{ui('Lecture…', 'Reading…', 'Leyendo…', 'Lendo…')}</span>}>
       <Chooser {...choice} finish={finish} />
     </Suspense>}
   </>

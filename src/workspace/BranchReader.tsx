@@ -1,7 +1,8 @@
+import { ui } from '../i18n/ui'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Game, GameNode, Vertex } from '../game'
-import { lang, t } from '../i18n'
+import { t } from '../i18n'
 import { Icon } from '../Icon'
 import { ChooseVariation } from './ChooseVariation'
 import { gtp } from '../katago'
@@ -14,11 +15,10 @@ import { visitSample, type Fork } from './variations'
 import './branchReader.css'
 
 const sides = [0, 1] as const
-const words = (fr: string, en: string) => lang === 'fr' ? fr : en
 
 function caption(node: GameNode, size: number) {
   const m = node.move
-  if (!m || m.setup) return node.stones ? words('Placement', 'Setup') : (node.data.C || node.data.N) ? 'Note' : t.libraryPreview.position
+  if (!m || m.setup) return node.stones ? ui('Placement', 'Setup', 'Posición preparada', 'Posição montada') : (node.data.C || node.data.N) ? 'Note' : t.libraryPreview.position
   return m.vertex ? t.libraryPreview.move(m.sign, gtp(m.vertex, size)) : t.color(m.sign) + ' ' + t.passed
 }
 
@@ -41,9 +41,9 @@ function groupDetail({ board, lastMove, captures }: Frame) {
   const at = lastMove?.vertex
   if (!at || board.signMap[at[1]][at[0]] !== lastMove.sign) return ''
   const stones = board.getChain(at).length, left = board.getLiberties(at).length
-  const capture = captures > 0 ? captures + words(captures > 1 ? ' prises' : ' prise', ' captured') : ''
-  const group = stones + words(stones === 1 ? ' pierre' : ' pierres', stones === 1 ? ' stone' : ' stones')
-  const liberty = left + words(left > 1 ? ' libertés' : ' liberté', left === 1 ? ' liberty' : ' liberties')
+  const capture = captures > 0 ? t.captures(captures) : ''
+  const group = stones + (stones === 1 ? ui(' pierre', ' stone', ' piedra', ' pedra') : ui(' pierres', ' stones', ' piedras', ' pedras'))
+  const liberty = left + (left === 1 ? ui(' liberté', ' liberty', ' libertad', ' liberdade') : ui(' libertés', ' liberties', ' libertades', ' liberdades'))
   return [capture, group, liberty].filter(Boolean).join(' · ')
 }
 
@@ -57,11 +57,11 @@ function NotePage({ frame, label, close }: { frame: Frame; label: string; close:
   useLayoutEffect(() => { if (body.current) body.current.scrollTop = 0 }, [frame.node])
   return <section className="br-page" aria-label={label}>
     <div className="br-byline"><Icon name="book" />{label}</div>
-    <div className="br-text" ref={body} tabIndex={0} role="region" aria-label={words('Note de position', 'Position note')}>
+    <div className="br-text" ref={body} tabIndex={0} role="region" aria-label={ui('Note de position', 'Position note', 'Nota de la posición', 'Nota da posição')}>
       {title && <h3 dir="auto">{title}</h3>}
-      {text ? <p dir="auto">{text}</p> : !title && <p className="br-empty">{words('Aucune note à cette position.', 'No note at this position.')}</p>}
+      {text ? <p dir="auto">{text}</p> : !title && <p className="br-empty">{ui('Aucune note à cette position.', 'No note at this position.', 'No hay notas en esta posición.', 'Não há nota nesta posição.')}</p>}
     </div>
-    <button className="follow-action" onClick={close}>{words('Revoir les deux gobans', 'Show both boards')}</button>
+    <button className="follow-action" onClick={close}>{ui('Revoir les deux gobans', 'Show both boards', 'Mostrar ambos tableros', 'Mostrar os dois tabuleiros')}</button>
   </section>
 }
 
@@ -102,17 +102,17 @@ export default function BranchReader({ game, fork, surface, other, close, open }
   const stage = page === null ? depth : frames[page].at - fork.at
   const count = fork.node.children.length
   const changes = useMemo(() => differentPoints(frames[0], frames[1]), [frames])
-  const title = page === null ? words('Deux variantes', 'Two variations') : words('Note de position', 'Position note')
-  const start = fork.number ? t.move(fork.number) : words('Début', 'Start')
+  const title = page === null ? ui('Deux variantes', 'Two variations', 'Dos variantes', 'Duas variantes') : ui('Note de position', 'Position note', 'Nota de la posición', 'Nota da posição')
+  const start = fork.number ? t.move(fork.number) : ui('Début', 'Start', 'Inicio', 'Início')
   const name = (side: 0 | 1) => t.variation(indices[side] + 1, count)
   const descriptions = sides.map(i => {
     const frame = frames[i], n = frame.node.children.length
     if (!depth) return frame.number ? t.move(frame.number) + ' · ' + caption(frame.node, game.info.size) : t.libraryPreview.start
-    const stop = n === 1 ? '' : n ? n + words(' suites', ' branches') : words('Fin', 'End')
+    const stop = n === 1 ? '' : n ? n + ui(' suites', ' branches', ' ramas', ' ramificações') : ui('Fin', 'End', 'Final', 'Fim')
     return [t.move(frame.number), caption(frame.node, game.info.size), stop].filter(Boolean).join(' · ')
   })
   const notes = useMemo(() => depth ? frames.map(detail) : sides.map(i =>
-    words('Suite', 'Next') + ' · ' + caption(fork.node.children[indices[i]], game.info.size)), [depth, frames, fork.node, indices, game.info.size])
+    ui('Suite', 'Next', 'Siguiente', 'Avançar') + ' · ' + caption(fork.node.children[indices[i]], game.info.size)), [depth, frames, fork.node, indices, game.info.size])
   const step = (d: -1 | 1, distance = 1) => set(r => stepReading(r, d, distance, page))
   const choose = (side: 0 | 1, d: -1 | 1) => set(r =>
     begin(fork, game.info.firstSign, rotate(r.indices, count, side, d)))
@@ -126,8 +126,8 @@ export default function BranchReader({ game, fork, surface, other, close, open }
     el.querySelector<HTMLButtonElement>('.br-back')?.focus({ preventScroll: true })
     return () => el.close()
   }, [])
-  const before = words('Étape précédente', 'Previous step'), after = words('Étape suivante', 'Next step')
-  const skip = words(' · Maj pour dix étapes', ' · Shift for ten steps')
+  const before = ui('Étape précédente', 'Previous step', 'Paso anterior', 'Etapa anterior'), after = ui('Étape suivante', 'Next step', 'Paso siguiente', 'Próxima etapa')
+  const skip = ui(' · Maj pour dix étapes', ' · Shift for ten steps', ' · Mayús para avanzar diez pasos', ' · Shift para dez etapas')
   return createPortal(<dialog className="parallel branch-reader" ref={dialog} aria-label={title}
     onCancel={e => { e.preventDefault(); if (page !== null && e.cancelable) fold(); else close() }}
     onKeyDown={e => {
@@ -153,18 +153,18 @@ export default function BranchReader({ game, fork, surface, other, close, open }
     <div className="parallel-layout">
       <header>
         <Seal />
-        <div><h2>{title}</h2><p>{words('Bifurcation', 'Fork')} · {start}{count > 2 && ' · ' + count + words(' variantes', ' variations')}</p></div>
+        <div><h2>{title}</h2><p>{ui('Bifurcation', 'Fork', 'Bifurcación', 'Bifurcação')} · {start}{count > 2 && ' · ' + count + ui(' variantes', ' variations', ' variantes', ' variantes')}</p></div>
         <div className="br-step">
           <button className="br-back" aria-label={before} title={before + ' (←)' + skip} aria-disabled={!depth} onClick={e => step(-1, e.shiftKey ? 10 : 1)}>
             <Icon name="chevron-left" />
           </button>
-          <output aria-live="polite" aria-atomic="true">{stage ? words('Étape ', 'Step ') + stage : words('Départ', 'Start')}
+          <output aria-live="polite" aria-atomic="true">{stage ? ui('Étape ', 'Step ', 'Paso ', 'Etapa ') + stage : ui('Départ', 'Start', 'Inicio', 'Início')}
             <span className="group-spoken">{visible.map(i => ' · ' + [name(i), descriptions[i], notes[i]].filter(Boolean).join(' · '))}</span>
           </output>
           <button className="br-next" aria-label={after} title={after + ' (→)' + skip}
             aria-disabled={!visible.some(i => nextFrame(reading, i))} onClick={e => step(1, e.shiftKey ? 10 : 1)}><Icon name="chevron-right" /></button>
         </div>
-        <button onClick={page === null ? close : fold} aria-label={page === null ? t.close : words('Fermer la note', 'Close note')}
+        <button onClick={page === null ? close : fold} aria-label={page === null ? t.close : ui('Fermer la note', 'Close note', 'Cerrar nota', 'Fechar nota')}
           title={t.closeHint}>×</button>
       </header>
       <div className="parallel-boards">
@@ -175,11 +175,11 @@ export default function BranchReader({ game, fork, surface, other, close, open }
             ? [point && gtp(point, game.info.size), groupDetail(frame)].filter(Boolean).join(' · ')
             : notes[i]
           const canRead = page === null && depth > 0 && annotation(frame.node).length > 0
-          const readLabel = words('Lire la note', 'Read note') + ' · ' + branch
+          const readLabel = ui('Lire la note', 'Read note', 'Leer nota', 'Ler nota') + ' · ' + branch
           const opposite = page !== null && page !== i
           const turn = (d: -1 | 1) => {
-            const label = (d === 1 ? words('Variante suivante', 'Next variation') : words('Variante précédente', 'Previous variation')) +
-              ' · ' + (i ? words('à droite', 'right') : words('à gauche', 'left'))
+            const label = (d === 1 ? ui('Variante suivante', 'Next variation', 'Variante siguiente', 'Próxima variante') : ui('Variante précédente', 'Previous variation', 'Variante anterior', 'Variante anterior')) +
+              ' · ' + (i ? ui('à droite', 'right', 'derecha', 'direita') : ui('à gauche', 'left', 'izquierda', 'esquerda'))
             return count > 2 && <button title={label} aria-label={label} onClick={() => choose(i, d)}>
               <Icon name={d === 1 ? 'chevron-right' : 'chevron-left'} /></button>
           }
@@ -188,7 +188,7 @@ export default function BranchReader({ game, fork, surface, other, close, open }
               <div className="br-switch">{turn(-1)}
                 {count > 2 ? <ChooseVariation fork={fork} size={game.info.size} surface={surface} current={indices[i]}
                   initialStep={frame.at - fork.at - 1} side={i} except={indices[1 - i]}
-                  label={words('Choisir une variante', 'Choose a variation') + ' · ' + (i ? words('à droite', 'right') : words('à gauche', 'left')) + ' · ' + branch}
+                  label={ui('Choisir une variante', 'Choose a variation', 'Elegir una variante', 'Escolher uma variante') + ' · ' + (i ? ui('à droite', 'right', 'derecha', 'direita') : ui('à gauche', 'left', 'izquierda', 'esquerda')) + ' · ' + branch}
                   onChoose={({ index, hit }) => {
                     const pair = begin(fork, game.info.firstSign, i ? [indices[0], index] : [index, indices[1]])
                     set(stepReading(pair, 1, hit, null))
@@ -205,8 +205,8 @@ export default function BranchReader({ game, fork, surface, other, close, open }
               <p dir="auto" title={canRead ? undefined : note || undefined}>{canRead ? <button className="br-read" title={readLabel} aria-label={readLabel} onClick={() => read(i)}>
                 <Icon name="book" /><span>{note}</span>
               </button> : note}</p>
-              <button className="follow-action" onClick={() => jump(i)} aria-label={words('Ouvrir', 'Open') + ' · ' + branch + ' · ' + descriptions[i]}>
-                {words('Ouvrir la variante ', 'Open variation ') + (indices[i] + 1)}
+              <button className="follow-action" onClick={() => jump(i)} aria-label={ui('Ouvrir', 'Open', 'Abrir', 'Abrir') + ' · ' + branch + ' · ' + descriptions[i]}>
+                {ui('Ouvrir la variante ', 'Open variation ', 'Abrir variante ', 'Abrir variante ') + (indices[i] + 1)}
                 <Icon name="chevron-right" />
               </button>
             </div>
@@ -218,10 +218,16 @@ export default function BranchReader({ game, fork, surface, other, close, open }
         {/* A disabled native checkbox drops keyboard focus in Chromium when the two boards become identical. */}
         <label data-hidden={page !== null || undefined}><input type="checkbox" aria-disabled={!changes.length} checked={rings && !!changes.length}
           onChange={e => { if (changes.length) show(e.target.checked) }} />
-          {words('Différences', 'Differences')} ({changes.length})</label>
+          {ui('Différences', 'Differences', 'Diferencias', 'Diferenças')} ({changes.length})</label>
         <p>{page !== null
-          ? words('← → pour lire la suite. Échap pour comparer.', '← → to read on. Esc to compare.')
-          : words('← → pour feuilleter les deux suites. Échap pour revenir.', '← → to browse both lines. Esc to return.')}</p>
+          ? ui('← → pour lire la suite. Échap pour comparer.',
+            '← → to read on. Esc to compare.',
+            '← → para avanzar. Esc para comparar.',
+            '← → para avançar. Esc para comparar.')
+          : ui('← → pour feuilleter les deux suites. Échap pour revenir.',
+            '← → to browse both lines. Esc to return.',
+            '← → para recorrer ambas líneas. Esc para volver.',
+            '← → para percorrer as linhas. Esc para voltar.')}</p>
       </footer>
     </div>
   </dialog>, document.body)

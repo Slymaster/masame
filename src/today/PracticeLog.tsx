@@ -1,19 +1,19 @@
+import { ui } from '../i18n/ui'
 import { useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../Icon'
-import { lang } from '../i18n'
 import { load, type Kind } from '../journal'
 import { calendar, practiceWeeks, results, type PracticeWeek } from './history'
 import './practiceLog.css'
 
-const labels: Record<Exclude<Kind, 'ritual'>, [string, string]> = {
-  exercise: ['Coups de tes parties', 'Moves from your games'],
-  tsumego: ['Vie et mort', 'Life and death'],
-  yose: ['Yose', 'Endgame'],
-  joseki: ['Joseki', 'Joseki'],
-  fuseki: ['Fuseki', 'Fuseki'],
-  count: ['Comptage', 'Counting'],
-  classic: ['Coups de maîtres', 'Classic game moves'],
-  memory: ['Parties terminées de mémoire', 'Memory games completed'],
+const labels: Record<Exclude<Kind, 'ritual'>, [string, string, string, string]> = {
+  exercise: ['Coups de tes parties', 'Moves from your games', 'Jugadas de tus partidas', 'Jogadas das suas partidas'],
+  tsumego: ['Vie et mort', 'Life and death', 'Vida y muerte', 'Vida e morte'],
+  yose: ['Yose', 'Endgame', 'Final', 'Final'],
+  joseki: ['Joseki', 'Joseki', 'Joseki', 'Joseki'],
+  fuseki: ['Fuseki', 'Fuseki', 'Fuseki', 'Fuseki'],
+  count: ['Comptage', 'Counting', 'Conteo', 'Contagem'],
+  classic: ['Coups de maîtres', 'Classic game moves', 'Jugadas de maestros', 'Jogadas dos mestres'],
+  memory: ['Parties terminées de mémoire', 'Memory games completed', 'Partidas de memoria completadas', 'Partidas de memória concluídas'],
 }
 
 /** A read-only view of the training journal. A week is the default, a day is a reversible filter. */
@@ -26,25 +26,25 @@ export function WeekReader({ weeks }: { weeks: PracticeWeek[] }) {
   const [index, setIndex] = useState(0)
   const [day, select] = useState<number | null>(null)
   const selected = useRef<HTMLButtonElement>(null)
-  const fr = lang === 'fr', locale = fr ? 'fr-FR' : 'en-GB'
+  const locale = ui('fr-FR', 'en-GB', 'es-419', 'pt-BR')
   const week = weeks[index], dates = calendar(week)
   const { entries, rituals } = results(week, day)
   const range = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' })
   const full = new Intl.DateTimeFormat(locale, { dateStyle: 'full' })
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' })
   const caption = range.formatRange?.(dates[0].date, dates[6].date) ?? `${range.format(dates[0].date)} – ${range.format(dates[6].date)}`
-  const days = (n: number) => fr ? `${n} jour${n > 1 ? 's' : ''}` : `${n} day${n > 1 ? 's' : ''}`
+  const days = (n: number) => ui(`${n} jour${n > 1 ? 's' : ''}`, `${n} day${n > 1 ? 's' : ''}`, `${n} día${n === 1 ? '' : 's'}`, `${n} dia${n === 1 ? '' : 's'}`)
   const arrow = (step: 1 | -1) => {
     const label = step === 1
-      ? fr ? 'Semaine de pratique précédente' : 'Previous practice week'
-      : fr ? 'Semaine de pratique suivante' : 'Next practice week'
+      ? ui('Semaine de pratique précédente', 'Previous practice week', 'Semana de práctica anterior', 'Semana de treino anterior')
+      : ui('Semaine de pratique suivante', 'Next practice week', 'Semana de práctica siguiente', 'Próxima semana de treino')
     const target = index + step
     return <button type="button" title={label} aria-label={label} aria-disabled={!weeks[target]}
       onClick={() => { if (weeks[target]) { select(null); setIndex(target) } }}>
       <Icon name={step === 1 ? 'chevron-left' : 'chevron-right'} />
     </button>
   }
-  const title = fr ? 'Journal de pratique' : 'Practice journal'
+  const title = ui('Journal de pratique', 'Practice journal', 'Diario de práctica', 'Diário de treino')
   return <section className="progress practice-log" aria-label={title}>
     <div className="lab"><span>{title}</span><span>{days(week.days.size)}</span></div>
     <div className="week-range">
@@ -52,7 +52,7 @@ export function WeekReader({ weeks }: { weeks: PracticeWeek[] }) {
       <h3 aria-live="polite">{caption}</h3>
       {weeks.length > 1 && arrow(-1)}
     </div>
-    <div className="week-days" role="group" aria-label={fr ? 'Filtrer par jour de pratique' : 'Filter by practice day'}>
+    <div className="week-days" role="group" aria-label={ui('Filtrer par jour de pratique', 'Filter by practice day', 'Filtrar por día de práctica', 'Filtrar por dia de treino')}>
       {dates.map(({ date, active }, i) => {
         const inner = <><span>{weekday.format(date).replace(/\.$/, '')}</span><b>{date.getDate()}</b></>
         return active
@@ -62,18 +62,21 @@ export function WeekReader({ weeks }: { weeks: PracticeWeek[] }) {
       })}
     </div>
     <div className="week-heading">
-      <span>{day === null ? fr ? 'Choisis une pierre pour revoir la journée.' : 'Choose a stone to see that day.' : full.format(dates[day].date)}</span>
-      {day !== null && <button className="link" onClick={() => { selected.current?.focus(); select(null) }}>{fr ? 'Toute la semaine' : 'Full week'}</button>}
+      <span>{day === null ? ui('Choisis une pierre pour revoir la journée.',
+        'Choose a stone to see that day.',
+        'Elige una piedra para ver ese día.',
+        'Escolha uma pedra para ver o dia.') : full.format(dates[day].date)}</span>
+      {day !== null && <button className="link" onClick={() => { selected.current?.focus(); select(null) }}>{ui('Toute la semaine', 'Full week', 'Semana completa', 'Semana inteira')}</button>}
     </div>
     <div className="week-summary" aria-live="polite" aria-atomic="true">
       {entries.length > 0 && <table>
-        <thead><tr><th scope="col">{fr ? 'Exercice' : 'Activity'}</th>
-          <th scope="col">{fr ? 'Réussites / essais' : 'Successes / attempts'}</th></tr></thead>
+        <thead><tr><th scope="col">{ui('Exercice', 'Activity', 'Actividad', 'Atividade')}</th>
+          <th scope="col">{ui('Réussites / essais', 'Successes / attempts', 'Aciertos / intentos', 'Acertos / tentativas')}</th></tr></thead>
         <tbody>{entries.map(({ kind, done, attempts }) =>
-          <tr key={kind}><th scope="row">{labels[kind][fr ? 0 : 1]}</th>
-            <td>{done} {fr ? 'sur' : 'of'} {attempts}</td></tr>)}</tbody>
+          <tr key={kind}><th scope="row">{ui(...labels[kind])}</th>
+            <td>{done} {ui('sur', 'of', 'de', 'de')} {attempts}</td></tr>)}</tbody>
       </table>}
-      {rituals > 0 && <p>{fr ? 'Rituel terminé' : 'Ritual completed'}{day === null && ` · ${days(rituals)}`}</p>}
+      {rituals > 0 && <p>{ui('Rituel terminé', 'Ritual completed', 'Ritual completado', 'Ritual concluído')}{day === null && ` · ${days(rituals)}`}</p>}
     </div>
   </section>
 }

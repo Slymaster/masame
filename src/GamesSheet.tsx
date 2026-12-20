@@ -1,7 +1,8 @@
+import { ui } from './i18n/ui'
 // The "Mes parties" door: the OGS games going on (my turn first), then every game kept in the library, filtered by
 // source and searched by opponent or SGF title, 50 at a time; a row opens the game on the board. Importing an SGF lives here too.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { failureText, lang, t } from './i18n'
+import { failureText, t } from './i18n'
 import { inTauri } from './katago'
 import * as library from './library'
 import type { Game, Sign } from './game'
@@ -96,7 +97,6 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
   const active = useSyncExternalStore(ogs.active.subscribe, ogs.active.get)
   const searches = useSyncExternalStore(ogs.searches.subscribe, ogs.searches.get)
   const entries = useSyncExternalStore(library.subscribe, library.get)
-  const fr = lang === 'fr'
   const [error, setError] = useState<unknown>(null)
   const [deleting, setDeleting] = useState<string | null>(null), [writeError, setWriteError] = useState<unknown>(null)
   const erase = async (e: Entry) => {
@@ -200,17 +200,17 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
       <section className={isMobile ? undefined : 'lib-panel'}>
         {isMobile ? <div className="lab"><span>{t.gamesAll}</span><span>{list?.length || ''}</span></div>
           : <div className="lab lib-summary">
-            <span aria-live="polite" aria-atomic="true">{fr ? 'Bibliothèque' : 'Library'} {list && <b>{list.length}{isFiltered && ` / ${entries?.length}`}</b>}</span>
-            {isFiltered && <button className="link" onClick={reset}>{fr ? 'Réinitialiser' : 'Reset filters'}</button>}
+            <span aria-live="polite" aria-atomic="true">{ui('Bibliothèque', 'Library', 'Biblioteca', 'Biblioteca')} {list && <b>{list.length}{isFiltered && ` / ${entries?.length}`}</b>}</span>
+            {isFiltered && <button className="link" onClick={reset}>{ui('Réinitialiser', 'Reset filters', 'Restablecer filtros', 'Limpar filtros')}</button>}
           </div>}
         {!inTauri() ? <p className="say">{t.gamesInAppOnly}</p> : <>
           {entries && (file || keeping || pin) && <div className="lib-current">
-            <span role="status">{keeping ? fr ? 'Enregistrement…' : 'Saving…' : pin
-              ? fr ? 'SGF dans la bibliothèque' : 'SGF in your library'
-              : fr ? 'SGF ouvert sur le goban' : 'SGF open on the board'}
+            <span role="status">{keeping ? ui('Enregistrement…', 'Saving…', 'Guardando…', 'Salvando…') : pin
+              ? ui('SGF dans la bibliothèque', 'SGF in your library', 'SGF en tu biblioteca', 'SGF na sua biblioteca')
+              : ui('SGF ouvert sur le goban', 'SGF open on the board', 'SGF abierto en el tablero', 'SGF aberto no tabuleiro')}
               {currentTitle && <bdi className="lib-title" title={currentTitle}>{currentTitle}</bdi>}</span>
             {file && !pin && <button className="link" disabled={keeping || !!deleting || !!saving} onClick={keepFile}>
-              {fr ? 'Garder ce SGF' : 'Keep this SGF'}
+              {ui('Garder ce SGF', 'Keep this SGF', 'Guardar este SGF', 'Salvar este SGF')}
             </button>}
           </div>}
           {(isMobile || !!entries?.length || isFiltered || !!ogs.me) && <>
@@ -219,18 +219,18 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
               autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
             {!isMobile && <div className="lib-options">
               <button ref={favoriteFilter} aria-pressed={!!by.favorite} onClick={() => refine({ favorite: !by.favorite })}>
-                {bookmark}{fr ? 'Favoris' : 'Favorites'}
+                {bookmark}{ui('Favoris', 'Favorites', 'Favoritos', 'Favoritos')}
               </button>
-              <select aria-label={fr ? 'Taille du goban' : 'Board size'} value={by.size ?? ''}
+              <select aria-label={ui('Taille du goban', 'Board size', 'Tamaño del tablero', 'Tamanho do tabuleiro')} value={by.size ?? ''}
                 onChange={e => refine({ size: Number(e.target.value) || undefined })}>
-                <option value="">{fr ? 'Toutes tailles' : 'All sizes'}</option>
+                <option value="">{ui('Toutes tailles', 'All sizes', 'Todos los tamaños', 'Todos os tamanhos')}</option>
                 {sizes.map(n => <option key={n} value={n}>{n}×{n}</option>)}
               </select>
-              <select aria-label={fr ? 'État de la partie' : 'Game status'} value={by.status ?? ''}
+              <select aria-label={ui('État de la partie', 'Game status', 'Estado de la partida', 'Estado da partida')} value={by.status ?? ''}
                 onChange={e => refine({ status: (e.target.value || undefined) as Criteria['status'] })}>
-                <option value="">{fr ? 'Tous états' : 'All statuses'}</option>
-                <option value="reviewed">{fr ? 'Analysées' : 'Reviewed'}</option>
-                <option value="unfinished">{fr ? 'Inachevées' : 'Unfinished'}</option>
+                <option value="">{ui('Tous états', 'All statuses', 'Todos los estados', 'Todos os estados')}</option>
+                <option value="reviewed">{ui('Analysées', 'Reviewed', 'Analizada', 'Analisada')}</option>
+                <option value="unfinished">{ui('Inachevées', 'Unfinished', 'Sin terminar', 'Em andamento')}</option>
               </select>
             </div>}
           </>}
@@ -244,7 +244,7 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
                 const title = !isMobile && library.displayTitle(e)
                 const label = [title, names, t.date(e.date)].filter(Boolean).join(' · ')
                 const shown = expanded === e, previewLabel = shown ? t.libraryPreview.hide : t.libraryPreview.show
-                const mark = e.favorite ? (fr ? 'Retirer des favoris' : 'Remove from favorites') : (fr ? 'Ajouter aux favoris' : 'Add to favorites')
+                const mark = e.favorite ? (ui('Retirer des favoris', 'Remove from favorites', 'Quitar de favoritos', 'Remover dos favoritos')) : (ui('Ajouter aux favoris', 'Add to favorites', 'Añadir a favoritos', 'Adicionar aos favoritos'))
                 return <li key={e.id} className="lib-item"><button className="lib-row" ref={pin === e ? keptRow : undefined} disabled={deleting === e.id} onClick={() => onOpen(e)}>
                   {title && <bdi className="lib-title" title={title}>{title}</bdi>}
                   <span className="lib-top">

@@ -1,3 +1,4 @@
+import { ui } from './i18n/ui'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { askFirst } from './files'
@@ -60,6 +61,56 @@ const copy = {
     save: 'Could not confirm the save. Keep Masame open and check free disk space.', retry: 'Try again',
     reverted: 'Could not restore. Your previous profile was recovered.', recovered: 'Profile restored.',
     backup: 'The automatic profile backup failed.', close: 'Close',
+  },
+  es: {
+    title: 'Perfil y copias de seguridad', export: 'Exportar mi perfil', import: 'Abrir una copia', daily: 'Copia diaria',
+    previous: 'Perfil anterior', restore: 'Restaurar', work: 'Verificando tu perfil…', ok: 'Perfil exportado.',
+    info: 'Partidas, análisis, ejercicios, progreso y ajustes. El archivo no está cifrado. Se excluyen los datos de acceso a OGS y las redes de KataGo.',
+    detail: 'Al iniciar, Masame guarda una copia local como máximo una vez cada 24 horas.',
+    fail: 'No se pudo completar la operación. Revisa el archivo, su versión y el espacio libre en el disco.', big: 'El perfil supera el límite de 128 MiB.',
+    question: '¿Restaurar este perfil?', file: 'Archivo .masame', current: 'Actual', backupLabel: 'Copia',
+    games: 'Partidas', reviews: 'Revisiones', draft: 'Borrador de estudio', workshops: 'Talleres', yes: 'Sí', no: 'No',
+    confirm: (date: string, n: number, r: number) => `Copia del ${date} · ${n} partida${n === 1 ? '' : 's'} · ${r} ${r === 1 ? 'revisión' : 'revisiones'}. ¿Reemplazar el perfil actual y volver a abrir Masame? Se conservará una copia del perfil anterior.`,
+    missing: (n: number) => n === 1 ? 'Falta una partida local en esta copia.' : `Faltan ${n.toLocaleString('es-PY')} partidas locales en esta copia.`,
+    replace: 'La copia reemplazará todo tu perfil, incluidos tu progreso y tus ajustes.',
+    recover: 'Usa «Perfil anterior» para volver al estado actual.',
+    cancel: 'Cancelar', accept: 'Restaurar y volver a abrir', applying: 'Restaurando el perfil…',
+    online: 'No puedes restaurar un perfil mientras juegas en línea o te conectas a una partida.',
+    timed: 'Termina la partida con reloj antes de restaurar un perfil.',
+    analysis: 'Espera a que el motor termine o sal del análisis antes de restaurar un perfil.',
+    unsaved: 'Guarda las últimas jugadas en un archivo SGF antes de restaurar un perfil.',
+    leave: 'Vuelve a la partida y guarda su SGF antes de restaurar un perfil.',
+    saveGame: 'Guardar la partida en SGF…', saving: 'Guardando tu partida…',
+    sgfDone: 'Partida guardada. Ya puedes abrir una copia de seguridad.',
+    sgfFail: 'No se pudo guardar el SGF. Revisa la carpeta elegida y el espacio libre en el disco.',
+    save: 'No se pudo confirmar que se guardaran los datos. Mantén Masame abierto y revisa el espacio libre en el disco.', retry: 'Reintentar',
+    reverted: 'Falló la restauración. Se recuperó el perfil anterior.', recovered: 'Perfil restaurado.',
+    backup: 'Falló la copia de seguridad automática del perfil.', close: 'Cerrar',
+  },
+  pt: {
+    title: 'Perfil e backups', export: 'Exportar meu perfil', import: 'Abrir um backup', daily: 'Backup diário',
+    previous: 'Perfil anterior', restore: 'Restaurar', work: 'Verificando seu perfil…', ok: 'Perfil exportado.',
+    info: 'Partidas, análises, exercícios, progresso e configurações. O arquivo não é criptografado. As credenciais do OGS e as redes do KataGo ficam de fora.',
+    detail: 'Ao iniciar, o Masame cria uma cópia local no máximo uma vez a cada 24 horas.',
+    fail: 'Não foi possível concluir a operação. Confira o arquivo, a versão e o espaço livre em disco.', big: 'O perfil ultrapassa o limite de 128 MiB.',
+    question: 'Restaurar este perfil?', file: 'Arquivo .masame', current: 'Atual', backupLabel: 'Backup',
+    games: 'Partidas', reviews: 'Revisões', draft: 'Rascunho de estudo', workshops: 'Ateliês', yes: 'Sim', no: 'Não',
+    confirm: (date: string, n: number, r: number) => `Backup de ${date} · ${n} partida${n === 1 ? '' : 's'} · ${r} ${r === 1 ? 'revisão' : 'revisões'}. Substituir o perfil atual e reabrir o Masame? Uma cópia do perfil anterior será mantida.`,
+    missing: (n: number) => n === 1 ? 'Falta uma partida local neste backup.' : `Faltam ${n.toLocaleString('pt-BR')} partidas locais neste backup.`,
+    replace: 'O backup substituirá todo o seu perfil, incluindo seu progresso e suas configurações.',
+    recover: 'Use “Perfil anterior” para voltar ao estado atual.',
+    cancel: 'Cancelar', accept: 'Restaurar e reabrir', applying: 'Restaurando o perfil…',
+    online: 'Não é possível restaurar um perfil enquanto você joga online ou se conecta a uma partida.',
+    timed: 'Termine a partida com relógio antes de restaurar um perfil.',
+    analysis: 'Aguarde o fim do cálculo ou saia da análise antes de restaurar um perfil.',
+    unsaved: 'Salve as últimas jogadas em um arquivo SGF antes de restaurar um perfil.',
+    leave: 'Volte à partida e salve o SGF antes de restaurar um perfil.',
+    saveGame: 'Salvar partida em SGF…', saving: 'Salvando sua partida…',
+    sgfDone: 'Partida salva. Agora você pode abrir um backup.',
+    sgfFail: 'Não foi possível salvar o SGF. Confira a pasta escolhida e o espaço livre em disco.',
+    save: 'Não foi possível confirmar se os dados foram salvos. Mantenha o Masame aberto e confira o espaço livre em disco.', retry: 'Tentar novamente',
+    reverted: 'A restauração falhou. O perfil anterior foi recuperado.', recovered: 'Perfil restaurado.',
+    backup: 'O backup automático do perfil falhou.', close: 'Fechar',
   },
 }
 
@@ -220,11 +271,10 @@ export function DraftWarning() {
     const focused = document.activeElement
     if (focused?.closest('.folio')) focused.scrollIntoView({ block: 'nearest' })
   }, [])
-  const fr = lang === 'fr'
-  const title = failed ? fr ? 'Échec de la nouvelle tentative' : 'Could not save the draft'
-    : fr ? 'Brouillon non enregistré' : 'Draft not saved'
+  const title = failed ? ui('Échec de la nouvelle tentative', 'Could not save the draft', 'No se pudo guardar el borrador', 'Não foi possível salvar o rascunho')
+    : ui('Brouillon non enregistré', 'Draft not saved', 'Borrador sin guardar', 'Rascunho não salvo')
   return <div className="draft-warning" role="alert">
-    <div><strong>{title}</strong>{fr ? 'Exporte le SGF avant de fermer.' : 'Export the SGF before closing.'}</div>
+    <div><strong>{title}</strong>{ui('Exporte le SGF avant de fermer.', 'Export the SGF before closing.', 'Exporta el SGF antes de cerrar.', 'Exporte o SGF antes de fechar.')}</div>
     <button type="button" onClick={e => {
       const button = e.currentTarget
       const next = button.closest('.card-in')?.querySelector<HTMLButtonElement>('.acts .act:last-child')

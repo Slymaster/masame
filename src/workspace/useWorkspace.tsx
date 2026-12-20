@@ -1,3 +1,4 @@
+import { ui } from '../i18n/ui'
 import type { Surface } from './CompareBoards'
 import { MoveTrack } from '../Timeline'
 import { Icon } from '../Icon'
@@ -17,6 +18,8 @@ import { askFirst, saveSgfFile } from '../files'
 import { noDead } from '../scoring'
 import { sameOrigin, snapshot, Study } from './document'
 import { FirstSteps, progress, remember, retryHint, STEPS } from './firstSteps'
+import { Capture } from './capture'
+import { CapturePanel } from './CapturePanel'
 import { FirstStepsPanel } from './FirstStepsPanel'
 import { compare, prepareComparison, reviewChoices, type Ask, type Candidates, type Comparison } from './comparison'
 
@@ -26,9 +29,8 @@ type ReviewLink = {
   at: number; played?: Vertex | null; alternative?: Vertex | null; lesson: boolean; back: () => void
 }
 type Mode = 'study' | 'compare' | 'guide'
-const frEn = (a: string, b: string) => lang === 'fr' ? a : b
 const label = (i: number) => i === 0 ? 'A' : 'B'
-const labels = () => [frEn('Jouer', 'Play'), frEn('Étudier', 'Study'), frEn('Analyser', 'Analyze'), frEn('S’entraîner', 'Practice')]
+const labels = () => [ui('Jouer', 'Play', 'Jugar', 'Jogar'), ui('Étudier', 'Study', 'Estudiar', 'Estudar'), ui('Analyser', 'Analyze', 'Analizar', 'Analisar'), ui('S’entraîner', 'Practice', 'Práctica', 'Treino')]
 const noop = () => {}
 const unavailable = () => false
 const same = (a: Vertex, b: Vertex) => a[0] === b[0] && a[1] === b[1]
@@ -38,7 +40,9 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   enter: (mode: Mode | null) => void; ask: Ask; openNetworks: () => void; onStart: () => void
 }) {
   const [doc, setDoc] = useState<Study | null>(null)
-  const [guide, setGuide] = useState<FirstSteps | null>(null)
+  const [lesson, setGuide] = useState<FirstSteps | Capture | null>(null)
+  const guide = lesson instanceof FirstSteps ? lesson : null
+  const round = mode === 'guide' && lesson instanceof Capture ? lesson : null
   const [review, setReview] = useState<ReviewLink | null>(null)
   const [pending, setPending] = useState<Study | null>(null)
   const [moves, setMoves] = useState<Choices>([null, null])
@@ -84,14 +88,21 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     }
     enter(target)
   }
+  const practice = () => {
+    if (blocked) return
+    cancel(); setReview(null); setGuide(new Capture()); enter('guide')
+  }
   const isGuide = mode === 'guide', comparing = mode === 'compare'
-  const open = !!mode && !blocked && (isGuide ? !!guide : !!doc)
-  const g = isGuide ? guide?.game : doc?.game
+  const open = !!mode && !blocked && (isGuide ? !!lesson : !!doc)
+  const g = isGuide ? lesson?.game : doc?.game
   // Comparing on a new board is transient. Only entering Study asks who owns the single draft.
   const choosing = mode === 'study' && !!pending
   const persist = () => {
     if (!doc || pending) return
-    if (!doc.persist() && !onlyPendingSave(DRAFT)) say(frEn('Copie non enregistrée. Exporte le SGF avant de fermer.', 'Draft not saved. Export SGF before closing.'))
+    if (!doc.persist() && !onlyPendingSave(DRAFT)) say(ui('Copie non enregistrée. Exporte le SGF avant de fermer.',
+      'Draft not saved. Export SGF before closing.',
+      'Borrador sin guardar. Exporta el SGF antes de cerrar.',
+      'Rascunho não salvo. Exporte o SGF antes de fechar.'))
   }
   const edit = (f: (s: Study) => void) => {
     if (!doc || choosing) return
@@ -109,20 +120,25 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
   const save = async () => {
     if (!open || !target) return
     const id = generation.current
-    const name = choosing ? 'Masame-draft.sgf' : isGuide ? 'Masame-9x9.sgf' : 'Masame-study.sgf'
+    const name = choosing ? 'Masame-draft.sgf' : round ? 'Masame-5x5.sgf' : isGuide ? 'Masame-9x9.sgf' : 'Masame-study.sgf'
     try { if (await saveSgfFile(saveSgf(target), name) && generation.current === id) say(t.saved) }
     catch (e) { if (generation.current === id) say(t.saveFailed(failureText(e))) }
   }
   const replace = async () => {
     if (!choosing || !doc) return
     const id = generation.current
-    const warning = frEn('Les notes et les variantes du brouillon actuel seront perdues. Le remplacer par cette position ?',
-      'The current draft’s notes and variations will be lost. Replace it with this position?')
+    const warning = ui('Les notes et les variantes du brouillon actuel seront perdues. Le remplacer par cette position ?',
+      'The current draft’s notes and variations will be lost. Replace it with this position?',
+      'Se perderán las notas y variantes del borrador actual. ¿Reemplazarlo con esta posición?',
+      'As notas e variantes do rascunho atual serão perdidas. Substituir por esta posição?')
     try {
-      if (!await askFirst(warning, frEn('Remplacer le brouillon', 'Replace draft')) || generation.current !== id) return
+      if (!await askFirst(warning, ui('Remplacer le brouillon', 'Replace draft', 'Reemplazar borrador', 'Substituir rascunho')) || generation.current !== id) return
       if (doc.persist('replace')) { setPending(null); cancel(); return }
     } catch { /* A failed confirmation must never discard a draft. */ }
-    if (generation.current === id) say(frEn('Brouillon conservé. Remplacement impossible.', 'Your draft was kept. Unable to replace it.'))
+    if (generation.current === id) say(ui('Brouillon conservé. Remplacement impossible.',
+      'Your draft was kept. Unable to replace it.',
+      'Se conservó tu borrador. No fue posible reemplazarlo.',
+      'Seu rascunho foi mantido. Não foi possível substituí-lo.'))
   }
   const run = async (pair: Candidates) => {
     if (!g || !network || blocked) return
@@ -157,16 +173,20 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
       tools.inspect(v)
       return false
     }
+    if (round) { const ok = round.play(v); draw(); return ok }
     if (isGuide && guide) {
       const ok = guide.try(v)
-      if (!ok) say(retryHint(lang === 'fr', guide, v))
+      if (!ok) say(retryHint(lang, guide, v))
       guideProgress()
       return ok && guide.step !== 1 && guide.step !== 4
     }
     if (comparing) {
       if (!v || blocked || g.info.size > 19 || moves.every(Boolean) || g.ended) return false
       if (!g.isLegal(v) || moves.some(x => x && same(v, x))) {
-        say(frEn('Choisis une autre intersection libre et légale.', 'Pick another legal empty intersection.')); return false
+        say(ui('Choisis une autre intersection libre et légale.',
+          'Pick another legal empty intersection.',
+          'Elige otra intersección vacía y legal.',
+          'Escolha outra interseção vazia e válida.')); return false
       }
       choose(moves[0] ? [moves[0], v] : [v, moves[1]])
       return false
@@ -175,17 +195,17 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     edit(s => { const r = s.play(v); ok = r === 'ok'; if (!ok) say(pick(t.refused, r) ?? '') })
     return ok
   }
-  const none = { open: false, navigable: false, document: null, archive: null, displayed: null, choosing: false, start, close, play: unavailable, step, save, browse, busy: false,
+  const none = { open: false, navigable: false, document: null, archive: null, displayed: null, choosing: false, start, practice, capturing: false, close, play: unavailable, step, save, browse, busy: false,
     board: null, keys: null, info: null, note: null, body: null, acts: null, links: [] as [string, string, () => void][] }
   if (!open || !g) return none
-  const displayed = isGuide ? guide!.displayed : preview?.game ?? g
+  const displayed = round ? round.game : isGuide ? guide!.displayed : preview?.game ?? g
   const board: Partial<Board3DState> = {
     signMap: displayed.board.signMap, last: tools?.onLast ? null : displayed.lastMove?.vertex ?? null, coords: true, toPlay: displayed.toPlay, pending: null,
     diagram: tools?.ink, drawing: tools?.drawing, inspectable: tools?.inspect ? tools.escape ? 'follow' : 'select' : undefined,
-    interactive: !!tools?.drawing || (isGuide ? !guide!.done && guide!.step !== 5 : !choosing && !g.ended && (!comparing || g.info.size <= 19 && !blocked && !moves.every(Boolean))),
+    interactive: !!tools?.drawing || (round ? !round.done : isGuide ? !guide!.done && guide!.step !== 5 : !choosing && !g.ended && (!comparing || g.info.size <= 19 && !blocked && !moves.every(Boolean))),
     captures: { black: displayed.board.getCaptures(1), white: displayed.board.getCaptures(-1) },
     ownership: null, counting: isGuide && guide?.correction ? { dead: noDead(g.board.signMap), territory: guide.total.territory } : null,
-    marks: isGuide ? guide!.marks : (preview ? [] : moves).flatMap((v, i): Mark[] => v ? [{ v, label: label(i), tone: 'ok' }] : []),
+    marks: round ? round.marks : isGuide ? guide!.marks : (preview ? [] : moves).flatMap((v, i): Mark[] => v ? [{ v, label: label(i), tone: 'ok' }] : []),
   }
   const keys: Record<string, (() => void) | undefined> = { escape: tools?.escape ?? close, p: isGuide || comparing || tools?.drawing ? noop : () => play(null),
     arrowleft: isGuide ? noop : () => browse(-1), arrowright: isGuide ? noop : () => browse(1),
@@ -193,10 +213,14 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     home: isGuide ? noop : () => browse(-g.cursor), end: isGuide ? noop : () => browse(g.moves.length), ' ': undefined }
   const common = { ...none, open: true, navigable: !choosing && !busy, document: g, archive: target, displayed, choosing, play, busy, board, info: g.info, keys, note: msg }
   const back = <button className="act" onClick={close}>{returning
-    ? returning.lesson ? frEn('Retour à la leçon', 'Back to the lesson') : t.toReport
+    ? returning.lesson ? ui('Retour à la leçon', 'Back to the lesson', 'Volver a la lección', 'Voltar à lição') : t.toReport
     : t.backToGame}</button>
+  if (round) {
+    const body = <CapturePanel round={round} redraw={draw} restart={practice} lessons={() => start('guide')} start={onStart} />
+    return { ...common, capturing: true, note: null, body, acts: back }
+  }
   if (isGuide && guide) {
-    const body = <FirstStepsPanel guide={guide} feedback={msg} pass={() => play(null)} start={onStart}
+    const body = <FirstStepsPanel guide={guide} practice={practice} feedback={msg} pass={() => play(null)} start={onStart}
       jump={i => { say(''); setGuide(new FirstSteps(i)) }} redraw={() => { say(''); guideProgress() }} />
     return { ...common, note: null, body, acts: back }
   }
@@ -208,10 +232,13 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     const v = moves[index]
     if (v) setPreview({ index, game: g.branch(g.cursor, reply === undefined ? [v] : [v, reply]) })
   }
-  const startTitle = frEn('Revenir au point de départ', 'Return to the starting position') + ' · ' + t.move(doc.startNumber)
+  const startTitle = ui('Revenir au point de départ', 'Return to the starting position', 'Volver a la posición de partida', 'Voltar à posição de partida') + ' · ' + t.move(doc.startNumber)
   const returnToStart = () => {
     edit(s => {
-      if (!s.returnToStart()) say(frEn('Position de départ introuvable.', 'Starting position unavailable.'))
+      if (!s.returnToStart()) say(ui('Position de départ introuvable.',
+        'Starting position unavailable.',
+        'Posición de partida no disponible.',
+        'Posição de partida indisponível.'))
     })
     folio.current?.querySelector<HTMLInputElement>('.tl input[type=range]')?.focus({ preventScroll: true })
   }
@@ -219,46 +246,52 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     ? reviewChoices(g, returning.played, returning.alternative) : null
   const body = <section className="folio" ref={folio}>
     <div className="study-turn"><i aria-hidden="true" className={g.toPlay === 1 ? 'black' : 'white'} />
-      {frEn(`${t.color(g.toPlay)} au trait`, `${t.color(g.toPlay)} to play`)}
+      {ui(`${t.color(g.toPlay)} au trait`, `${t.color(g.toPlay)} to play`, `Juega ${t.color(g.toPlay)}`, `Vez de ${t.color(g.toPlay)}`)}
       {!choosing && !doc.atStart && <button className="to-start" title={startTitle} aria-label={startTitle} onClick={returnToStart}>
-        <Icon name="arrow-back-up" />{frEn('Départ', 'Start')} · {doc.startNumber}
+        <Icon name="arrow-back-up" />{ui('Départ', 'Start', 'Inicio', 'Início')} · {doc.startNumber}
       </button>}
       {g.lastMove && <span>{t.color(g.lastMove.sign)} · {g.lastMove.vertex ? gtp(g.lastMove.vertex, g.info.size) : t.pass}</span>}
     </div>
     {choosing ? <>
-      <Suspense fallback={<p role="status">{frEn('Lecture du brouillon…', 'Reading draft…')}</p>}>
+      <Suspense fallback={<p role="status">{ui('Lecture du brouillon…', 'Reading draft…', 'Leyendo borrador…', 'Lendo rascunho…')}</p>}>
         <DraftPreview game={pending.game} />
       </Suspense>
-      <button className="ink-action" onClick={() => { setDoc(pending); setPending(null); cancel() }}>{frEn('Reprendre le brouillon', 'Resume draft')}</button>
-      <button className="link change-study" onClick={replace}>{frEn('Remplacer le brouillon par cette position…', 'Replace draft with this position…')}</button>
+      <button className="ink-action" onClick={() => { setDoc(pending); setPending(null); cancel() }}>{ui('Reprendre le brouillon', 'Resume draft', 'Reanudar borrador', 'Retomar rascunho')}</button>
+      <button className="link change-study" onClick={replace}>{ui('Remplacer le brouillon par cette position…',
+        'Replace draft with this position…',
+        'Reemplazar borrador con esta posición…',
+        'Substituir rascunho por esta posição…')}</button>
     </> : <>
-      <MoveTrack label={frEn('Position étudiée', 'Study position')} g={g} go={i => browse(i - g.cursor)} />
+      <MoveTrack label={ui('Position étudiée', 'Study position', 'Estudiar posición', 'Estudar posição')} g={g} go={i => browse(i - g.cursor)} />
       {!comparing ? <>
         {tools?.panel}
         <VariationMap game={g} surface={surface} navigate={op => edit(s => op(s.game))} />
-        <label>{frEn('Note de position', 'Position note')}
+        <label>{ui('Note de position', 'Position note', 'Nota de la posición', 'Nota da posição')}
           <textarea value={comment} rows={3} maxLength={16000}
             onChange={e => { const value = e.currentTarget.value; edit(s => s.annotate(value, editing.current === pos)); editing.current = pos }}
             onBlur={() => { editing.current = null }}
             onKeyDown={e => { if (e.key === 'Escape' || (e.metaKey || e.ctrlKey) && e.key === 'Enter') e.currentTarget.blur() }} />
         </label>
         <div className="folio-row"><button disabled={!doc.canUndo} onClick={() => step()}>{t.undo}</button>
-          <button disabled={!doc.canRedo} onClick={() => step(true)}>{frEn('Rétablir', 'Redo')}</button>
+          <button disabled={!doc.canRedo} onClick={() => step(true)}>{ui('Rétablir', 'Redo', 'Rehacer', 'Refazer')}</button>
           <button disabled={g.ended || !!tools?.drawing} onClick={() => play(null)}>{t.pass}</button></div>
       </> : <ComparePanel game={g} surface={surface} network={network} openNetworks={openNetworks} busy={busy} failed={failed}
           moves={moves} suggested={suggested} choose={choose} candidates={candidates} proof={proof} preview={preview} show={show} run={run} cancel={cancel}
           chooseAgain={i => { cancel(); setMoves(i ? [moves[0], null] : [null, moves[1]]) }}
           explore={v => { edit(s => s.play(v)); enter('study') }} />}
-      {comparing && pending && !candidates && <p className="quiet draft-kept">{frEn('Ton brouillon reste intact dans Étudier.', 'Your draft is safe in Study.')}</p>}
+      {comparing && pending && !candidates && <p className="quiet draft-kept">{ui('Ton brouillon reste intact dans Étudier.',
+        'Your draft is safe in Study.',
+        'Tu borrador está a salvo en Estudio.',
+        'Seu rascunho está salvo em Estudo.')}</p>}
     </>}
   </section>
   return { ...common, body, acts: <>{back}<button className="act" onClick={save}>
-    {choosing ? frEn('Exporter le brouillon', 'Export draft') : frEn('Exporter le SGF', 'Export SGF')}</button></> }
+    {choosing ? ui('Exporter le brouillon', 'Export draft', 'Exportar borrador', 'Exportar rascunho') : ui('Exporter le SGF', 'Export SGF', 'Exportar SGF', 'Exportar SGF')}</button></> }
 }
 
 export function WorkspaceBar({ active, locked, pick }: { active: number; locked: boolean; pick: (i: number) => void }) {
-  return <nav className="workspaces" aria-label={frEn('Activités', 'Activities')}>
-    {labels().map((s, i) => <button key={i} aria-label={frEn('Activité ', 'Workspace ') + s} title={s + ' · Alt+' + (i + 1)} aria-current={i === active ? 'page' : undefined}
+  return <nav className="workspaces" aria-label={ui('Activités', 'Activities', 'Actividades', 'Atividades')}>
+    {labels().map((s, i) => <button key={i} aria-label={ui('Activité ', 'Workspace ', 'Espacio de trabajo ', 'Área de trabalho') + s} title={s + ' · Alt+' + (i + 1)} aria-current={i === active ? 'page' : undefined}
       disabled={locked && i > 0} onClick={() => pick(i)}>{s}</button>)}
   </nav>
 }

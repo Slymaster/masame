@@ -40,3 +40,28 @@
 .first-steps .link:hover, .lesson-index summary:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 4px }
 .lesson-nav { justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--rule); padding-top: 4px }
 .first-steps :is(button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+
+.capture-lesson .folio-row button { flex: 1; background: var(--well); border-radius: 7px; min-height: 40px }
+.capture-lesson .folio-row button[aria-pressed=true] { color: var(--accent); box-shadow: inset 0 0 0 1px currentColor }
+.capture-lesson .lesson-feedback { font-weight: 550; color: var(--ink); text-wrap: pretty }
+.capture-lesson .lesson-group b { color: var(--accent) }
+.stage:not(.desktop) .first-steps { gap: 8px; font-size: 14px }
+.stage:not(.desktop) .first-steps h2 { font-size: 26px }
+.stage:not(.desktop) .first-steps :is(button, summary) { min-height: 44px }
+@media screen and (max-width: 700px) {
+  /* Keep the board still as a move, explanation or choice changes the lesson height. */
+  .stage:has(.first-steps) .board-wrap { flex: 0 0 clamp(200px, 100% - 304px, 100vw); min-height: 200px; margin-bottom: 6px }
+  .stage:has(.first-steps) .board-wrap > .note:empty, .card:has(.first-steps) .meta { display: none }
+  .stage:has(.first-steps) :is(.card, .card-in, .body) { flex: 1 1 0 }
+  .card:has(.first-steps) .act { min-height: 44px; padding-block: 6px }
+  .stage:not(.desktop) .first-steps { align-content: start; grid-template-columns: minmax(0, 1fr); line-height: 1.35 }
+  .first-steps .link { margin: 0; padding-block: 5px }
+  .first-steps .lesson-nav { padding-top: 0 }
+  .first-steps .lesson-group { padding-top: 4px }
+  .stage:not(.desktop) .first-steps .lesson-hint { margin-block: 0 }
+}
+@media screen and (max-width: 700px) and (max-height: 660px) {
+  .stage:not(.desktop) .first-steps { gap: 4px; padding-block: 4px }
+  .first-steps .lesson-path { margin-top: -5px }
+  .stage:not(.desktop) .first-steps h2 { font-size: 23px }
+}

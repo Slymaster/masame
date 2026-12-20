@@ -1,5 +1,8 @@
+import { ui } from './i18n/ui'
+import { isLang } from './i18n'
 // A portable profile deliberately excludes OGS identity, session credentials,
 // network files, UI/debug caches and arbitrary WebView storage.
+import { localRules, validKomi } from './rules'
 import { call, inTauri } from './katago'
 import { loadSgf } from './sgf'
 import { profileAction } from './library'
@@ -33,7 +36,7 @@ export const PORTABLE = [
 ]
 const settings = new Set(('lang opponent ogsSpeed color myRank aiRank autoAdjust botResign delay territory renderer camera light sunMinute hemisphere highContrast ' +
   'decor stones ambientSound depthOfField opponentHand goban wood langChosen panelHidden coords autoUpdate updateChecked autoplay ' +
-  'botResignMigrated handicap clock style era mentor').split(' '))
+  'botResignMigrated localRules localKomi handicap clock style era mentor').split(' '))
 const record = (x: unknown): x is Record<string, unknown> => !!x && !Array.isArray(x) && typeof x === 'object'
 const invalid = (): never => { throw new Error('profile_invalid') }
 
@@ -63,6 +66,8 @@ export function checkStores(stores: Stores) {
     const v = JSON.parse(raw)
     if (k === 'baduk.settings') {
       if (!record(v) || Object.entries(v).some(([key,x]) => !settings.has(key) || !['boolean', 'number', 'string'].includes(typeof x))) invalid()
+      if ('localRules' in v && localRules(v.localRules) !== v.localRules) invalid()
+      if ('localKomi' in v && !validKomi(v.localKomi)) invalid()
       if ('hemisphere' in v && !validHemisphere(v.hemisphere)) invalid()
       if (('sunMinute' in v || v.light === 'manual') && !validMinute(v.sunMinute)) invalid()
     } else if (k === 'masame.firstSteps') { if (!Number.isSafeInteger(v) || v < 0) invalid() }
@@ -173,10 +178,12 @@ export async function prepareProfile() {
     if (import.meta.env.DEV && (e as { code?: string })?.code === 'unmocked') return
     // Keep the recovery journal intact. Starting React would write defaults into
     // a partially restored store, so allow a retry without mounting the app.
-    const root = document.getElementById('root')!, fr = navigator.language.startsWith('fr')
+    const root = document.getElementById('root')!, preferred = navigator.language.split('-')[0]
+    const locale = isLang(preferred) ? preferred : 'en'
     const msg = document.createElement('p'), button = document.createElement('button')
-    msg.textContent = fr ? 'La restauration est interrompue. Vérifie l’espace disque et réessaie.' : 'Restore interrupted. Check free disk space and try again.'
-    button.textContent = fr ? 'Réessayer' : 'Try again'
+    msg.textContent = ui('La restauration est interrompue. Vérifie l’espace disque et réessaie.', 'Restore interrupted. Check free disk space and try again.',
+      'Restauración interrumpida. Comprueba el espacio libre y vuelve a intentarlo.', 'Restauração interrompida. Confira o espaço livre e tente novamente.', locale)
+    button.textContent = ui('Réessayer', 'Try again', 'Reintentar', 'Tentar novamente', locale)
     button.onclick = () => location.reload()
     root.replaceChildren(msg, button)
     document.documentElement.dataset.ready = ''

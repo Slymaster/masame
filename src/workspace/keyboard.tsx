@@ -1,5 +1,6 @@
+import { ui } from '../i18n/ui'
 import { useLayoutEffect, useState, type KeyboardEvent } from 'react'
-import { lang, t } from '../i18n'
+import { t } from '../i18n'
 import type { Vertex } from '../game'
 import type { Board3DState } from '../board3d/Board3D'
 import { gtp } from '../katago'
@@ -28,17 +29,26 @@ export function useKeyboardBoard(state: Board3DState, place: (v: Vertex) => void
     else if (!e.repeat && (state.interactive || state.inspectable && stone)) place([x, y])
   }
   const stone = state.signMap[y][x]
-  const label = stone ? t.color(stone) : lang === 'fr' ? 'vide' : 'empty'
+  const label = stone ? t.color(stone) : ui('vide', 'empty', 'vacío', 'vazio')
   const here = ([i, j]: Vertex) => i === x && j === y
   const mark = state.diagram?.points.find(p => here(p.at))
   const lines = state.diagram?.links.filter(l => here(l.from) || here(l.to)).map(l =>
-    [markName(l.kind, lang === 'fr'), gtp(l.from, n), gtp(l.to, n)].join(' ')).join(', ')
+    [markName(l.kind), gtp(l.from, n), gtp(l.to, n)].join(' ')).join(', ')
   const a11y = isMobile ? {} : {
     tabIndex: 0, role: 'application', onKeyDown,
     'aria-description': state.drawing
-      ? lang === 'fr' ? 'Flèches pour parcourir, Entrée pour annoter, Échap pour arrêter.' : 'Arrows to explore, Enter to mark, Escape to stop.'
-      : state.inspectable ? lang === 'fr' ? 'Flèches pour parcourir, Entrée sur une pierre pour suivre son groupe.' : 'Arrows to explore, Enter on a stone to follow its group.'
-      : lang === 'fr' ? 'Flèches pour parcourir, Entrée pour jouer, Échap pour quitter le goban.' : 'Arrows to explore, Enter to play, Escape to leave the board.',
+      ? ui('Flèches pour parcourir, Entrée pour annoter, Échap pour arrêter.',
+        'Arrows to explore, Enter to mark, Escape to stop.',
+        'Flechas para explorar, Intro para marcar, Esc para terminar.',
+        'Setas para explorar, Enter para marcar, Esc para parar.')
+      : state.inspectable ? ui('Flèches pour parcourir, Entrée sur une pierre pour suivre son groupe.',
+        'Arrows to explore, Enter on a stone to follow its group.',
+        'Flechas para explorar, Intro sobre una piedra para seguir su grupo.',
+        'Setas para explorar, Enter em uma pedra para acompanhar o grupo.')
+      : ui('Flèches pour parcourir, Entrée pour jouer, Échap pour quitter le goban.',
+        'Arrows to explore, Enter to play, Escape to leave the board.',
+        'Flechas para explorar, Intro para jugar, Esc para salir del tablero.',
+        'Setas para explorar, Enter para jogar, Esc para sair do tabuleiro.'),
     onFocus: (e: React.FocusEvent<HTMLCanvasElement>) => { if (e.currentTarget.matches(':focus-visible')) setCursor([x, y]) },
     onBlur: () => setCursor(null),
     // A pointing device should keep the history shortcuts available after a move.
@@ -48,12 +58,12 @@ export function useKeyboardBoard(state: Board3DState, place: (v: Vertex) => void
   const visible = !!cursor && !isMobile && !state.frameOnly
   return { a11y, state: visible ? { ...state, frame: [x, y, x, y] as [number, number, number, number] } : state,
     announcement: !isMobile && <output className="board-cursor" aria-live="polite" aria-atomic="true" hidden={!visible}>
-      {visible && [gtp([x, y], n), label, mark?.shape && markName(mark.shape, lang === 'fr'), mark?.label, lines,
-        state.diagram?.group?.liberties.some(here) && (lang === 'fr' ? 'Liberté' : 'Liberty'),
-        state.diagram?.group?.stones.some(here) && (lang === 'fr' ? 'Groupe suivi' : 'Selected group'),
-        state.drawing ? markName(state.drawing, lang === 'fr')
-          : state.inspectable === 'follow' && stone ? (lang === 'fr' ? 'Échap pour arrêter le suivi' : 'Escape to stop following')
-          : state.inspectable && stone ? (lang === 'fr' ? 'Entrée pour suivre' : 'Enter to follow')
+      {visible && [gtp([x, y], n), label, mark?.shape && markName(mark.shape), mark?.label, lines,
+        state.diagram?.group?.liberties.some(here) && (ui('Liberté', 'Liberty', 'Libertad', 'Liberdade')),
+        state.diagram?.group?.stones.some(here) && (ui('Groupe suivi', 'Selected group', 'Grupo seleccionado', 'Grupo selecionado')),
+        state.drawing ? markName(state.drawing)
+          : state.inspectable === 'follow' && stone ? (ui('Échap pour arrêter le suivi', 'Escape to stop following', 'Esc para dejar de seguir', 'Esc para parar de acompanhar'))
+          : state.inspectable && stone ? (ui('Entrée pour suivre', 'Enter to follow', 'Intro para seguir', 'Enter para acompanhar'))
           : state.interactive && t.color(state.toPlay)].filter(Boolean).join(' · ')}
     </output> }
 }

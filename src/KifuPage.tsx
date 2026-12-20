@@ -1,3 +1,4 @@
+import { analysisRulesLabel } from './rules'
 // Partager › Kifu: the record as a book prints it, on a page of its own that the system print dialog turns into paper
 // or a PDF (@media print in styles.css), or saved as one PNG.
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -40,7 +41,7 @@ export function Kifu({ game, source, ranks, onClose }: { game: Game; source: str
   // the AI's name already carries its rank ("KataGo human 10k")
   const named = (i: number) => ranks[i] && !names[i].endsWith(ranks[i]) ? `${names[i]} ${ranks[i]}` : names[i]
   const title = `${named(0)} – ${named(1)}`
-  const meta = [date, t.board(size, komi), res && [t.ended(res.winner, res.how, res.points), res.winner ? t.endedHow(res.how, res.points) : ''].filter(Boolean).join(' '), source]
+  const meta = [date, t.board(size, komi, analysisRulesLabel(game.info.rules, t)), res && [t.ended(res.winner, res.how, res.points), res.winner ? t.endedHow(res.how, res.points) : ''].filter(Boolean).join(' '), source]
     .filter(Boolean).join(' · ')
 
   const png = async () => {

@@ -1,3 +1,4 @@
+import { ui } from '../i18n/ui'
 // The exercises trainer: your reviews' key moments, practised like the joseki; it borrows the board and the card while open.
 // KataGo grades each answer (through App's ask, which queues it behind any other query).
 import { useEffect, useMemo, useRef, useState, type MouseEventHandler, type RefObject } from 'react'
@@ -5,7 +6,7 @@ import type { Board3DState } from '../board3d/Board3D'
 import type { Mark } from '../board/BoardView'
 import { askFirst } from '../files'
 import type { Game, Sign, Vertex } from '../game'
-import { failureText, lang, pick, t } from '../i18n'
+import { failureText, pick, t } from '../i18n'
 import { isMobile } from '../platform'
 import { Icon } from '../Icon'
 import { note as journal } from '../journal'
@@ -213,7 +214,10 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
     : session.only === 'ld' ? hasLife ? t.tsDone : t.tsEmpty
     : hasFind || !session.only && hasLife ? t.exDone : t.exEmpty
   const note = say ?? (!run || !x ? !canAnalyze ? t.exNeedsNet : nothing
-    : run.uncertain ? lang === 'fr' ? 'Lecture incertaine ou historique incomplet. Aucune note. Ton calendrier de révision reste inchangé.' : 'Uncertain reading or incomplete history. No grade or schedule change.'
+    : run.uncertain ? ui('Lecture incertaine ou historique incomplet. Aucune note. Ton calendrier de révision reste inchangé.',
+      'Uncertain reading or incomplete history. No grade or schedule change.',
+      'Lectura incierta o historial incompleto. Se mantienen la calificación y el calendario.',
+      'Leitura incerta ou histórico incompleto. Nota e calendário inalterados.')
     : run.error ? t.answerFailed(failureText(run.error))
     : !run.tried ? ld ? t.tsAsk(x.sign, live) : yose ? t.yoAsk(x.sign) : t.exAsk(x.sign, played ? gtp(played, x.size) : null, x.loss)
     : run.gap === null || run.line === 'reply' && replaying ? t.exChecking

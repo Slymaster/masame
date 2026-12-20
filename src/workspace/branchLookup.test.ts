@@ -25,8 +25,8 @@ describe('local variation search', () => {
       expect(lookup(fork, 9, word).hits).toEqual([{ index: 2, hit: 0 }, { index: 4, hit: 0 }])
     }
     const line = lookup(fork, 9, '3').at(0).nodes
-    expect(line.map(n => shortLabel(n, 9, true))).toEqual(['Passe', 'Pos.', 'Note', 'C6'])
-    expect(shortLabel(line[0], 9, false)).toBe('Pass')
+    expect(line.map(n => shortLabel(n, 9, 'fr'))).toEqual(['Passe', 'Pos.', 'Note', 'C6'])
+    expect(shortLabel(line[0], 9, 'en')).toBe('Pass')
   })
 
   it('searches names and comments, preserving Japanese marks and stopping before nested choices', () => {

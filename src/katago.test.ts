@@ -49,9 +49,9 @@ describe('positionQuery', () => {
     expect(positionQuery(g)).toMatchObject({ rules: 'japanese', komi: 7.5 })
     expect(saveSgf(g)).toContain('RU[House rules]')
   })
-  it('only offers the local territory count for matching rules', () => {
-    for (const name of [undefined, 'Japanese', 'Korean']) expect(canCountLocally(name)).toBe(true)
-    for (const name of ['Chinese', 'AGA', 'House rules']) expect(canCountLocally(name)).toBe(false)
+  it('only offers the local count for matching rules', () => {
+    for (const name of [undefined, 'Japanese', 'Korean', 'Chinese', 'AGA']) expect(canCountLocally(name)).toBe(true)
+    for (const name of ['Chinese-OGS', 'NZ', 'House rules']) expect(canCountLocally(name)).toBe(false)
   })
   it('starts from the last setup position at or before the cursor', () => {
     const g = loadSgf('(;SZ[9]AB[aa];W[ee];B[cc];AW[gg]AE[ee]PL[B];B[ii];W[];C[x];B[ab])')

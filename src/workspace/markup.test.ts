@@ -86,14 +86,14 @@ describe('SGF markup', () => {
     const game = loadSgf('(;SZ[9]SQ[ee];B[aa](;W[bb];AR[aa:dd]C[note])(;W[cc]LB[aa:1]))')
     const go = vi.fn()
     for (const term of ['repères', 'markup', 'annotations']) {
-      const found = findDestinations(term, {}, { game, go }, true)
+      const found = findDestinations(term, {}, { game, go }, 'fr')
       expect(found.map(m => m.at)).toEqual([0, 3])
       expect(found[1].title).toBe('Coup 2')
       found[1].run()
       expect(go).toHaveBeenCalledWith(3)
     }
     game.switchVariation(1)
-    expect(findDestinations('marks', {}, { game, go }, false).map(m => m.at)).toEqual([0, 2])
-    expect(findDestinations('repères', {}, null, true)).toHaveLength(0)
+    expect(findDestinations('marks', {}, { game, go }, 'en').map(m => m.at)).toEqual([0, 2])
+    expect(findDestinations('repères', {}, null, 'fr')).toHaveLength(0)
   })
 })

@@ -1,9 +1,9 @@
+import { ui } from '../i18n/ui'
 import { useLayoutEffect, useMemo, useState } from 'react'
 import type { Vertex } from '../game'
 import { useStudyChain } from './StudyChain'
 import { Icon } from '../Icon'
 import { gtp } from '../katago'
-import { lang } from '../i18n'
 import type { Study } from './document'
 import { diagram, markedAt, markName, nextLabel, type Stroke } from './markup'
 import './studyTools.css'
@@ -19,7 +19,7 @@ const same = (v: Vertex, p: Vertex) => v[0] === p[0] && v[1] === p[1]
 const glyph = (tool: keyof typeof paths) => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[tool]} /></svg>
 
 export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) => void) {
-  const fr = lang === 'fr', g = doc?.game, node = g?.nodes[g.cursor], size = g?.info.size ?? 0
+  const g = doc?.game, node = g?.nodes[g.cursor], size = g?.info.size ?? 0
   const [tool, select] = useState<keyof typeof paths | null>(null)
   const chain = useStudyChain(tool ? undefined : g, i => edit(s => s.game.goTo(i)))
   const [anchor, start] = useState<Vertex>()
@@ -33,8 +33,8 @@ export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) =
 
   const count = marks.points.reduce((n, m) => n + (m.shape && m.label ? 2 : 1), marks.links.length)
   const last = g.lastMove?.vertex
-  const visibility = hidden ? fr ? 'Afficher les repères' : 'Show markup' : fr ? 'Masquer les repères' : 'Hide markup'
-  const title = fr ? 'Repères' : 'Markup', done = fr ? 'Terminer' : 'Done'
+  const visibility = hidden ? ui('Afficher les repères', 'Show markup', 'Mostrar marcas', 'Mostrar marcas') : ui('Masquer les repères', 'Hide markup', 'Ocultar marcas', 'Ocultar marcas')
+  const title = ui('Repères', 'Markup', 'Marcas', 'Marcas'), done = ui('Terminer', 'Done', 'Listo', 'Pronto')
   const drawing = !!tool, label = nextLabel(marks.points)
   const invalid = !!custom && !/^[\p{L}\p{N}]{1,3}$/u.test(custom)
   const apply = (at: Vertex) => {
@@ -53,19 +53,37 @@ export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) =
     edit(s => s.mark(stroke))
   }
   const step = tool === 'AR' || tool === 'LN'
-    ? anchor ? (fr ? `Depuis ${gtp(anchor, size)}, choisis l’arrivée.` : `From ${gtp(anchor, size)}, pick the end.`)
-      : fr ? 'Choisis le départ, puis l’arrivée.' : 'Pick the start, then the end.'
-    : tool === 'erase' ? (fr ? 'Efface les repères qui touchent ce point.' : 'Remove marks and lines that touch this point.')
-    : tool === 'LB' ? (invalid ? (fr ? 'Utilise une à trois lettres ou chiffres.' : 'Use one to three letters or digits.')
-      : fr ? 'Automatique ou au choix, trois caractères maximum.' : 'Auto or custom, up to three characters.')
-    : fr ? 'Clique une seconde fois pour retirer le symbole.' : 'Click again to remove the symbol.'
+    ? anchor ? (ui(`Depuis ${gtp(anchor, size)}, choisis l’arrivée.`,
+      `From ${gtp(anchor, size)}, pick the end.`,
+      `Desde ${gtp(anchor, size)}, elige el final.`,
+      `A partir de ${gtp(anchor, size)}, escolha o fim.`))
+      : ui('Choisis le départ, puis l’arrivée.',
+        'Pick the start, then the end.',
+        'Elige el inicio y luego el final.',
+        'Escolha o início e depois o fim.')
+    : tool === 'erase' ? (ui('Efface les repères qui touchent ce point.',
+      'Remove marks and lines that touch this point.',
+      'Quitar las marcas y líneas que tocan este punto.',
+      'Remova as marcas e linhas que tocam este ponto.'))
+    : tool === 'LB' ? (invalid ? (ui('Utilise une à trois lettres ou chiffres.',
+      'Use one to three letters or digits.',
+      'Usa de una a tres letras o dígitos.',
+      'Use de uma a três letras ou dígitos.'))
+      : ui('Automatique ou au choix, trois caractères maximum.',
+        'Auto or custom, up to three characters.',
+        'Automático o personalizado, hasta tres caracteres.',
+        'Automático ou personalizado, até três caracteres.'))
+    : ui('Clique une seconde fois pour retirer le symbole.',
+      'Click again to remove the symbol.',
+      'Haz clic de nuevo para quitar el símbolo.',
+      'Clique de novo para remover o símbolo.')
   const heading = <div className="study-heading">
-    <h2>{g.onMain ? fr ? 'Ligne principale' : 'Main line' : 'Variation'}</h2>
+    <h2>{g.onMain ? ui('Ligne principale', 'Main line', 'Línea principal', 'Linha principal') : 'Variation'}</h2>
     <div className="markup-actions">
       {!drawing && count > 0 && <button type="button" className="markup-visibility" onClick={() => hide(!hidden)}
         aria-label={visibility} title={visibility}><Icon name={hidden ? 'eye-off' : 'eye'} /></button>}
       <button type="button" aria-expanded={drawing} className="markup-toggle" onClick={() => choose(drawing ? null : 'TR')}
-        title={drawing ? (fr ? 'Reprendre la pose de pierres · Échap' : 'Return to playing stones · Esc') : (fr ? 'Annoter le goban' : 'Mark the board')}>
+        title={drawing ? (ui('Reprendre la pose de pierres · Échap', 'Return to playing stones · Esc', 'Volver a jugar piedras · Esc', 'Voltar a jogar pedras · Esc')) : (ui('Annoter le goban', 'Mark the board', 'Marcar el tablero', 'Marcar o tabuleiro'))}>
         {drawing ? glyph(tool) : !count && glyph('TR')}{drawing ? done : title}{!drawing && count > 0 && <span>{count}</span>}
       </button>
     </div>
@@ -73,18 +91,19 @@ export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) =
   const panel = <>{heading}
     {tool ? <div className="markup-tools">
       <div className="markup-options" role="group" aria-label={title}>
-        {tools.map(id => <button type="button" key={id} title={markName(id, fr)} aria-label={markName(id, fr)}
+        {tools.map(id => <button type="button" key={id} title={markName(id)} aria-label={markName(id)}
           aria-pressed={id === tool} onClick={() => choose(id)}>{glyph(id)}</button>)}
       </div>
       <div className="markup-help">
         {tool === 'LB' && <input type="text" value={custom} placeholder={label} maxLength={6} autoComplete="off" spellCheck={false}
-          aria-label={markName('LB', fr)} aria-invalid={invalid} onChange={e => setCustom(e.target.value)}
+          aria-label={markName('LB')} aria-invalid={invalid} onChange={e => setCustom(e.target.value)}
           onKeyDown={e => { if (!e.nativeEvent.isComposing && (e.key === 'Enter' || e.key === 'Escape')) e.currentTarget.blur() }} />}
-        <p className="quiet" role="status"><b>{markName(tool, fr)}</b> · {step}</p>
+        <p className="quiet" role="status"><b>{markName(tool)}</b> · {step}</p>
       </div>
-    </div> : chain?.panel ?? <p className="quiet">{fr
-      ? g.ended ? 'Sélectionne une pierre pour voir ses libertés.' : 'Essaie une suite ou sélectionne une pierre pour suivre ses libertés.'
-      : g.ended ? 'Select a stone to see its liberties.' : 'Try a line or select a stone to follow its liberties.'}</p>}
+    </div> : chain?.panel ?? <p className="quiet">{g.ended
+      ? ui('Sélectionne une pierre pour voir ses libertés.', 'Select a stone to see its liberties.', 'Elige una piedra para ver sus libertades.', 'Escolha uma pedra para ver suas liberdades.')
+      : ui('Essaie une suite ou sélectionne une pierre pour suivre ses libertés.', 'Try a line or select a stone to follow its liberties.',
+        'Prueba una secuencia o elige una piedra para seguir sus libertades.', 'Tente uma sequência ou escolha uma pedra para acompanhar suas liberdades.')}</p>}
   </>
   return {
     panel, drawing: tool ?? undefined, apply, inspect: chain?.inspect,

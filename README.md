@@ -52,6 +52,8 @@ Open the file with <kbd>⌘</kbd> + <kbd>O</kbd> or <kbd>Ctrl</kbd> + <kbd>O</kb
 - **Analyze** a finished game. Try a different move before looking at KataGo’s reply and score estimate.
 - **Practice** with [First steps](docs/guide.md#first-steps), then revisit positions from your games with spaced repetition.
 
+[Try the 1.1 preview branch](docs/release-notes/v1.1.0.md#english) · First capture on 5×5, local rules and four interface languages.
+
 ## Project
 
 [Build from source](docs/build.md) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/Slymaster/masame/issues/new) · [Privacy](PRIVACY.md)

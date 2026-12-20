@@ -6,6 +6,7 @@ import './activities.css'
 
 // Tiny original vignettes, drawn as stones on the paper of the sheet. Each field is a crop.
 const plates = {
+  capture: ['.....', '.X.O.', '.OX..', '.X.O.', '.....'],
   guide: ['.....', '.....', '.XOX.', '..X..', '.....'],
   local: ['.....', '.X.O.', '.....', '.O.X.', '.....'],
   opponent: ['.....', '...X.', '..XO.', '..O..', '.....'],

@@ -1,3 +1,4 @@
+import { ui } from '../i18n/ui'
 import { useState, useSyncExternalStore } from 'react'
 import { ambiances } from '../board3d/auto'
 import type { Decor } from '../board3d/decors'
@@ -5,7 +6,7 @@ import { readyShapes, readyWoods } from '../board3d/gobans'
 import { HOME, LOOKS, WIDE_ZOOM, readyDecors, type Orbit } from '../board3d/logic'
 import { readySets, STONE_DATA, type StoneSet } from '../board3d/stoneSets'
 import { Gallery } from '../Gallery'
-import { lang, t } from '../i18n'
+import { t } from '../i18n'
 import { Icon } from '../Icon'
 import { subscribeSave, saveWarning } from '../profileSave'
 import { Seg } from '../Seg'
@@ -33,7 +34,6 @@ interface Props {
 const condition = (s: StoneSet) => t.stoneLocked(t.unlocks[STONE_DATA[s].rare as Unlock])
 
 function SavedLooks({ look, pose, apply, presets, save, locked }: Props) {
-  const fr = lang === 'fr'
   const [draft, setDraft] = useState('')
   const [request, confirm] = useState<{ item: Preset; action: 'replace' | 'remove' | 'rename' } | null>(null)
   const [message, say] = useState('')
@@ -47,30 +47,36 @@ function SavedLooks({ look, pose, apply, presets, save, locked }: Props) {
   const submit = () => {
     if (!name || name.length > MAX_NAME || duplicate || full && !editing) return
     save(editing ? presets.map(p => p === request.item ? { ...p, name } : p) : [...presets, snapshot(name)])
-    say(editing ? (fr ? 'Atelier renommé' : 'Workshop renamed') : (fr ? 'Atelier enregistré' : 'Workshop saved'))
+    say(editing ? (ui('Atelier renommé', 'Workshop renamed', 'Taller renombrado', 'Ateliê renomeado')) : (ui('Atelier enregistré', 'Workshop saved', 'Taller guardado', 'Ateliê salvo')))
     cancel()
   }
   const commit = () => {
     if (!request) return
     const replace = request.action === 'replace'
     save(replace ? presets.map(p => p === request.item ? snapshot(p.name) : p) : presets.filter(p => p !== request.item))
-    say(replace ? (fr ? 'Cadrage et réglages actualisés' : 'View and settings updated') : (fr ? 'Atelier supprimé' : 'Workshop removed'))
+    say(replace ? (ui('Cadrage et réglages actualisés', 'View and settings updated', 'Vista y ajustes actualizados', 'Visual e ajustes atualizados')) : (ui('Atelier supprimé', 'Workshop removed', 'Taller eliminado', 'Ateliê removido')))
     cancel()
   }
-  const rename = fr ? 'Renommer' : 'Rename', replace = fr ? 'Remplacer' : 'Replace', remove = fr ? 'Supprimer' : 'Remove'
+  const rename = ui('Renommer', 'Rename', 'Renombrar', 'Renomear'), replace = ui('Remplacer', 'Replace', 'Reemplazar', 'Substituir'), remove = ui('Supprimer', 'Remove', 'Eliminar', 'Remover')
   return <div className="saved-looks">
-    <p className="quiet">{fr ? 'Retrouve le décor, les matières, la lumière et le cadrage de ton choix sur toutes tes parties.' : 'Recall a room, materials, lighting and camera angle in any game.'}</p>
+    <p className="quiet">{ui('Retrouve le décor, les matières, la lumière et le cadrage de ton choix sur toutes tes parties.',
+      'Recall a room, materials, lighting and camera angle in any game.',
+      'Recupera el ambiente, los materiales, la luz y el ángulo de cámara en cualquier partida.',
+      'Recupere o ambiente, os materiais, a luz e o ângulo da câmera em qualquer partida.')}</p>
     {(!full || editing) && <form className="preset-form" onSubmit={e => { e.preventDefault(); submit() }}>
-      <label htmlFor="preset-name">{editing ? rename : fr ? 'Enregistrer la vue actuelle' : 'Save current view'}</label>
-      <input id="preset-name" maxLength={MAX_NAME} value={draft} placeholder={fr ? 'Nom de l’atelier' : 'Workshop name'}
+      <label htmlFor="preset-name">{editing ? rename : ui('Enregistrer la vue actuelle', 'Save current view', 'Guardar vista actual', 'Salvar visual atual')}</label>
+      <input id="preset-name" maxLength={MAX_NAME} value={draft} placeholder={ui('Nom de l’atelier', 'Workshop name', 'Nombre del taller', 'Nome do ateliê')}
         onChange={e => { setDraft(e.target.value); say('') }} aria-invalid={duplicate} />
-      <button className="btn accent" disabled={!name || duplicate || name.length > MAX_NAME}>{editing ? rename : fr ? 'Enregistrer' : 'Save'}</button>
-      {duplicate && <p className="quiet" role="alert">{fr ? 'Ce nom est déjà pris.' : 'This name is already in use.'}</p>}
+      <button className="btn accent" disabled={!name || duplicate || name.length > MAX_NAME}>{editing ? rename : ui('Enregistrer', 'Save', 'Guardar', 'Salvar')}</button>
+      {duplicate && <p className="quiet" role="alert">{ui('Ce nom est déjà pris.', 'This name is already in use.', 'Este nombre ya está en uso.', 'Este nome já está em uso.')}</p>}
       {editing && <button className="link" type="button" onClick={cancel}>{t.cancel}</button>}
     </form>}
-    <div className="lab"><span>{fr ? 'Mes ateliers' : 'My workshops'}</span><span>{presets.length} / {MAX_PRESETS}</span></div>
+    <div className="lab"><span>{ui('Mes ateliers', 'My workshops', 'Mis talleres', 'Meus ateliês')}</span><span>{presets.length} / {MAX_PRESETS}</span></div>
     {(message || warning === 'save') && <p className="quiet" role="status">{warning === 'save'
-      ? fr ? 'Enregistrement local en attente. Réessaie après avoir libéré de l’espace.' : 'Local save pending. Free up space and try again.'
+      ? ui('Enregistrement local en attente. Réessaie après avoir libéré de l’espace.',
+        'Local save pending. Free up space and try again.',
+        'Guardado local pendiente. Libera espacio e inténtalo de nuevo.',
+        'Salvamento local pendente. Libere espaço e tente de novo.')
       : message}</p>}
     {presets.map(p => {
       const two = p.look.renderer === '2d'
@@ -80,7 +86,7 @@ function SavedLooks({ look, pose, apply, presets, save, locked }: Props) {
       const unavailable = locked.has(p.look.stones)
       return <div key={p.name} className="saved-look">
         <button className="recall-look" disabled={unavailable} onClick={() => {
-          cancel(); apply({ hemisphere: undefined, sunMinute: undefined, ...appearance(p.look) }, p.pose); say(fr ? `« ${p.name} » appliqué` : `Applied “${p.name}”`)
+          cancel(); apply({ hemisphere: undefined, sunMinute: undefined, ...appearance(p.look) }, p.pose); say(ui(`« ${p.name} » appliqué`, `Applied “${p.name}”`, `Se aplicó «${p.name}»`, `“${p.name}” aplicado`))
         }}>
           <img src={two || p.look.decor === 'auto' ? thumb('stones', p.look.stones) : thumb('decor', p.look.decor)} alt="" />
           <span><b>{p.name}</b><small>{[two ? '2D' : room, time, lit && p.look.hemisphere === 'south' && t.sun.south, t.woods[p.look.wood], t.stoneSets[p.look.stones]].filter(Boolean).join(' · ')}</small></span>
@@ -88,7 +94,7 @@ function SavedLooks({ look, pose, apply, presets, save, locked }: Props) {
         </button>
         {unavailable && <p className="quiet">{condition(p.look.stones)}</p>}
         {request?.item === p && !editing ? <div className="confirm-look">
-          <p>{request.action === 'replace' ? fr ? 'Remplacer par la vue actuelle ?' : 'Replace with the current view?' : fr ? 'Supprimer cet atelier ?' : 'Remove this workshop?'}</p>
+          <p>{request.action === 'replace' ? ui('Remplacer par la vue actuelle ?', 'Replace with the current view?', '¿Reemplazar con la vista actual?', 'Substituir pelo visual atual?') : ui('Supprimer cet atelier ?', 'Remove this workshop?', '¿Eliminar este taller?', 'Remover este ateliê?')}</p>
           <button className="link" onClick={cancel}>{t.cancel}</button>
           <button className="btn accent" onClick={commit}>{request.action === 'replace' ? replace : remove}</button>
         </div> : <div className="look-actions">
@@ -110,7 +116,7 @@ type Collection = 'decor' | 'stones' | 'goban' | 'wood'
 type Section = 'collection' | 'effects' | 'saved'
 export function Atelier(props: Props) {
   const { look, apply, autoDecor, reset, locked, renew, pose } = props
-  const fr = lang === 'fr', three = look.renderer === '3d'
+  const three = look.renderer === '3d'
   const [tab, setTab] = useState<Section>('collection')
   const [section, choose] = useState<Collection>(three ? 'decor' : 'stones')
   const collections: [Collection, string][] = []
@@ -120,18 +126,18 @@ export function Atelier(props: Props) {
   if (readyWoods().length > 1) collections.push(['wood', t.woodLabel])
   const collection = collections.some(([k]) => k === section) ? section : 'stones'
   const tabs: [Section, string][] = [['collection', 'Collections']]
-  if (three) tabs.push(['effects', fr ? 'Ambiance' : 'Atmosphere'])
-  tabs.push(['saved', fr ? 'Mes ateliers' : 'My workshops'])
+  if (three) tabs.push(['effects', ui('Ambiance', 'Atmosphere', 'Ambiente', 'Ambiente')])
+  tabs.push(['saved', ui('Mes ateliers', 'My workshops', 'Mis talleres', 'Meus ateliês')])
   const active = !three && tab === 'effects' ? 'collection' : tab
   const fixed = LOOKS[look.decor === 'auto' ? autoDecor : look.decor].tod !== null
   const moods = ambiances(locked)
   return <section className="atelier" id="atelier">
     <Camera look={look} apply={apply} reset={reset} />
-    {three && look.camera === 'contemplation' && <div className="camera-frame" role="group" aria-label={fr ? 'Cadrage' : 'Framing'}>
-      <button onClick={() => apply({}, { ...HOME, zoom: WIDE_ZOOM })}>{fr ? 'Plan large' : 'Wide shot'}</button>
-      {([['↶', fr ? 'Tourner à gauche' : 'Turn left', 'yaw', -.1], ['↷', fr ? 'Tourner à droite' : 'Turn right', 'yaw', .1],
-        ['↑', fr ? 'Relever la caméra' : 'Raise camera', 'tilt', -.075], ['↓', fr ? 'Abaisser la caméra' : 'Lower camera', 'tilt', .075],
-        ['−', fr ? 'Éloigner' : 'Zoom out', 'zoom', 1.1], ['+', fr ? 'Rapprocher' : 'Zoom in', 'zoom', 1 / 1.1]] as const)
+    {three && look.camera === 'contemplation' && <div className="camera-frame" role="group" aria-label={ui('Cadrage', 'Framing', 'Encuadre', 'Enquadramento')}>
+      <button onClick={() => apply({}, { ...HOME, zoom: WIDE_ZOOM })}>{ui('Plan large', 'Wide shot', 'Plano general', 'Plano geral')}</button>
+      {([['↶', ui('Tourner à gauche', 'Turn left', 'Girar a la izquierda', 'Girar à esquerda'), 'yaw', -.1], ['↷', ui('Tourner à droite', 'Turn right', 'Girar a la derecha', 'Girar à direita'), 'yaw', .1],
+        ['↑', ui('Relever la caméra', 'Raise camera', 'Subir la cámara', 'Elevar câmera'), 'tilt', -.075], ['↓', ui('Abaisser la caméra', 'Lower camera', 'Bajar la cámara', 'Baixar câmera'), 'tilt', .075],
+        ['−', ui('Éloigner', 'Zoom out', 'Alejar', 'Afastar'), 'zoom', 1.1], ['+', ui('Rapprocher', 'Zoom in', 'Acercar', 'Aproximar'), 'zoom', 1 / 1.1]] as const)
         .map(([icon, title, key, step]) => <button key={icon} aria-label={title} title={title} onClick={() => {
           const p = pose()
           apply({}, { ...p, [key]: key === 'zoom' ? p.zoom * step : p[key] + step })
@@ -151,7 +157,7 @@ export function Atelier(props: Props) {
           options={moods.map(a => [a.id, t.ambiances[a.id], `${t.decors[a.decor]} · ${t.stoneSets[a.stones]}`, thumb('decor', a.decor)])} />
       </div>}
     </div> : <div className="collections">
-      <Seg label={fr ? 'Matières et décor' : 'Materials and room'} value={collection} options={collections} set={choose} />
+      <Seg label={ui('Matières et décor', 'Materials and room', 'Materiales y sala', 'Materiais e sala')} value={collection} options={collections} set={choose} />
       {collection === 'decor' && <Gallery label={t.decor} value={look.decor} set={decor => apply({ decor })}
         options={[['auto', t.decorAuto, t.decorAutoHint, thumb('decor', autoDecor)], ...readyDecors().map(d => [d, t.decors[d], t.decorHints[d], thumb('decor', d)] as const)]} />}
       {collection === 'stones' && <>

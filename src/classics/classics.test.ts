@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Game } from '../game'
+import { dicts, type Lang } from '../i18n'
 import { loadSgf } from '../sgf'
 import index from '../../public/assets/classics/index.json'
 
@@ -39,7 +40,11 @@ describe('the classics', () => {
       expect(Number(g.date.slice(0, 4))).toBeGreaterThanOrEqual(1603)
       expect(g.result).toMatch(/^[BW]\+(R|\d+)$/)
       expect(loadSgf(sgfOf(g.file)).info.result).toBe(g.result)
-      for (const s of [g.black, g.white, g.title.fr, g.title.en, g.context.fr, g.context.en]) expect(s.length).toBeGreaterThan(0)
+      for (const s of [g.black, g.white]) expect(s.trim()).not.toBe('')
+      for (const lang of Object.keys(dicts) as Lang[]) {
+        expect(g.title[lang].trim()).not.toBe('')
+        expect(g.context[lang].trim()).not.toBe('')
+      }
       // French typography: no plain space before high punctuation
       expect(g.title.fr + g.context.fr).not.toMatch(/ [;:?!»]|« /)
     })

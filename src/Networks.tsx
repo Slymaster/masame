@@ -1,7 +1,8 @@
+import { ui } from './i18n/ui'
 import { ProgressBar } from './ProgressBar'
 import { useEffect, useState } from 'react'
 import { call, inTauri, type NetEntry, type NetState, type Progress } from './katago'
-import { failureText, lang, pick, t } from './i18n'
+import { failureText, pick, t } from './i18n'
 import { isMobile } from './platform'
 import { Sheet } from './Sheet'
 import { askFirst } from './files'
@@ -23,7 +24,6 @@ export function Networks({ nets, progress, onClose, onChanged, opener, scanError
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const [checked, setChecked] = useState(false)
-  const fr = lang === 'fr'
   const catalogue = () => {
     setChecking(true); setError(null)
     call<{ entries: NetEntry[]; error: unknown }>('networks_catalog')
@@ -47,7 +47,7 @@ export function Networks({ nets, progress, onClose, onChanged, opener, scanError
     )
   })
   return (
-    <Sheet title={game ? (fr ? 'Jouer contre l’IA' : 'Play against AI') : t.networks} onClose={onClose} opener={opener}>
+    <Sheet title={game ? (ui('Jouer contre l’IA', 'Play against AI', 'Jugar contra la IA', 'Jogar contra a IA')) : t.networks} onClose={onClose} opener={opener}>
       {isMobile && <p className="quiet">{t.humanRequired}</p>}
       {scanError && !isMobile && <p className="net-err" role="alert">{scanError} <button className="link" onClick={onChanged}>{t.retry}</button></p>}
       {!entries && !error && <p className="quiet">{t.loading}</p>}
@@ -55,13 +55,15 @@ export function Networks({ nets, progress, onClose, onChanged, opener, scanError
       {error && (isMobile || !entries) && <p role="alert" className="net-err">{error}</p>}
       {isMobile ? models : inTauri() && <>
         <details className="model-options">
-          <summary>{fr ? 'Choisir ou vérifier un modèle' : 'Choose or verify a model'}</summary>
-          <p className="quiet">{fr ? 'Pour étudier seulement, un modèle d’analyse suffit. Le modèle Léger occupe le moins de place.'
-            : 'For study alone, you only need an analysis model. Light uses the least disk space.'}</p>
+          <summary>{ui('Choisir ou vérifier un modèle', 'Choose or verify a model', 'Elegir o verificar un modelo', 'Escolher ou verificar um modelo')}</summary>
+          <p className="quiet">{ui('Pour étudier seulement, un modèle d’analyse suffit. Le modèle Léger occupe le moins de place.',
+            'For study alone, you only need an analysis model. Light uses the least disk space.',
+            'Para estudiar solo necesitas un modelo de análisis. El ligero ocupa menos espacio.',
+            'Para estudar, basta um modelo de análise. O leve ocupa menos espaço.')}</p>
           {models}
           {error && entries && <p role="alert" className="net-err">{error}</p>}
           <button className="btn" onClick={catalogue} disabled={checking}>{checking ? t.loading : checked
-            ? (fr ? 'Actualiser le catalogue' : 'Refresh catalogue') : (fr ? 'Consulter le catalogue en ligne' : 'Check the online catalogue')}</button>
+            ? (ui('Actualiser le catalogue', 'Refresh catalogue', 'Actualizar catálogo', 'Atualizar catálogo')) : (ui('Consulter le catalogue en ligne', 'Check the online catalogue', 'Consultar el catálogo en línea', 'Consultar o catálogo online'))}</button>
         </details>
       </>}
       <footer className="foot credits">
@@ -74,7 +76,6 @@ export function Networks({ nets, progress, onClose, onChanged, opener, scanError
 function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick<Props, 'progress' | 'onChanged' | 'game' | 'damaged'> & { entries: NetEntry[]; nets: NetState }) {
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const fr = lang === 'fr'
   const plan = setupStatus(entries, nets, progress, damaged)
   const prepare = async () => {
     if (starting || plan.busy) return
@@ -92,8 +93,11 @@ function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick
     <div className="model-intro">
       <Plate name="opponent" />
       <div>
-        <h3 role="status">{plan.ready ? (fr ? 'Modèles installés' : 'Models installed') : (fr ? 'Jouer hors ligne' : 'Play offline')}</h3>
-        <p className="quiet">{fr ? 'KataGo joue à ton niveau et analyse tes coups sur cet ordinateur.' : 'KataGo plays at your level and analyses your moves on this computer.'}</p>
+        <h3 role="status">{plan.ready ? (ui('Modèles installés', 'Models installed', 'Modelos instalados', 'Modelos instalados')) : (ui('Jouer hors ligne', 'Play offline', 'Jugar sin conexión', 'Jogar offline'))}</h3>
+        <p className="quiet">{ui('KataGo joue à ton niveau et analyse tes coups sur cet ordinateur.',
+          'KataGo plays at your level and analyses your moves on this computer.',
+          'KataGo juega a tu nivel y analiza tus jugadas en esta computadora.',
+          'O KataGo joga no seu nível e analisa suas jogadas neste computador.')}</p>
       </div>
     </div>
     {[plan.analysis, nets.human].map((name, i) => {
@@ -101,10 +105,10 @@ function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick
       const entry = entries.find(e => e.name === name)
       const p = progress[name], m = entry && modelStatus(entry, nets, p)
       const installed = !damaged.has(name) && (!i ? !!nets.active : !!m?.installed)
-      const title = i ? (fr ? 'Adversaire' : 'Opponent') : (fr ? 'Analyse' : 'Analysis')
+      const title = i ? (ui('Adversaire', 'Opponent', 'Rival', 'Adversário')) : (ui('Analyse', 'Analysis', 'Análisis', 'Análise'))
       const description = entry ? label(entry) : name
       const status = m?.verifying ? t.verifying : m?.busy ? (m.received ? t.percent(m.percent) : t.downloadingNow)
-        : damaged.has(name) ? (fr ? 'À réparer' : 'Needs repair') : installed ? t.installed : m?.received ? t.interruptedAt(m.percent) : entry ? size(entry.bytes) : ''
+        : damaged.has(name) ? (ui('À réparer', 'Needs repair', 'Requiere reparación', 'Precisa de reparo')) : installed ? t.installed : m?.received ? t.interruptedAt(m.percent) : entry ? size(entry.bytes) : ''
       return <div className="model-part" key={name}>
         <div>
           <span aria-hidden="true" className={i ? 'model-white' : 'model-black'} />
@@ -118,15 +122,21 @@ function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick
     })}
     {error && <p className="net-err" role="alert">{error}</p>}
     {plan.ready ? game && <button className="btn accent" onClick={game.configure}>
-      {fr ? 'Configurer la partie' : 'Set up game'} · {game.size}×{game.size}
+      {ui('Configurer la partie', 'Set up game', 'Preparar partida', 'Preparar partida')} · {game.size}×{game.size}
     </button> : plan.needed.length > 0 && <>
       <button className="btn accent" aria-disabled={plan.busy || starting || undefined} onClick={prepare}>
-        {plan.busy || starting ? (fr ? 'Préparation en cours…' : 'Setting up…')
-          : plan.remaining === 0 ? (fr ? 'Vérifier les fichiers' : 'Verify files')
-          : (plan.resume ? t.resume : plan.repair ? (fr ? 'Réparer' : 'Repair') : t.download) + ' · ' + (plan.resume ? '≈ ' : '') + size(plan.remaining)}
+        {plan.busy || starting ? (ui('Préparation en cours…', 'Setting up…', 'Preparando…', 'Preparando…'))
+          : plan.remaining === 0 ? (ui('Vérifier les fichiers', 'Verify files', 'Verificar archivos', 'Verificar arquivos'))
+          : (plan.resume ? t.resume : plan.repair ? (ui('Réparer', 'Repair', 'Reparar', 'Reparar')) : t.download) + ' · ' + (plan.resume ? '≈ ' : '') + size(plan.remaining)}
       </button>
-      <p className="quiet">{plan.busy || starting ? (fr ? 'Tu peux fermer ce volet. Masame continue tant que l’application reste ouverte.' : 'You can close this panel. Setup continues while Masame stays open.')
-        : (fr ? 'Masame vérifie chaque fichier avant de l’utiliser.' : 'Masame verifies each file before using it.')}</p>
+      <p className="quiet">{plan.busy || starting ? (ui('Tu peux fermer ce volet. Masame continue tant que l’application reste ouverte.',
+        'You can close this panel. Setup continues while Masame stays open.',
+        'Puedes cerrar este panel. La instalación continúa mientras Masame siga abierto.',
+        'Pode fechar este painel. A instalação continua enquanto o Masame estiver aberto.'))
+        : (ui('Masame vérifie chaque fichier avant de l’utiliser.',
+          'Masame verifies each file before using it.',
+          'Masame verifica cada archivo antes de usarlo.',
+          'O Masame verifica cada arquivo antes de usá-lo.'))}</p>
     </>}
   </section>
 }
@@ -136,7 +146,6 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
 }) {
   const [err, setErr] = useState<string | null>(null)
   const [check, setCheck] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle')
-  const fr = lang === 'fr'
   const verify = async () => {
     setCheck('checking'); setErr(null)
     try { await call('network_verify', { name: e.name }); setCheck('valid'); checkedModel(e.name, true) }
@@ -145,8 +154,10 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
       const code = (failure as { code?: string })?.code
       if (!isMobile && (code === 'hash_mismatch' || code === 'size_mismatch' || code === 'file_missing')) {
         checkedModel(e.name, false)
-        setErr(fr ? 'Le fichier installé ne correspond pas au modèle attendu. Répare-le avant de jouer.'
-          : 'The installed file does not match the expected model. Repair it before playing.')
+        setErr(ui('Le fichier installé ne correspond pas au modèle attendu. Répare-le avant de jouer.',
+          'The installed file does not match the expected model. Repair it before playing.',
+          'El archivo instalado no coincide con el modelo esperado. Repáralo antes de jugar.',
+          'O arquivo instalado não corresponde ao modelo esperado. Repare-o antes de jogar.'))
       } else setErr(failureText(failure))
     }
   }
@@ -157,7 +168,10 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
   const act = (cmd: string) => { setErr(null); call(cmd, { name: e.name }).then(onChanged, x => setErr(failureText(x))) }
   const remove = async () => {
     try {
-      if (isMobile || await askFirst(fr ? `Supprimer le modèle « ${label(e)} » de cet ordinateur ?` : `Remove the ${label(e)} model from this computer?`, t.remove)) act('network_delete')
+      if (isMobile || await askFirst(ui(`Supprimer le modèle « ${label(e)} » de cet ordinateur ?`,
+        `Remove the ${label(e)} model from this computer?`,
+        `¿Eliminar el modelo ${label(e)} de esta computadora?`,
+        `Remover o modelo ${label(e)} deste computador?`), t.remove)) act('network_delete')
     } catch (e) { setErr(failureText(e)) }
   }
   const pct = (n: number, d: number) => Math.floor((100 * n) / Math.max(1, d))
@@ -169,10 +183,10 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
   else if (busy && p?.state === 'downloading') status = t.progress(pct(p.received, p.total), t.mb(p.received), t.mb(p.total))
   else if (busy) status = t.downloadingNow
   else if (check === 'checking') status = t.verifying
-  else if (check === 'valid') status = fr ? 'Intégrité vérifiée' : 'Integrity verified'
-  else if (damaged) status = fr ? 'À réparer' : 'Needs repair'
+  else if (check === 'valid') status = ui('Intégrité vérifiée', 'Integrity verified', 'Integridad verificada', 'Integridade verificada')
+  else if (damaged) status = ui('À réparer', 'Needs repair', 'Requiere reparación', 'Precisa de reparo')
   else if (inst?.complete) status = t.installed
-  else if (repairing && !isMobile) status = fr ? 'À réparer' : 'Needs repair'
+  else if (repairing && !isMobile) status = ui('À réparer', 'Needs repair', 'Requiere reparación', 'Precisa de reparo')
   else if (inst) status = t.interruptedAt(pct(inst.bytes, e.bytes))
   else status = '' // the size is on the details line
   const message = err ?? (!busy && p?.state === 'error' && p.error ? failureText(p.error) : null)
@@ -206,11 +220,11 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
               </label>
             )}
             {check === 'invalid' || damaged
-              ? <button className="link accent" onClick={() => act('network_download')}>{fr ? 'Réparer' : 'Repair'} · {t.mb(e.bytes)}</button>
-              : <button className="link" disabled={check === 'checking'} onClick={verify}>{fr ? 'Vérifier' : 'Verify'}</button>}
+              ? <button className="link accent" onClick={() => act('network_download')}>{ui('Réparer', 'Repair', 'Reparar', 'Reparar')} · {t.mb(e.bytes)}</button>
+              : <button className="link" disabled={check === 'checking'} onClick={verify}>{ui('Vérifier', 'Verify', 'Verificar', 'Verificar')}</button>}
             <button className="link" disabled={check === 'checking'} onClick={remove}>{t.remove}</button>
           </>
-          : <button className="link accent" onClick={() => act('network_download')}>{inst ? (fr ? 'Reprendre ou réparer' : 'Resume or repair') : t.download}</button>}
+          : <button className="link accent" onClick={() => act('network_download')}>{inst ? (ui('Reprendre ou réparer', 'Resume or repair', 'Reanudar o reparar', 'Retomar ou reparar')) : t.download}</button>}
       </div>
     </div>
   )

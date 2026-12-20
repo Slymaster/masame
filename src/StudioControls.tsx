@@ -22,6 +22,24 @@ const copy = {
     on: 'With KataGo', off: 'Without KataGo', thinking: 'Thinking', high: 'If movements stutter, try disabling depth of field or switching to 2D.',
     hint: 'Master sound and ambience must also be switched on.', unit: 'MiB',
   },
+  es: {
+    title: 'Sonido y rendimiento', stones: 'Piedras y cuencos', ambient: 'Ambiente', measures: 'Mediciones locales',
+    idle: 'Tiempo sin imágenes nuevas', moving: 'Movimiento', background: 'Escenario animado', fps: 'fps', pending: 'En curso',
+    query: 'Respuesta de KataGo', engine: 'Tiempo con consultas en curso', errors: 'Errores', reset: 'Reiniciar mediciones',
+    heap: 'Memoria de JavaScript', unavailable: 'No disponible', wait: 'Esperando mediciones',
+    caption: 'El 95 % de los intervalos medidos dura como máximo lo que indica el p95. Se excluyen las pausas entre jugadas. La memoria no incluye la de KataGo ni la de la GPU.',
+    on: 'Con KataGo', off: 'Sin KataGo', thinking: 'Pensando', high: 'Si el movimiento no es fluido, prueba a desactivar la profundidad de campo o a cambiar a 2D.',
+    hint: 'También debes activar el sonido general y el sonido ambiental.', unit: 'MiB',
+  },
+  pt: {
+    title: 'Som e desempenho', stones: 'Pedras e potes', ambient: 'Ambiente', measures: 'Medições locais',
+    idle: 'Tempo sem novos quadros', moving: 'Movimento', background: 'Cenário animado', fps: 'fps', pending: 'Em andamento',
+    query: 'Resposta do KataGo', engine: 'Tempo com consultas em andamento', errors: 'Falhas', reset: 'Zerar medições',
+    heap: 'Memória do JavaScript', unavailable: 'Indisponível', wait: 'Aguardando medições',
+    caption: 'O p95 indica a duração máxima de 95% dos intervalos medidos. As pausas entre as jogadas ficam de fora. A memória não inclui o uso pelo KataGo nem pela GPU.',
+    on: 'Com KataGo', off: 'Sem KataGo', thinking: 'Pensando', high: 'Se o movimento travar, experimente desativar a profundidade de campo ou mudar para 2D.',
+    hint: 'Ative também o som geral e o som ambiente.', unit: 'MiB',
+  },
 }
 
 const current = () => studioMeter.snapshot(performance.now())

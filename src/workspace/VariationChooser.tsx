@@ -1,3 +1,4 @@
+import { ui } from '../i18n/ui'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { positionAfter, type GameNode, type Sign } from '../game'
@@ -10,7 +11,6 @@ import { diagram, hasMarkup, markedAt } from './markup'
 import './variationChooser.css'
 
 const PAGE = 12
-const words = (fr: string, en: string) => lang === 'fr' ? fr : en
 function excerpt(text: string) {
   if (text.length <= 180) return text
   const chars = Array.from(text.slice(0, 362))
@@ -19,9 +19,9 @@ function excerpt(text: string) {
 
 function description(node: GameNode, size: number) {
   const move = node.move!
-  if (move.setup) return node.stones ? words('Placement', 'Setup') : 'Note'
+  if (move.setup) return node.stones ? ui('Placement', 'Setup', 'Posición preparada', 'Posição montada') : 'Note'
   const color = t.color(move.sign)
-  return move.vertex ? t.libraryPreview.move(move.sign, shortLabel(node, size, lang === 'fr')) : color + ' ' + t.passed
+  return move.vertex ? t.libraryPreview.move(move.sign, shortLabel(node, size, lang)) : color + ' ' + t.passed
 }
 
 function Preview({ row, fork, size, surface, step }: Pick<Choice, 'fork' | 'size' | 'surface'> & {
@@ -43,10 +43,10 @@ function Preview({ row, fork, size, surface, step }: Pick<Choice, 'fork' | 'size
     <Position game={{ board, lastMove, toPlay: -move.sign as Sign }} name={label} surface={surface} diagram={ink} />
     <figcaption>
       <button type="button" aria-disabled={!row.hit} onClick={() => step(-1)}
-        aria-label={words('Position précédente', 'Previous position')}><Icon name="chevron-left" /></button>
+        aria-label={ui('Position précédente', 'Previous position', 'Posición anterior', 'Posição anterior')}><Icon name="chevron-left" /></button>
       <span aria-live="polite">{label}</span>
       <button type="button" aria-disabled={row.hit + 1 === row.nodes.length} onClick={() => step(1)}
-        aria-label={words('Position suivante', 'Next position')}><Icon name="chevron-right" /></button>
+        aria-label={ui('Position suivante', 'Next position', 'Posición siguiente', 'Próxima posição')}><Icon name="chevron-right" /></button>
     </figcaption>
   </figure>
 }
@@ -56,7 +56,7 @@ function Preview({ row, fork, size, surface, step }: Pick<Choice, 'fork' | 'size
 export default function VariationChooser({ fork, surface, size, current, initialStep, side, except, finish }: Choice & {
   finish: (row?: Entry) => void
 }) {
-  const fr = lang === 'fr', list = useId()
+  const list = useId()
   const modal = useRef<HTMLDialogElement>(null), input = useRef<HTMLInputElement>(null)
   const [text, search] = useState('')
   const find = useMemo(() => variationSearch(fork, size, except), [fork, size, except])
@@ -77,8 +77,8 @@ export default function VariationChooser({ fork, surface, size, current, initial
   }
   const option = (i: number) => list + '-' + i
   const count = fork.node.children.length
-  const title = side === undefined ? words('Choisir une variante', 'Choose a variation')
-    : side ? words('Variante de droite', 'Right variation') : words('Variante de gauche', 'Left variation')
+  const title = side === undefined ? ui('Choisir une variante', 'Choose a variation', 'Elegir una variante', 'Escolher uma variante')
+    : side ? ui('Variante de droite', 'Right variation', 'Variante derecha', 'Variante direita') : ui('Variante de gauche', 'Left variation', 'Variante izquierda', 'Variante esquerda')
   const leave = (entry?: Entry) => { modal.current?.close(); finish(entry) }
   const pageBy = (step: number) => {
     input.current?.focus({ preventScroll: true })
@@ -94,10 +94,10 @@ export default function VariationChooser({ fork, surface, size, current, initial
   useLayoutEffect(() => {
     modal.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
   }, [text, selected, offset])
-  const context = except === undefined ? count + words(' variantes', ' variations')
-    : (side ? words('À gauche, variante ', 'Left, variation ') : words('À droite, variante ', 'Right, variation ')) + (except + 1)
-  const action = side === undefined ? words('Ouvrir la variante ', 'Open variation ') : words('Comparer la variante ', 'Compare variation ')
-  const placeholder = words('Numéro, point, titre ou note', 'Number, point, title or note')
+  const context = except === undefined ? count + ui(' variantes', ' variations', ' variantes', ' variantes')
+    : (side ? ui('À gauche, variante ', 'Left, variation ', 'Izquierda, variante ', 'Esquerda, variante ') : ui('À droite, variante ', 'Right, variation ', 'Derecha, variante ', 'Direita, variante ')) + (except + 1)
+  const action = side === undefined ? ui('Ouvrir la variante ', 'Open variation ', 'Abrir variante ', 'Abrir variante ') : ui('Comparer la variante ', 'Compare variation ', 'Comparar variante ', 'Comparar variante ')
+  const placeholder = ui('Numéro, point, titre ou note', 'Number, point, title or note', 'Número, punto, título o nota', 'Número, ponto, título ou nota')
   return createPortal(<dialog className="variation-chooser" ref={modal} aria-label={title}
     onCancel={e => { e.stopPropagation(); e.preventDefault(); leave() }}
     onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) leave() }}
@@ -116,7 +116,7 @@ export default function VariationChooser({ fork, surface, size, current, initial
     }}>
     <div className="vc-page">
       <header><h2>{title}</h2>
-        <p>{fork.number ? t.move(fork.number) : words('Début', 'Start')} · {context}</p>
+        <p>{fork.number ? t.move(fork.number) : ui('Début', 'Start', 'Inicio', 'Início')} · {context}</p>
         <button type="button" aria-label={t.close} title={t.closeHint} onClick={() => leave()}>×</button>
       </header>
       <div className="vc-options">
@@ -125,11 +125,14 @@ export default function VariationChooser({ fork, surface, size, current, initial
             aria-expanded="true" aria-controls={list} aria-activedescendant={active ? option(selected) : undefined}
             aria-describedby={list + '-hint'} aria-autocomplete="list" spellCheck={false} autoComplete="off" autoCapitalize="none"
             value={text} maxLength={100} onChange={e => { search(e.currentTarget.value); select(0) }} />
-          {!!text && <button type="button" aria-label={words('Effacer la recherche', 'Clear search')}
+          {!!text && <button type="button" aria-label={ui('Effacer la recherche', 'Clear search', 'Borrar búsqueda', 'Limpar busca')}
             onClick={() => { search(''); select(0); input.current?.focus() }}>×</button>}
         </div>
-        <p className="vc-hint" id={list + '-hint'}>{words('Premier résultat par variante, jusqu’à la bifurcation suivante.', 'First match in each variation, up to the next fork.')}</p>
-        <div id={list} role="listbox" aria-label={words('Variantes', 'Variations')}>
+        <p className="vc-hint" id={list + '-hint'}>{ui('Premier résultat par variante, jusqu’à la bifurcation suivante.',
+          'First match in each variation, up to the next fork.',
+          'Primera coincidencia en cada variante hasta la siguiente bifurcación.',
+          'Primeira ocorrência em cada variante até a próxima bifurcação.')}</p>
+        <div id={list} role="listbox" aria-label={ui('Variantes', 'Variations', 'Variantes', 'Variantes')}>
           {rows.map((entry, j) => {
             const at = first + j, row = at === selected && active ? active : entry
             const { index, nodes, hit } = row, node = nodes[hit]
@@ -158,7 +161,7 @@ export default function VariationChooser({ fork, surface, size, current, initial
               <div className="vc-line" aria-hidden="true">
                 {moves.map((n, k) => <span key={start + k} data-hit={selected === at && k + start === hit || undefined}>
                   {k === 0 && start > 0 && '…'}
-                  {!n.move?.setup && <i className={n.move?.sign === 1 ? 'black' : 'white'} />}{shortLabel(n, size, fr)}
+                  {!n.move?.setup && <i className={n.move?.sign === 1 ? 'black' : 'white'} />}{shortLabel(n, size, lang)}
                   {k === 3 && start + 4 < nodes.length && '…'}
                 </span>)}
               </div>
@@ -167,10 +170,10 @@ export default function VariationChooser({ fork, surface, size, current, initial
           })}
         </div>
         <div className="vc-count" role="status">
-          {total > PAGE && <button type="button" disabled={!first} aria-label={words('Page précédente', 'Previous page')}
+          {total > PAGE && <button type="button" disabled={!first} aria-label={ui('Page précédente', 'Previous page', 'Página anterior', 'Página anterior')}
             onClick={() => pageBy(-PAGE)}><Icon name="chevron-left" /></button>}
-          {total > PAGE ? (first + 1) + '–' + end + ' / ' + total : total + (total === 1 ? words(' résultat', ' result') : words(' résultats', ' results'))}
-          {total > PAGE && <button type="button" disabled={end === total} aria-label={words('Page suivante', 'Next page')}
+          {total > PAGE ? (first + 1) + '–' + end + ' / ' + total : total + (total === 1 ? ui(' résultat', ' result', ' resultado', ' resultado') : ui(' résultats', ' results', ' resultados', ' resultados'))}
+          {total > PAGE && <button type="button" disabled={end === total} aria-label={ui('Page suivante', 'Next page', 'Página siguiente', 'Próxima página')}
             onClick={() => pageBy(PAGE)}><Icon name="chevron-right" /></button>}
         </div>
       </div>
@@ -178,8 +181,14 @@ export default function VariationChooser({ fork, surface, size, current, initial
         <Preview row={active} fork={fork} size={size} surface={surface} step={step} />
         <button type="button" className="follow-action" onClick={() => leave(active)}>{action}{active.index + 1}<Icon name="chevron-right" /></button>
       </div> : <p className="vc-empty" role="status">{result.onOtherSide
-        ? words('Cette variante est déjà sur l’autre goban.', 'This variation is already on the other board.')
-        : words('Aucune variante trouvée. Essaie un numéro de 1 à ', 'No variation found. Try a number from 1 to ') + count + '.'}</p>}
+        ? ui('Cette variante est déjà sur l’autre goban.',
+          'This variation is already on the other board.',
+          'Esta variante ya está en el otro tablero.',
+          'Esta variante já está no outro tabuleiro.')
+        : ui('Aucune variante trouvée. Essaie un numéro de 1 à ',
+          'No variation found. Try a number from 1 to ',
+          'No se encontró ninguna variante. Prueba un número del 1 al ',
+          'Nenhuma variante encontrada. Tente um número de 1 a ') + count + '.'}</p>}
     </div>
   </dialog>, document.body)
 }

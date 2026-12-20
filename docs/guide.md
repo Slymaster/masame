@@ -39,6 +39,10 @@ Save important records before upgrading. In 1.0 open **Settings → General → 
 
 Open **Practice → First steps**. Place a black stone on D4. The four numbered empty intersections are its liberties. Continue through capture, escape, ko and counting, then try a guided 9×9 game. You can revisit an earlier lesson without changing your recorded results.
 
+In the [1.1 preview](release-notes/v1.1.0.md#english), choose **Learn → First capture**. Play Black on a small 5×5 board. White replies automatically. To win, fill the last liberty of an opposing stone or group. **Show a hint** marks a point and explains why to play there. **Undo** takes you back to before your previous move, even after a loss.
+
+In **Play**, choose a local opponent and the rules. Japanese scoring adds prisoners to territory. Chinese and AGA scoring add living stones to territory. **Auto** restores the suggested komi. Changes apply to the next local game.
+
 ![The four liberties of D4 in the first interactive lesson.](images/desktop/step-en.jpg)
 
 You can play locally with a friend, open SGF files and try the rules lessons without a network connection. For the keyboard, press Tab to focus the goban, move with the arrows and use Enter or Space to play. Escape leaves the board. Use ⌘K on Mac or Ctrl+K on Windows and Linux to find a tool, note, capture or move. Alt+1 through Alt+4 switch activities.

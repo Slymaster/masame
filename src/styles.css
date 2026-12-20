@@ -690,3 +690,10 @@ section > .seg + .ogs-input { display: block; width: 100% }
   .link { padding-block: 12px; margin-block: -12px }
   .board-wrap > .note > .res .link { height: 44px; padding-block: 0; margin-block: 0 }
 }
+
+.language-picker .seg { display: grid; grid-template-columns: 1fr 1fr; border-radius: 18px; gap: 2px }
+.rule-options .quiet { margin: 0; text-wrap: pretty; line-height: 1.5 }
+.rule-options .stepper { flex-wrap: wrap; gap: 4px 10px }
+.rule-options .link { margin-left: auto; font-size: 13px }
+.rule-options .stepper button:disabled { color: var(--muted); text-decoration: none; cursor: default }
+.rule-options .stepper output { min-width: 40px }

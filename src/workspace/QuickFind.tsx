@@ -1,3 +1,4 @@
+import { ui } from '../i18n/ui'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { PositionDiagram } from './PositionDiagram'
 import { Icon } from '../Icon'
@@ -7,12 +8,11 @@ import './quickFind.css'
 
 /** Local navigation. Typing only filters the current line and available destinations. */
 export default function QuickFind({ actions, line, close }: { actions: Actions; line: Line | null; close: () => void }) {
-  const fr = lang === 'fr'
   const modal = useRef<HTMLDialogElement>(null), field = useRef<HTMLInputElement>(null)
-  const list = useId(), label = fr ? 'Aller à…' : 'Go to…'
+  const list = useId(), label = ui('Aller à…', 'Go to…', 'Ir a…', 'Ir para…')
   const [query, setQuery] = useState(''), [id, setId] = useState('')
   const total = line && line.game.moveNumber(line.game.moves.length)
-  const matches = findDestinations(query, actions, line, fr)
+  const matches = findDestinations(query, actions, line, lang)
   const selected = Math.max(0, matches.findIndex(m => m.id === id))
   const active = matches[selected]
   const at = active?.at
@@ -34,11 +34,14 @@ export default function QuickFind({ actions, line, close }: { actions: Actions; 
     close()
     chosen?.run()
   }
-  const empty = line && /^\s*(?:#|coup|move)?\s*\d+\s*$/iu.test(query)
-    ? (fr ? 'Choisis un numéro de 0 à ' : 'Choose a number from 0 to ') + total + '.'
+  const empty = line && /^\s*(?:#|coup|move|jugada|jogada)?\s*\d+\s*$/iu.test(query)
+    ? (ui('Choisis un numéro de 0 à ', 'Choose a number from 0 to ', 'Elige un número entre 0 y ', 'Escolha um número de 0 a ')) + total + '.'
     : line && /^\s*[a-z]\s*\d{1,2}\s*$/iu.test(query)
-      ? fr ? 'Aucun coup à cette intersection sur cette branche.' : 'No move at this point on this branch.'
-      : fr ? 'Aucun résultat disponible ici.' : 'No results available here.'
+      ? ui('Aucun coup à cette intersection sur cette branche.',
+        'No move at this point on this branch.',
+        'No se jugó aquí en esta rama.',
+        'Nenhuma jogada neste ponto do ramo.')
+      : ui('Aucun résultat disponible ici.', 'No results available here.', 'No hay resultados disponibles aquí.', 'Nenhum resultado disponível aqui.')
   return <dialog ref={modal} className="quick-find" aria-label={label}
     onCancel={e => { e.preventDefault(); leave() }}
     onClick={e => { if (e.target === e.currentTarget) leave() }}
@@ -69,14 +72,20 @@ export default function QuickFind({ actions, line, close }: { actions: Actions; 
           aria-activedescendant={active && option(active)} aria-describedby={list + '-hint'}
           autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={90} value={query}
           onChange={e => { setQuery(e.target.value); setId('') }}
-          placeholder={line ? (fr ? 'Un coup, une intersection ou un outil' : 'A move, a point or a tool')
-            : (fr ? 'Un outil ou un réglage' : 'A tool or a setting')} />
+          placeholder={line ? (ui('Un coup, une intersection ou un outil', 'A move, a point or a tool', 'Jugada, punto o herramienta', 'Jogada, ponto ou ferramenta'))
+            : (ui('Un outil ou un réglage', 'A tool or a setting', 'Herramienta o ajuste', 'Ferramenta ou ajuste'))} />
       </label>
       <p className="quick-hint" id={list + '-hint'}>{line
-        ? fr ? `Coups 0 à ${total} · Essaie J2, « prises », « notes » ou « caméra ».` : `Moves 0 to ${total} · Try J2, “captures”, “notes” or “camera”.`
-        : fr ? 'Essaie « caméra », « atelier » ou « raccourcis ».' : 'Try “camera”, “workshop” or “shortcuts”.'}</p>
+        ? ui(`Coups 0 à ${total} · Essaie J2, « prises », « notes » ou « caméra ».`,
+          `Moves 0 to ${total} · Try J2, “captures”, “notes” or “camera”.`,
+          `Jugadas de 0 a ${total} · Prueba J2, «capturas», «notas» o «cámara».`,
+          `Jogadas de 0 a ${total} · Tente J2, “capturas”, “notas” ou “câmera”.`)
+        : ui('Essaie « caméra », « atelier » ou « raccourcis ».',
+          'Try “camera”, “workshop” or “shortcuts”.',
+          'Prueba «cámara», «taller» o «atajos».',
+          'Tente “câmera”, “ateliê” ou “atalhos”.')}</p>
       <div className={at !== undefined ? 'quick-results with-position' : 'quick-results'}>
-        <div id={list} role="listbox" aria-label={fr ? 'Résultats' : 'Results'}>
+        <div id={list} role="listbox" aria-label={ui('Résultats', 'Results', 'Resultados', 'Resultados')}>
           {matches.map((m, i) => <div role="option" id={option(m)} key={m.id} aria-selected={i === selected}
             onPointerMove={e => {
               if (m.at !== undefined && e.pointerType === 'mouse' && (e.movementX || e.movementY)) setId(m.id)
@@ -95,8 +104,8 @@ export default function QuickFind({ actions, line, close }: { actions: Actions; 
         </figure>}
       </div>
       <footer role="status">{!active ? <span>{empty}</span> : <>
-        <span>{matches.length} {fr ? matches.length === 1 ? 'résultat' : 'résultats' : matches.length === 1 ? 'result' : 'results'}</span>
-        <span aria-hidden="true">↑ ↓ {fr ? 'Choisir' : 'Choose'}　↵ {fr ? 'Ouvrir' : 'Open'}</span>
+        <span>{matches.length} {matches.length === 1 ? ui('résultat', 'result', 'resultado', 'resultado') : ui('résultats', 'results', 'resultados', 'resultados')}</span>
+        <span aria-hidden="true">↑ ↓ {ui('Choisir', 'Choose', 'Elegir', 'Escolher')}　↵ {ui('Ouvrir', 'Open', 'Abrir', 'Abrir')}</span>
       </>}</footer>
     </div>
   </dialog>

@@ -1,7 +1,12 @@
+import type { Lang } from '../i18n'
+import { ui } from '../i18n/ui'
 import { readPortable, writePortable } from '../profileSave'
 import { Game, type Vertex } from '../game'
 import type { Mark } from '../board/BoardView'
 import { noDead, score } from '../scoring'
+
+export const tapHint = () => ui('Touche deux fois le même point pour jouer.', 'Tap the same point twice to play.',
+  'Toca dos veces el mismo punto para jugar.', 'Toque duas vezes no mesmo ponto para jogar.')
 
 export const STEPS = 6
 const key = 'masame.firstSteps'
@@ -105,46 +110,102 @@ export class FirstSteps {
   }
 }
 
-const titles = [
-  ['La première pierre', 'Les libertés', 'Capturer', 'Sortir de l’atari', 'Le ko', 'Passer et compter', 'Une partie guidée'],
-  ['Your first stone', 'Liberties', 'Capture', 'Escape atari', 'Ko', 'Pass and count', 'A guided game'],
-]
-export const lessonTitles = (fr: boolean) => titles[fr ? 0 : 1]
+const titles = {
+  fr: ['La première pierre', 'Les libertés', 'Capturer', 'Sortir de l’atari', 'Le ko', 'Passer et compter', 'Une partie guidée'],
+  en: ['Your first stone', 'Liberties', 'Capture', 'Escape atari', 'Ko', 'Pass and count', 'A guided game'],
+  es: ['Tu primera piedra', 'Libertades', 'Capturar', 'Escapar del atari', 'Ko', 'Pasar y contar', 'Una partida guiada'],
+  pt: ['Sua primeira pedra', 'Liberdades', 'Capturar', 'Escapar do atari', 'Ko', 'Passar e contar', 'Uma partida guiada'],
+}
+export const lessonTitles = (locale: Lang) => titles[locale]
 
-export function retryHint(fr: boolean, g: FirstSteps, v: Vertex | null) {
-  const say = (a: string, b: string) => fr ? a : b
-  if (v && g.game.board.signMap[v[1]][v[0]]) return say('Cette intersection est déjà occupée. Cherche un point vide.', 'That point is occupied. Look for an empty one.')
-  if (g.step === 1 && g.found.some(p => same(v, p))) return say('Tu as déjà trouvé cette liberté. Cherche-en une autre.', 'You already found this liberty. Find the other one.')
+export function retryHint(locale: Lang, g: FirstSteps, v: Vertex | null) {
+  if (v && g.game.board.signMap[v[1]][v[0]]) return ui('Cette intersection est déjà occupée. Cherche un point vide.',
+    'That point is occupied. Look for an empty one.',
+    'Ese punto está ocupado. Busca uno vacío.',
+    'Esse ponto está ocupado. Procure um vazio.', locale)
+  if (g.step === 1 && g.found.some(p => same(v, p))) return ui('Tu as déjà trouvé cette liberté. Cherche-en une autre.',
+    'You already found this liberty. Find the other one.',
+    'Ya encontraste esa libertad. Busca la otra.',
+    'Você já encontrou essa liberdade. Procure a outra.', locale)
   if (g.step >= 1 && g.step <= 3 && v && Math.abs(v[0] - target[0]) === 1 && Math.abs(v[1] - target[1]) === 1)
-    return say('Ce point est en diagonale. Suis une ligne à partir de D4, sur un seul intervalle.', 'That point is diagonal. Follow one grid line one step from D4.')
+    return ui('Ce point est en diagonale. Suis une ligne à partir de D4, sur un seul intervalle.',
+      'That point is diagonal. Follow one grid line one step from D4.',
+      'Ese punto está en diagonal. Desde D4 avanza un solo paso por una línea.',
+      'Esse ponto fica na diagonal. Partindo de D4, avance um passo por uma linha.', locale)
   switch (g.step) {
-    case 1: return say('Cherche les points vides qui touchent directement D4.', 'Find empty points touching D4 along a line.')
-    case 2: return say('Blanc est déjà entouré sur trois côtés. Ferme le dernier côté.', 'White is surrounded on three sides. Close the last one.')
-    case 3: return say('Relie une pierre noire à D4 en jouant sur sa dernière liberté.', 'Connect to D4 by playing on its last liberty.')
-    case 4: return say('Essaie de reprendre en B8, là où la pierre blanche vient de disparaître.', 'Try B8, where the white stone just disappeared.')
-    default: return say('Pour cet exercice, joue sur le repère A.', 'For this exercise, play at A.')
+    case 1: return ui('Cherche les points vides qui touchent directement D4.',
+      'Find empty points touching D4 along a line.',
+      'Busca los puntos vacíos junto a D4 siguiendo las líneas.',
+      'Procure os pontos vazios vizinhos a D4 ao longo das linhas.', locale)
+    case 2: return ui('Blanc est déjà entouré sur trois côtés. Ferme le dernier côté.',
+      'White is surrounded on three sides. Close the last one.',
+      'Las blancas ya están rodeadas por tres lados. Cierra el último.',
+      'A pedra branca já está cercada de três lados. Feche o último.', locale)
+    case 3: return ui('Relie une pierre noire à D4 en jouant sur sa dernière liberté.',
+      'Connect to D4 by playing on its last liberty.',
+      'Conecta con D4 jugando en su última libertad.',
+      'Conecte-se a D4 jogando na última liberdade da pedra.', locale)
+    case 4: return ui('Essaie de reprendre en B8, là où la pierre blanche vient de disparaître.',
+      'Try B8, where the white stone just disappeared.',
+      'Prueba en B8, donde acaba de desaparecer la piedra blanca.',
+      'Tente B8, onde a pedra branca acabou de desaparecer.', locale)
+    default: return ui('Pour cet exercice, joue sur le repère A.',
+      'For this exercise, play at A.',
+      'Para este ejercicio, juega en A.',
+      'Neste exercício, jogue em A.', locale)
   }
 }
 
-export function instructions(fr: boolean, g: FirstSteps) {
-  const title = lessonTitles(fr)[g.step]
-  const text = (a: string, b: string) => ({ title, text: fr ? a : b })
+export function instructions(locale: Lang, g: FirstSteps) {
+  const title = lessonTitles(locale)[g.step]
   if (g.before) {
-    if (g.step === 4) return text('Avant la prise, Blanc n’a qu’une liberté en C8. Une reprise immédiate en B8 recréerait exactement cette position.',
-      'Before the capture, White has only one liberty at C8. Recapturing immediately at B8 would recreate this position.')
-    if (g.step === 3) return text('Noir en D4 n’a plus qu’une liberté. Si Blanc joue en D5, la pierre est prise.',
-      'Black at D4 has one liberty left. White could capture by playing D5.')
-    return text('La dernière liberté de Blanc en D4 est D5. Noir peut la fermer.', 'White at D4 has just one liberty at D5. Black can fill it.')
+    if (g.step === 4) return { title, text: ui('Avant la prise, Blanc n’a qu’une liberté en C8. Une reprise immédiate en B8 recréerait exactement cette position.',
+      'Before the capture, White has only one liberty at C8. Recapturing immediately at B8 would recreate this position.',
+      'Antes de la captura, la piedra blanca solo tiene una libertad en C8. Recapturar de inmediato en B8 repetiría esta posición.',
+      'Antes da captura, a pedra branca só tem uma liberdade em C8. Recapturar logo em B8 repetiria esta posição.', locale) }
+    if (g.step === 3) return { title, text: ui('Noir en D4 n’a plus qu’une liberté. Si Blanc joue en D5, la pierre est prise.',
+      'Black at D4 has one liberty left. White could capture by playing D5.',
+      'A la piedra negra de D4 solo le queda una libertad. Las blancas pueden capturarla en D5.',
+      'A pedra preta em D4 só tem uma liberdade. As brancas podem capturá-la em D5.', locale) }
+    return { title, text: ui('La dernière liberté de Blanc en D4 est D5. Noir peut la fermer.',
+      'White at D4 has just one liberty at D5. Black can fill it.',
+      'La última libertad de la piedra blanca de D4 está en D5. Las negras pueden ocuparla.',
+      'A última liberdade da pedra branca em D4 é D5. As pretas podem ocupá-la.', locale) }
   }
   if (g.step === 5 && !g.done && g.game.ended)
-    return text('Combien de points vides Noir entoure-t-il à gauche ?', 'How many empty points does Black enclose on the left?')
+    return { title, text: ui('Combien de points vides Noir entoure-t-il à gauche ?',
+      'How many empty points does Black enclose on the left?',
+      '¿Cuántos puntos vacíos rodean las negras a la izquierda?',
+      'Quantos pontos vazios as pretas cercam à esquerda?', locale) }
   if (g.step === STEPS && !g.done && g.game.cursor) {
     const left = g.group?.liberties.length
-    if (left === 1) return text('Blanc n’a plus qu’une liberté en D5. Termine la capture.', 'White has just one liberty at D5. Finish the capture.')
-    return text('Joue en A pour retirer une liberté à la pierre blanche en D4. Blanc répondra ailleurs.', 'Play at A to take a liberty from White at D4. White will reply elsewhere.')
+    if (left === 1) return { title, text: ui('Blanc n’a plus qu’une liberté en D5. Termine la capture.',
+      'White has just one liberty at D5. Finish the capture.',
+      'A las blancas solo les queda una libertad en D5. Completa la captura.',
+      'As brancas só têm uma liberdade em D5. Complete a captura.', locale) }
+    return { title, text: ui('Joue en A pour retirer une liberté à la pierre blanche en D4. Blanc répondra ailleurs.',
+      'Play at A to take a liberty from White at D4. White will reply elsewhere.',
+      'Juega en A para quitarle una libertad a la piedra blanca de D4. Las blancas responderán en otra zona.',
+      'Jogue em A para tirar uma liberdade da pedra branca em D4. As brancas responderão em outro lugar.', locale) }
   }
-  const lines = (fr ? [
-    ['Noir commence. Pose une pierre en A, au croisement de deux lignes.', 'Les quatre points vides numérotés sont les libertés de ta pierre. C’est à Blanc de jouer.'],
+  const lines = (locale === 'es' ? [
+    ['En el go, intenta rodear más territorio que tu rival. Empieza Negro. Coloca una piedra en A, donde se cruzan dos líneas.', 'Los cuatro puntos vacíos numerados son las libertades de tu piedra. Ahora juega Blanco.'],
+    ['Busca las dos libertades de la piedra blanca de D4. Elige los puntos vacíos vecinos siguiendo las líneas.', 'D5 y D3 son sus dos libertades. Las piedras conectadas comparten libertades.'],
+    ['A la piedra blanca de D4 le queda una sola libertad. Juega con negras para capturarla.', 'Negro ocupó la última libertad en D5. La piedra blanca sale del tablero y cuenta como prisionera.'],
+    ['Una piedra con una sola libertad está en atari. Juega con negras para salvar D4.', 'Al jugar en D5 conectas dos piedras negras. El grupo comparte ahora tres libertades.'],
+    ['Negro acaba de capturar en C8. Con blancas intenta recapturar de inmediato en B8.', 'La recaptura inmediata está prohibida porque repetiría la posición anterior. Blanco debe jugar primero en otro lugar.'],
+    ['En este ejemplo ambas paredes están vivas. Pasa tu turno. Blanco también pasará.', 'Cada lado rodea 18 puntos. Los 27 puntos centrales son neutrales. Blanco gana por los 6,5 puntos de compensación llamados komi.'],
+    ['Juega con negras en A. Blanco responderá en D4. Observa cómo cambian sus libertades.', 'D5 captura la piedra de D4. Ya puedes probar tu propia partida en un tablero pequeño.'],
+  ] : locale === 'pt' ? [
+    ['No go, tente cercar mais território do que seu oponente. As pretas começam. Coloque uma pedra em A, no cruzamento de duas linhas.', 'Os quatro pontos vazios numerados são as liberdades da sua pedra. Agora é a vez das brancas.'],
+    ['Encontre as duas liberdades da pedra branca em D4. Escolha os pontos vazios vizinhos ao longo das linhas.', 'D5 e D3 são as duas liberdades. Pedras conectadas compartilham liberdades.'],
+    ['A pedra branca em D4 tem uma única liberdade. Jogue com as pretas para capturá-la.', 'As pretas ocuparam a última liberdade em D5. A pedra branca sai do tabuleiro e conta como prisioneira.'],
+    ['Uma pedra com uma única liberdade está em atari. Jogue com as pretas para salvar D4.', 'Ao jogar em D5, você conecta duas pedras pretas. Agora o grupo compartilha três liberdades.'],
+    ['As pretas acabaram de capturar em C8. Com as brancas, tente recapturar logo em B8.', 'A recaptura imediata é proibida porque repetiria a posição anterior. As brancas devem jogar primeiro em outro lugar.'],
+    ['Neste exemplo, os dois muros estão vivos. Passe a vez. As brancas também vão passar.', 'Cada lado cerca 18 pontos. Os 27 pontos centrais são neutros. As brancas vencem pelos 6,5 pontos de compensação, o komi.'],
+    ['Jogue com as pretas em A. As brancas responderão em D4. Observe as liberdades da pedra branca.', 'D5 captura a pedra de D4. Agora você pode começar sua própria partida em um tabuleiro pequeno.'],
+  ] : locale === 'fr' ? [
+    ['Au go, cherche à entourer plus de terrain que ton adversaire. Noir commence. Pose une pierre en A, au croisement de deux lignes.', 'Les quatre points vides numérotés sont les libertés de ta pierre. C’est à Blanc de jouer.'],
     ['Repère les deux libertés de la pierre blanche en D4. Choisis les points vides voisins, le long des lignes.', 'D5 et D3 sont ses deux libertés. Des pierres reliées partagent leurs libertés.'],
     ['Il reste une seule liberté à la pierre blanche en D4. Joue Noir pour la capturer.', 'Noir a fermé la dernière liberté en D5. La pierre blanche quitte le goban. Noir a fait un prisonnier.'],
     ['Une pierre qui n’a plus qu’une liberté est en atari. Joue Noir pour sauver D4.', 'En jouant en D5, Noir relie deux pierres. Le groupe partage maintenant trois libertés.'],
@@ -152,7 +213,7 @@ export function instructions(fr: boolean, g: FirstSteps) {
     ['Dans cet exemple, les deux murs sont vivants. Passe ton tour. Blanc passera aussi.', 'Chaque côté entoure 18 points. Les 27 intersections du milieu sont neutres. Blanc gagne grâce aux 6,5 points de compensation, le komi.'],
     ['Joue Noir en A. Blanc répondra en D4. Observe ses libertés au fil des coups.', 'D5 capture la pierre en D4. Tu peux maintenant commencer ta propre partie sur un petit goban.'],
   ] : [
-    ['Black starts. Place a stone at A, where two lines meet.', 'The four numbered empty points are your stone’s liberties. Now it is White’s turn.'],
+    ['In Go, aim to surround more territory than your opponent. Black starts. Place a stone at A, where two lines meet.', 'The four numbered empty points are your stone’s liberties. Now it is White’s turn.'],
     ['Find both liberties of the white stone at D4. Select the neighbouring empty points along the lines.', 'D5 and D3 are its two liberties. Connected stones share their liberties.'],
     ['White at D4 has just one liberty. Play Black to capture it.', 'Black filled the last liberty at D5. The white stone leaves the board. Black has one prisoner.'],
     ['A stone with only one liberty left is in atari. Play Black to save D4.', 'Playing D5 connects two black stones. The group now shares three liberties.'],

@@ -1,3 +1,5 @@
+import type { Lang } from '../i18n'
+import { ui } from '../i18n/ui'
 import type { Game } from '../game'
 import type { IconName } from '../Icon'
 import { gtp } from '../katago'
@@ -5,9 +7,25 @@ import { hasMarkup } from './markup'
 import { searchText } from '../searchText'
 
 // Destinations only. No move, undo, resignation, matchmaking, transfer or destructive operation.
+const translated: Record<Destination, [string, string, string?]> = {
+  games: ['Mis partidas', 'Minhas partidas', 'biblioteca favoritos'],
+  study: ['Estudiar la posición', 'Estudar a posição', 'grupo libertades liberdades marcas'],
+  compare: ['Comparar dos jugadas', 'Comparar duas jogadas', 'análisis análise'],
+  today: ['Práctica de hoy', 'Treino de hoje', 'ejercicios exercícios'],
+  free: ['Cámara libre', 'Câmera livre'], studio: ['Taller', 'Ateliê', 'luz piedras pedras'],
+  game: ['Preparar partida', 'Preparar partida', 'jugar jogar reglas regras'],
+  guide: ['Primeros pasos', 'Primeiros passos', 'principiante iniciante aprender captura'],
+  capture: ['Primera captura', 'Primeira captura', 'aprender principiante iniciante'],
+  journal: ['Mi progreso', 'Meu progresso'], share: ['Compartir partida', 'Compartilhar partida', 'exportar'],
+  flat: ['Tablero 2D', 'Tabuleiro 2D'], fixed: ['3D fija', '3D fixa'], reset: ['Centrar cámara', 'Centralizar câmera'],
+  silent: ['Ocultar controles', 'Ocultar controles'], settings: ['Ajustes generales', 'Configurações gerais', 'idioma'],
+  layout: ['Posición del panel', 'Posição do painel'], models: ['Modelos de KataGo', 'Modelos do KataGo'],
+  profile: ['Motor y perfil', 'Motor e perfil'], updates: ['Actualizaciones', 'Atualizações'],
+  help: ['Ayuda y atajos', 'Ajuda e atalhos', 'glosario glossário'],
+}
 const sections = {
-  play: ['Partie', 'Game'], study: ['Étude', 'Study'], learn: ['Entraînement', 'Practice'],
-  view: ['Goban', 'Board'], preferences: ['Réglages', 'Settings'],
+  play: ['Partie', 'Game', 'Partida', 'Partida'], study: ['Étude', 'Study', 'Estudio', 'Estudo'], learn: ['Entraînement', 'Practice', 'Práctica', 'Treino'],
+  view: ['Goban', 'Board', 'Tablero', 'Tabuleiro'], preferences: ['Réglages', 'Settings', 'Ajustes', 'Configurações'],
 } as const
 type Entry = [string, keyof typeof sections, IconName, string, string, string, string?]
 const index = [
@@ -19,6 +37,7 @@ const index = [
   ['studio', 'view', 'view', 'Atelier', 'Workshop', 'décor heure éclairage lumière ambiance bois pierres bols vue presets light wood stones scene time'],
   ['game', 'play', 'plus', 'Préparer une partie', 'Set up a game', 'nouvelle jouer deux adversaire ia ogs handicap new play ai opponent online taille komi'],
   ['guide', 'learn', 'book', 'Premiers gestes', 'First steps', 'règles apprendre débutant leçons initiation capture rules tutorial beginner lessons 9x9'],
+  ['capture', 'learn', 'book', 'Première capture', 'First capture', 'débutant apprendre beginner practice 5x5 5×5'],
   ['journal', 'learn', 'calendar', 'Mes progrès', 'My progress', 'journal niveau bilan mois statistiques progression statistics month rank'],
   ['share', 'play', 'share', 'Partager la partie', 'Share the game', 'exporter sauvegarder enregistrer kifu imprimer carte postale position seule sans noms export print pdf sgf image png save position only without names'],
   ['flat', 'view', 'square', 'Goban 2D', '2D board', 'vue dessus top plat flat léger'],
@@ -40,24 +59,24 @@ export interface Match {
   id: string; title: string; section: string; icon: IconName; hotkey?: string; at?: number; stone?: 1 | -1; run: () => void
 }
 
-function findMoves(q: string, { game, go }: Line, fr: boolean): Match[] | null {
-  const number = q.match(/^(?:#|n°|coup|move)?\s*(\d+)$/u)
+function findMoves(q: string, { game, go }: Line, locale: Lang): Match[] | null {
+  const number = q.match(/^(?:#|n°|coup|move|jugada|jogada)?\s*(\d+)$/u)
   const coordinate = q.match(/^([a-z])\s*([0-9]{1,2})$/u)
-  const captures = /^(?:prises?|captures?)$/.test(q)
-  const passes = /^pass(?:es|e)?$/.test(q)
-  const notes = /^(?:notes?|commentaires?|comments?)$/.test(q)
-  const ink = /^(?:reperes?|annotations?|marques?|marks?|markup)$/.test(q)
+  const captures = /^(?:prises?|captures?|capturas?)$/.test(q)
+  const passes = /^(?:pass(?:es|e)?|pases?)$/.test(q)
+  const notes = /^(?:notes?|notas?|comentarios?|commentaires?|comments?)$/.test(q)
+  const ink = /^(?:reperes?|marcas?|annotations?|marques?|marks?|markup)$/.test(q)
   if (!number && !coordinate && !captures && !passes && !notes && !ink) return null
   const rows: Match[] = []
   const { moves, info: { size } } = game
   const add = (n: number, at: number, taken = 0) => {
     const move = moves[at - 1]?.setup ? null : moves[at - 1]
-    const title = n === 0 ? fr ? 'Position initiale' : 'Starting position' : (fr ? 'Coup ' : 'Move ') + n
-    const color = move?.sign === 1 ? fr ? 'Noir' : 'Black' : fr ? 'Blanc' : 'White'
-    const point = move?.vertex ? gtp(move.vertex, size) : fr ? 'passe' : 'pass'
-    let section = move ? color + ' · ' + point : 'Position'
-    if (ink) section += fr ? ' · Repères' : ' · Markup'
-    if (taken) section += ' · ' + taken + (fr ? ' prise' : ' capture') + (taken > 1 ? 's' : '')
+    const title = n === 0 ? ui('Position initiale', 'Starting position', 'Posición inicial', 'Posição inicial', locale) : (ui('Coup ', 'Move ', 'Jugada ', 'Jogada ', locale)) + n
+    const color = move?.sign === 1 ? ui('Noir', 'Black', 'Negro', 'Preto', locale) : ui('Blanc', 'White', 'Blanco', 'Branco', locale)
+    const point = move?.vertex ? gtp(move.vertex, size) : ui('passe', 'pass', 'pase', 'passe', locale)
+    let section = move ? color + ' · ' + point : ui('Position', 'Position', 'Posición', 'Posição', locale)
+    if (ink) section += ui(' · Repères', ' · Markup', ' · Marcas', ' · Marcas', locale)
+    if (taken) section += ' · ' + taken + (ui(' prise', ' capture', ' captura', ' captura', locale)) + (taken > 1 ? 's' : '')
     rows.push({ id: 'at-' + at, title, section, icon: 'target', at, stone: move?.sign || undefined, run: () => go(at) })
   }
   if (number) {
@@ -84,10 +103,10 @@ function findMoves(q: string, { game, go }: Line, fr: boolean): Match[] | null {
   return rows
 }
 
-export function findDestinations(query: string, actions: Actions, line: Line | null, fr: boolean): Match[] {
+export function findDestinations(query: string, actions: Actions, line: Line | null, locale: Lang): Match[] {
   const q = searchText(query)
   if (q && line) {
-    const moves = findMoves(q, line, fr)
+    const moves = findMoves(q, line, locale)
     if (moves) return moves
   }
   const words = q.split(/[\s’'-]+/u).filter(Boolean)
@@ -95,9 +114,11 @@ export function findDestinations(query: string, actions: Actions, line: Line | n
   for (const [id, group, icon, french, english, tags, hotkey] of index) {
     const run = actions[id]
     if (!run) continue
-    const title = fr ? french : english, section = sections[group][fr ? 0 : 1]
+    const [es, pt, more] = translated[id]
+    const title = ui(french, english, es, pt, locale)
+    const section = sections[group][{ fr: 0, en: 1, es: 2, pt: 3 }[locale]]
     const label = searchText(title)
-    const haystack = searchText([french, english, tags, section].join(' '))
+    const haystack = searchText([french, english, es, pt, more, tags, section].join(' '))
     if (!words.every(word => haystack.includes(word))) continue
     const rank = !q || label === q ? 0 : label.startsWith(q) ? 1 : words.every(word => label.includes(word)) ? 2 : 3
     rows.push({ rank, item: { id, title, section, icon, hotkey, run } })

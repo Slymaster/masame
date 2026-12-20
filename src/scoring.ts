@@ -1,5 +1,5 @@
-// End-of-game counting under Japanese rules: dead stones suggested from KataGo ownership, territory by flood fill,
-// score = territory + prisoners (captures + dead stones), komi to White. Pure logic, no engine, no DOM.
+// End-of-game counting under territory or area rules: dead stones suggested from KataGo ownership, territory by flood fill,
+// add prisoners for territory or living stones for area, then compensation for White. Pure logic, no engine, no DOM.
 // Seki: an empty region enclosed by one colour stays neutral when KataGo's mean |ownership| over it is below 0.3,
 // unless the player marked a stone of that low-ownership area dead.
 
@@ -8,7 +8,7 @@ import type { Sign, SignMap, Vertex } from '@sabaki/go-board'
 /** dead[y][x]: the stone at that point is counted as captured. */
 export type Dead = boolean[][]
 
-export interface Side { territory: number; prisoners: number; total: number }
+export interface Side { territory: number; prisoners: number; stones?: number; total: number }
 export interface Score {
   /** Owner of each point counted as territory (empty points and dead stones), 0 elsewhere. */
   territory: Sign[][]
@@ -63,7 +63,8 @@ export const round1 = (x: number) => Math.round(x * 10) / 10 + 0
 
 /** `captures`: stones each colour captured during play (Black's count = White stones taken).
  *  `ownership` (row-major, as for suggestDead): without it, no seki is detected. */
-export function score(m: SignMap, dead: Dead, captures: { black: number; white: number }, komi: number, ownership?: number[] | null): Score {
+export function score(m: SignMap, dead: Dead, captures: { black: number; white: number }, komi: number, ownership?: number[] | null,
+  method = { area: false, bonus: 0 }): Score {
   const n = m.length
   const alive = ([x, y]: Vertex) => (dead[y][x] ? 0 : m[y][x])
   const territory: Sign[][] = m.map(r => r.map(() => 0 as Sign)), seen = new Set<number>()
@@ -77,15 +78,19 @@ export function score(m: SignMap, dead: Dead, captures: { black: number; white: 
     }
     // a stone the player marked dead in KataGo's "nobody's" area around the region overrules the seki
     const low = ([a, b]: Vertex) => Math.abs(ownership![b * n + a]) < 0.3
-    const seki = !!ownership && r.reduce((acc, [a, b]) => acc + Math.abs(ownership[b * n + a]), 0) / r.length < 0.3
+    const seki = !method.area && !!ownership && r.reduce((acc, [a, b]) => acc + Math.abs(ownership[b * n + a]), 0) / r.length < 0.3
       && !region(n, r, low).some(([a, b]) => dead[b][a])
     if (borders.size === 1 && !seki) { const [o] = borders as Set<Sign>; for (const [a, b] of r) territory[b][a] = o }
   }))
   const count = (f: (x: number, y: number) => boolean) => m.reduce((acc, row, y) => acc + row.filter((_, x) => f(x, y)).length, 0)
   const side = (s: Sign, taken: number, extra: number): Side => {
     const t = count((x, y) => territory[y][x] === s), p = taken + count((x, y) => dead[y][x] && m[y][x] === -s)
+    if (method.area) {
+      const stones = count((x, y) => alive([x, y]) === s)
+      return { territory: t, prisoners: p, stones, total: round1(t + stones + extra) }
+    }
     return { territory: t, prisoners: p, total: round1(t + p + extra) }
   }
-  const black = side(1, captures.black, 0), white = side(-1, captures.white, komi)
+  const black = side(1, captures.black, 0), white = side(-1, captures.white, komi + method.bonus)
   return { territory, black, white, lead: round1(black.total - white.total) }
 }

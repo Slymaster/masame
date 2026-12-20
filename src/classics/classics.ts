@@ -1,6 +1,7 @@
 // Les Classiques: guess the masters' moves. The shipped Edo games (public/assets/classics, see SOURCES.md) and the pure
 // parts of the guessing: which moves the player guesses, what a guess costs, the best score kept per game.
 import type { Game, Sign, Vertex } from '../game'
+import type { Lang } from '../i18n'
 import { loadSgf } from '../sgf'
 import { readV1, writeV1 } from '../store'
 
@@ -8,7 +9,7 @@ import { readV1, writeV1 } from '../store'
 export interface Classic {
   id: string; file: string; date: string // "1846-09-11", or "1815" when only the year is known
   black: string; white: string; result: string; moves: number
-  title: { fr: string; en: string }; context: { fr: string; en: string }
+  title: Record<Lang, string>; context: Record<Lang, string>
 }
 const base = `${import.meta.env.BASE_URL}assets/classics/`
 let index: Promise<Classic[]> | null = null

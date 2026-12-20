@@ -1,10 +1,11 @@
+import { ui } from '../i18n/ui'
 import { Seal } from '../Seal'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BoardView, type BoardState } from '../board/BoardView'
 import type { Game, Vertex } from '../game'
 import { gtp } from '../katago'
-import { lang, t } from '../i18n'
+import { t } from '../i18n'
 import { Seg } from '../Seg'
 import type { Appearance } from './presets'
 import { differentPoints, type Candidates, type Comparison } from './comparison'
@@ -15,22 +16,29 @@ export type Surface = Pick<Appearance, 'stones' | 'wood'>
 type Step = 0 | 1 | 2
 const names = ['A', 'B']
 const same = (a: Vertex | null, b: Vertex | null) => a?.[0] === b?.[0] && a?.[1] === b?.[1]
-const count = (n: number) => lang === 'fr' ? `${n} liberté${n > 1 ? 's' : ''}` : `${n} ${n === 1 ? 'liberty' : 'liberties'}`
+const count = (n: number) => ui(`${n} liberté${n > 1 ? 's' : ''}`,
+  `${n} ${n === 1 ? 'liberty' : 'liberties'}`,
+  `${n} ${n === 1 ? 'libertad' : 'libertades'}`,
+  `${n} liberdade${n === 1 ? '' : 's'}`)
 
 function GroupReading({ reading }: { reading: ReturnType<typeof followGroup> }) {
   const { current, taken, change } = reading
-  const fr = lang === 'fr'
   if (taken) return <span className="chain-reading">
-    <strong>{fr ? 'Groupe capturé' : 'Group captured'}</strong>
-    {current && <span>{fr ? 'Une autre pierre a pris sa place' : 'A new stone occupies this point'}</span>}
+    <strong>{ui('Groupe capturé', 'Group captured', 'Grupo capturado', 'Grupo capturado')}</strong>
+    {current && <span>{ui('Une autre pierre a pris sa place', 'A new stone occupies this point', 'Otra piedra ocupa este punto', 'Outra pedra ocupa este ponto')}</span>}
   </span>
-  if (!current) return <span className="chain-reading">{fr ? 'Intersection vide' : 'Empty intersection'}</span>
+  if (!current) return <span className="chain-reading">{ui('Intersection vide', 'Empty intersection', 'Intersección vacía', 'Interseção vazia')}</span>
   const stones = current.stones.length, left = current.liberties.length
   return <span className="chain-reading">
-    <span className="chain-stones">{t.color(current.sign)} · {stones} {fr ? 'pierre' : 'stone'}{stones > 1 ? 's' : ''}</span>
-    <span className="chain-liberties">{count(left)}{change ? <strong title={fr ? 'Écart avec le nombre initial de libertés' : 'Change from the initial liberty count'}> ({change > 0 ? '+' : '−'}{Math.abs(change)})</strong> : null}</span>
-    {left === 1 && <strong title={fr ? 'Une seule liberté. Si l’adversaire l’occupe par un coup légal, il capture le groupe.'
-      : 'Just one liberty. If the opponent can legally play there, the group is captured.'}>Atari</strong>}
+    <span className="chain-stones">{t.color(current.sign)} · {stones} {ui('pierre', 'stone', 'piedra', 'pedra')}{stones > 1 ? 's' : ''}</span>
+    <span className="chain-liberties">{count(left)}{change ? <strong title={ui('Écart avec le nombre initial de libertés',
+      'Change from the initial liberty count',
+      'Cambio en la cantidad inicial de libertades',
+      'Variação no número inicial de liberdades')}> ({change > 0 ? '+' : '−'}{Math.abs(change)})</strong> : null}</span>
+    {left === 1 && <strong title={ui('Une seule liberté. Si l’adversaire l’occupe par un coup légal, il capture le groupe.',
+      'Just one liberty. If the opponent can legally play there, the group is captured.',
+      'Solo queda una libertad. Si el rival puede jugar ahí, captura el grupo.',
+      'Resta uma liberdade. Se o adversário puder jogar ali, captura o grupo.')}>Atari</strong>}
   </span>
 }
 
@@ -75,7 +83,7 @@ export function CompareBoards({ candidates, surface, proof, close }: {
   const point = pin ?? cursor
   const track = (v: Vertex | null) => { if (!pin) setCursor(p => same(p, v) ? p : v) }
   const { source: game, lines } = candidates
-  const fr = lang === 'fr', size = game.info.size
+  const size = game.info.size
   const branches = useMemo(() => lines.map(({ game: line }, i) => {
     const reply = proof?.deep[i].reply
     return step === 0 ? game : step === 2 && reply !== undefined ? line.branch(line.cursor, [reply]) : line
@@ -100,8 +108,8 @@ export function CompareBoards({ candidates, surface, proof, close }: {
     setPin(occupied ? v : null); setCursor(v)
   }
   const diff = useMemo(() => differentPoints(branches[0], branches[1]), [branches])
-  const stages: [Step, string][] = [[0, fr ? 'Départ' : 'Start'], [1, fr ? 'Coup proposé' : 'Candidate move']]
-  if (proof?.deep.every(r => r.reply !== undefined)) stages.push([2, fr ? 'Réponse possible' : 'Possible reply'])
+  const stages: [Step, string][] = [[0, ui('Départ', 'Start', 'Inicio', 'Início')], [1, ui('Coup proposé', 'Candidate move', 'Jugada candidata', 'Jogada candidata')]]
+  if (proof?.deep.every(r => r.reply !== undefined)) stages.push([2, ui('Réponse possible', 'Possible reply', 'Posible respuesta', 'Possível resposta')])
   useLayoutEffect(() => {
     const el = dialog.current!
     el.showModal()
@@ -122,20 +130,25 @@ export function CompareBoards({ candidates, surface, proof, close }: {
     const clamp = (v: number) => Math.max(0, Math.min(size - 1, v))
     setPin(null); setCursor([clamp(x + dir[0]), clamp(y + dir[1])])
   }
-  const hint = fr ? 'Clic ou Entrée sur une pierre pour suivre son groupe.' : 'Click a stone or press Enter to follow its group.'
-  const instructions = fr ? 'Flèches pour choisir une pierre. Entrée pour suivre le groupe. Échap pour quitter le suivi.'
-    : 'Choose a stone with the arrows. Enter follows the group. Escape stops following.'
-  const title = fr ? 'Deux suites côte à côte' : 'Two lines side by side'
-  const empty = fr ? 'vide' : 'empty'
+  const hint = ui('Clic ou Entrée sur une pierre pour suivre son groupe.',
+    'Click a stone or press Enter to follow its group.',
+    'Haz clic en una piedra o pulsa Intro para seguir su grupo.',
+    'Clique em uma pedra ou pressione Enter para acompanhar o grupo.')
+  const instructions = ui('Flèches pour choisir une pierre. Entrée pour suivre le groupe. Échap pour quitter le suivi.',
+    'Choose a stone with the arrows. Enter follows the group. Escape stops following.',
+    'Elige una piedra con las flechas. Intro para seguir el grupo y Esc para terminar.',
+    'Escolha uma pedra com as setas. Enter acompanha o grupo e Esc encerra o acompanhamento.')
+  const title = ui('Deux suites côte à côte', 'Two lines side by side', 'Dos líneas en paralelo', 'Duas linhas lado a lado')
+  const empty = ui('vide', 'empty', 'vacío', 'vazio')
   return createPortal(<dialog ref={dialog} className="parallel" aria-label={title}
     onCancel={e => { e.preventDefault(); if (pin) release(); else close() }} onKeyDown={e => { if (e.key !== 'F11') e.stopPropagation() }}>
     <div className="parallel-layout">
       <header>
         <Seal />
         <div><h2>{title}</h2>
-          <p>{t.move(game.moveNumber())} · {fr ? `${t.color(game.toPlay)} au trait` : `${t.color(game.toPlay)} to play`}</p>
+          <p>{t.move(game.moveNumber())} · {ui(`${t.color(game.toPlay)} au trait`, `${t.color(game.toPlay)} to play`, `Juega ${t.color(game.toPlay)}`, `Vez de ${t.color(game.toPlay)}`)}</p>
         </div>
-        <Seg label={fr ? 'Étape de la comparaison' : 'Comparison stage'} value={step} options={stages} set={setStep} />
+        <Seg label={ui('Étape de la comparaison', 'Comparison stage', 'Etapa de comparación', 'Etapa da comparação')} value={step} options={stages} set={setStep} />
         <button onClick={close} aria-label={t.close} title={t.closeHint}>×</button>
       </header>
       <div className="parallel-boards" data-following={pin ? '' : undefined} ref={boards} tabIndex={0} role="application" aria-label={instructions} onKeyDown={inspect}
@@ -156,8 +169,8 @@ export function CompareBoards({ candidates, surface, proof, close }: {
               chain={reading && !reading[i].taken ? reading[i].current?.stones : undefined}
               differences={highlight ? diff : undefined} mark={step ? undefined : r.move} />
             {reading ? <GroupReading reading={reading[i]} /> : <span className="chain-reading">
-              {step === 0 ? (fr ? 'Avant le coup ' : 'Before move ') + names[i]
-                : move ? (fr ? `${taken} prise${taken > 1 ? 's' : ''}` : `${taken} captured`) + ' · ' + count(step === 1 ? r.liberties : g.board.getLiberties(move).length)
+              {step === 0 ? (ui('Avant le coup ', 'Before move ', 'Antes de la jugada ', 'Antes da jogada ')) + names[i]
+                : move ? (ui(`${taken} prise${taken > 1 ? 's' : ''}`, `${taken} captured`, `Capturas · ${taken}`, `Capturas · ${taken}`)) + ' · ' + count(step === 1 ? r.liberties : g.board.getLiberties(move).length)
                   : t.pass}
             </span>}
           </figure>
@@ -165,10 +178,10 @@ export function CompareBoards({ candidates, surface, proof, close }: {
       </div>
       <footer>
         <label><input type="checkbox" disabled={!diff.length} checked={highlight && !!diff.length} onChange={e => highlightChanges(e.target.checked)} />
-          {fr ? 'Différences' : 'Differences'} ({diff.length})</label>
+          {ui('Différences', 'Differences', 'Diferencias', 'Diferenças')} ({diff.length})</label>
         <output aria-live="polite" aria-atomic="true">
           {pin ? <><strong>{gtp(pin, size)}</strong>
-            <span>{fr ? 'Au départ' : 'At the start'} · {original ? t.color(original.sign) + ' · ' + count(original.liberties.length) : empty}</span>
+            <span>{ui('Au départ', 'At the start', 'Al inicio', 'No início')} · {original ? t.color(original.sign) + ' · ' + count(original.liberties.length) : empty}</span>
             <span className="group-spoken">{reading?.map((r, i) => <span key={i}>{names[i]} <GroupReading reading={r} /></span>)}</span>
           </> : point ? <><strong>{gtp(point, size)}</strong>{branches.map((g, i) => {
             const stone = g.board.signMap[point[1]][point[0]]
@@ -177,9 +190,9 @@ export function CompareBoards({ candidates, surface, proof, close }: {
           })}</> : hint}
         </output>
         {pin ? <button className="follow-action" onClick={release}>
-          {fr ? 'Quitter le suivi' : 'Stop following'} <kbd>{fr ? 'Échap' : 'Esc'}</kbd>
+          {ui('Quitter le suivi', 'Stop following', 'Dejar de seguir', 'Parar de acompanhar')} <kbd>{ui('Échap', 'Esc', 'Esc', 'Esc')}</kbd>
         </button> : suggested && <button className="follow-action" onClick={() => choose(suggested)}>
-          {fr ? 'Suivre' : 'Follow'} {gtp(suggested, size)}
+          {ui('Suivre', 'Follow', 'Seguir', 'Acompanhar')} {gtp(suggested, size)}
         </button>}
       </footer>
     </div>

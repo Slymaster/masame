@@ -21,12 +21,18 @@ describe('dictionaries', () => {
   })
   it('have identical keys, kinds and arities', () => {
     const shape = (o: object) => leaves(o).map(([k, v]) => `${k}:${typeof v}${typeof v === 'function' ? v.length : ''}`).sort()
-    expect(shape(dicts.fr)).toEqual(shape(dicts.en))
+    for (const dict of Object.values(dicts)) expect(shape(dict)).toEqual(shape(dicts.en))
   })
   it('have no empty strings', () => {
     for (const d of Object.values(dicts)) for (const [k, v] of leaves(d)) if (typeof v === 'string') expect(v.trim(), k).not.toBe('')
   })
   it('switch live', () => {
+    for (const l of ['es', 'pt'] as const) {
+      setLang(l)
+      expect(t).toBe(dicts[l])
+      expect(t.pass).not.toBe(dicts.en.pass)
+      expect(storedLang({ lang: l, langChosen: true })).toBe(l)
+    }
     setLang('en'); expect(t.pass).toBe('Pass')
     setLang('fr'); expect(t.pass).toBe('Passer')
   })

@@ -39,6 +39,10 @@ Sauvegarde les parties importantes avant de changer de version. Dans la 1.0, ouv
 
 Ouvre **S’entraîner → Premiers gestes**. Pose une pierre noire en D4. Les quatre intersections vides numérotées sont ses libertés. Découvre ensuite la capture, la fuite, le ko et le comptage avant d’essayer une partie guidée sur 9×9. Tu peux revenir aux leçons précédentes sans modifier tes résultats.
 
+Dans la [version d’essai 1.1](release-notes/v1.1.0.md#français), choisis **Apprendre → Première capture**. Tu joues Noir sur un petit goban 5×5. Blanc répond à chaque coup. Pour gagner, ferme la dernière liberté d’une pierre ou d’un groupe adverse. **Voir un indice** marque une intersection et t’explique pourquoi y jouer. **Annuler** te ramène avant ton dernier coup, même après une défaite.
+
+Dans **Jouer**, sélectionne **Deux joueurs** ou **IA** puis les règles. Le comptage japonais additionne territoire et prisonniers. Les comptages chinois et AGA additionnent territoire et pierres vivantes. **Auto** rétablit le komi proposé. Les réglages s’appliquent à ta prochaine partie locale.
+
 ![Les quatre libertés de D4 dans la première leçon interactive.](images/desktop/step-fr.jpg)
 
 Tu peux jouer à deux, ouvrir un SGF ou apprendre les règles hors ligne. Au clavier, Tab donne la main au goban. Déplace-toi avec les flèches et joue avec Entrée ou Espace. Échap quitte le goban. Utilise ⌘K sur Mac ou Ctrl+K sous Windows et Linux pour trouver une commande, une note, une prise ou un coup. Alt+1 à Alt+4 changent d’activité.

@@ -1,3 +1,5 @@
+import type { Lang } from '../i18n'
+import { ui } from '../i18n/ui'
 import type { GameNode } from '../game'
 import { gtp } from '../katago'
 import { searchText } from '../searchText'
@@ -11,10 +13,10 @@ function next(node: GameNode) {
   return node.children.length === 1 ? node.children[0] : undefined
 }
 
-export function shortLabel(node: GameNode, size: number, fr: boolean) {
+export function shortLabel(node: GameNode, size: number, locale: Lang) {
   const m = node.move!
-  if (m.setup) return node.stones ? 'Pos.' : 'Note'
-  return m.vertex ? gtp(m.vertex, size) : fr ? 'Passe' : 'Pass'
+  if (m.setup) return node.stones ? 'Pos.' : ui('Note', 'Note', 'Nota', 'Nota', locale)
+  return m.vertex ? gtp(m.vertex, size) : ui('Passe', 'Pass', 'Pasar', 'Passar', locale)
 }
 
 export function heading(node: GameNode) {
