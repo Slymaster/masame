@@ -15,8 +15,8 @@ function next(node: GameNode) {
 
 export function shortLabel(node: GameNode, size: number, locale: Lang) {
   const m = node.move!
-  if (m.setup) return node.stones ? 'Pos.' : ui('Note', 'Note', 'Nota', 'Nota', locale)
-  return m.vertex ? gtp(m.vertex, size) : ui('Passe', 'Pass', 'Pasar', 'Passar', locale)
+  if (m.setup) return node.stones ? ui('Pos.', 'Pos.', 'Pos.', 'Pos.', '摆子', locale) : ui('Note', 'Note', 'Nota', 'Nota', '注释', locale)
+  return m.vertex ? gtp(m.vertex, size) : ui('Passe', 'Pass', 'Pasar', 'Passar', '停一手', locale)
 }
 
 export function heading(node: GameNode) {

@@ -30,7 +30,7 @@ export function ChooseVariation({ children, label, onChoose, ...choice }: Choice
         if (e.key === 'Escape') { e.preventDefault(); finish() }
       }}
       onClick={e => { e.currentTarget.focus({ preventScroll: true }); show(true) }}>{children}</button>
-    {open && <Suspense fallback={<span className="vm-loading" role="status">{ui('Lecture…', 'Reading…', 'Leyendo…', 'Lendo…')}</span>}>
+    {open && <Suspense fallback={<span className="vm-loading" role="status">{ui('Lecture…', 'Reading…', 'Leyendo…', 'Lendo…', '读取中…')}</span>}>
       <Chooser {...choice} finish={finish} />
     </Suspense>}
   </>

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { BoardView, type BoardState } from '../board/BoardView'
 import type { Game, Vertex } from '../game'
 import { gtp } from '../katago'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 import { Seg } from '../Seg'
 import type { Appearance } from './presets'
 import { differentPoints, type Candidates, type Comparison } from './comparison'
@@ -19,26 +19,26 @@ const same = (a: Vertex | null, b: Vertex | null) => a?.[0] === b?.[0] && a?.[1]
 const count = (n: number) => ui(`${n} liberté${n > 1 ? 's' : ''}`,
   `${n} ${n === 1 ? 'liberty' : 'liberties'}`,
   `${n} ${n === 1 ? 'libertad' : 'libertades'}`,
-  `${n} liberdade${n === 1 ? '' : 's'}`)
+  `${n} liberdade${n === 1 ? '' : 's'}`, `${n} 气`)
 
 function GroupReading({ reading }: { reading: ReturnType<typeof followGroup> }) {
   const { current, taken, change } = reading
   if (taken) return <span className="chain-reading">
-    <strong>{ui('Groupe capturé', 'Group captured', 'Grupo capturado', 'Grupo capturado')}</strong>
-    {current && <span>{ui('Une autre pierre a pris sa place', 'A new stone occupies this point', 'Otra piedra ocupa este punto', 'Outra pedra ocupa este ponto')}</span>}
+    <strong>{ui('Groupe capturé', 'Group captured', 'Grupo capturado', 'Grupo capturado', '棋子已被提走')}</strong>
+    {current && <span>{ui('Une autre pierre a pris sa place', 'A new stone occupies this point', 'Otra piedra ocupa este punto', 'Outra pedra ocupa este ponto', '此点已有新棋子占据')}</span>}
   </span>
-  if (!current) return <span className="chain-reading">{ui('Intersection vide', 'Empty intersection', 'Intersección vacía', 'Interseção vazia')}</span>
+  if (!current) return <span className="chain-reading">{ui('Intersection vide', 'Empty intersection', 'Intersección vacía', 'Interseção vazia', '空交叉点')}</span>
   const stones = current.stones.length, left = current.liberties.length
   return <span className="chain-reading">
-    <span className="chain-stones">{t.color(current.sign)} · {stones} {ui('pierre', 'stone', 'piedra', 'pedra')}{stones > 1 ? 's' : ''}</span>
+    <span className="chain-stones">{t.color(current.sign)} · {stones} {ui('pierre', 'stone', 'piedra', 'pedra', '子')}{lang !== 'zh' && stones > 1 ? 's' : ''}</span>
     <span className="chain-liberties">{count(left)}{change ? <strong title={ui('Écart avec le nombre initial de libertés',
       'Change from the initial liberty count',
       'Cambio en la cantidad inicial de libertades',
-      'Variação no número inicial de liberdades')}> ({change > 0 ? '+' : '−'}{Math.abs(change)})</strong> : null}</span>
+      'Variação no número inicial de liberdades', '与初始气数的变化')}> ({change > 0 ? '+' : '−'}{Math.abs(change)})</strong> : null}</span>
     {left === 1 && <strong title={ui('Une seule liberté. Si l’adversaire l’occupe par un coup légal, il capture le groupe.',
       'Just one liberty. If the opponent can legally play there, the group is captured.',
       'Solo queda una libertad. Si el rival puede jugar ahí, captura el grupo.',
-      'Resta uma liberdade. Se o adversário puder jogar ali, captura o grupo.')}>Atari</strong>}
+      'Resta uma liberdade. Se o adversário puder jogar ali, captura o grupo.', '只剩一口气。如果对方合法落子于此，即可提走这组棋子。')}>Atari</strong>}
   </span>
 }
 
@@ -108,8 +108,8 @@ export function CompareBoards({ candidates, surface, proof, close }: {
     setPin(occupied ? v : null); setCursor(v)
   }
   const diff = useMemo(() => differentPoints(branches[0], branches[1]), [branches])
-  const stages: [Step, string][] = [[0, ui('Départ', 'Start', 'Inicio', 'Início')], [1, ui('Coup proposé', 'Candidate move', 'Jugada candidata', 'Jogada candidata')]]
-  if (proof?.deep.every(r => r.reply !== undefined)) stages.push([2, ui('Réponse possible', 'Possible reply', 'Posible respuesta', 'Possível resposta')])
+  const stages: [Step, string][] = [[0, ui('Départ', 'Start', 'Inicio', 'Início', '起点')], [1, ui('Coup proposé', 'Candidate move', 'Jugada candidata', 'Jogada candidata', '候选着')]]
+  if (proof?.deep.every(r => r.reply !== undefined)) stages.push([2, ui('Réponse possible', 'Possible reply', 'Posible respuesta', 'Possível resposta', '可能应手')])
   useLayoutEffect(() => {
     const el = dialog.current!
     el.showModal()
@@ -133,22 +133,22 @@ export function CompareBoards({ candidates, surface, proof, close }: {
   const hint = ui('Clic ou Entrée sur une pierre pour suivre son groupe.',
     'Click a stone or press Enter to follow its group.',
     'Haz clic en una piedra o pulsa Intro para seguir su grupo.',
-    'Clique em uma pedra ou pressione Enter para acompanhar o grupo.')
+    'Clique em uma pedra ou pressione Enter para acompanhar o grupo.', '点击棋子或按 Enter 追踪其棋块。')
   const instructions = ui('Flèches pour choisir une pierre. Entrée pour suivre le groupe. Échap pour quitter le suivi.',
     'Choose a stone with the arrows. Enter follows the group. Escape stops following.',
     'Elige una piedra con las flechas. Intro para seguir el grupo y Esc para terminar.',
-    'Escolha uma pedra com as setas. Enter acompanha o grupo e Esc encerra o acompanhamento.')
-  const title = ui('Deux suites côte à côte', 'Two lines side by side', 'Dos líneas en paralelo', 'Duas linhas lado a lado')
-  const empty = ui('vide', 'empty', 'vacío', 'vazio')
+    'Escolha uma pedra com as setas. Enter acompanha o grupo e Esc encerra o acompanhamento.', '用方向键选择棋子，Enter 追踪棋块，Esc 退出追踪。')
+  const title = ui('Deux suites côte à côte', 'Two lines side by side', 'Dos líneas en paralelo', 'Duas linhas lado a lado', '双变化并排对比')
+  const empty = ui('vide', 'empty', 'vacío', 'vazio', '空')
   return createPortal(<dialog ref={dialog} className="parallel" aria-label={title}
     onCancel={e => { e.preventDefault(); if (pin) release(); else close() }} onKeyDown={e => { if (e.key !== 'F11') e.stopPropagation() }}>
     <div className="parallel-layout">
       <header>
         <Seal />
         <div><h2>{title}</h2>
-          <p>{t.move(game.moveNumber())} · {ui(`${t.color(game.toPlay)} au trait`, `${t.color(game.toPlay)} to play`, `Juega ${t.color(game.toPlay)}`, `Vez de ${t.color(game.toPlay)}`)}</p>
+          <p>{t.move(game.moveNumber())} · {ui(`${t.color(game.toPlay)} au trait`, `${t.color(game.toPlay)} to play`, `Juega ${t.color(game.toPlay)}`, `Vez de ${t.color(game.toPlay)}`, `轮到${t.color(game.toPlay)}`)}</p>
         </div>
-        <Seg label={ui('Étape de la comparaison', 'Comparison stage', 'Etapa de comparación', 'Etapa da comparação')} value={step} options={stages} set={setStep} />
+        <Seg label={ui('Étape de la comparaison', 'Comparison stage', 'Etapa de comparación', 'Etapa da comparação', '对比阶段')} value={step} options={stages} set={setStep} />
         <button onClick={close} aria-label={t.close} title={t.closeHint}>×</button>
       </header>
       <div className="parallel-boards" data-following={pin ? '' : undefined} ref={boards} tabIndex={0} role="application" aria-label={instructions} onKeyDown={inspect}
@@ -169,8 +169,8 @@ export function CompareBoards({ candidates, surface, proof, close }: {
               chain={reading && !reading[i].taken ? reading[i].current?.stones : undefined}
               differences={highlight ? diff : undefined} mark={step ? undefined : r.move} />
             {reading ? <GroupReading reading={reading[i]} /> : <span className="chain-reading">
-              {step === 0 ? (ui('Avant le coup ', 'Before move ', 'Antes de la jugada ', 'Antes da jogada ')) + names[i]
-                : move ? (ui(`${taken} prise${taken > 1 ? 's' : ''}`, `${taken} captured`, `Capturas · ${taken}`, `Capturas · ${taken}`)) + ' · ' + count(step === 1 ? r.liberties : g.board.getLiberties(move).length)
+              {step === 0 ? (ui('Avant le coup ', 'Before move ', 'Antes de la jugada ', 'Antes da jogada ', '落子前 ')) + names[i]
+                : move ? (ui(`${taken} prise${taken > 1 ? 's' : ''}`, `${taken} captured`, `Capturas · ${taken}`, `Capturas · ${taken}`, `提子 ${taken}`)) + ' · ' + count(step === 1 ? r.liberties : g.board.getLiberties(move).length)
                   : t.pass}
             </span>}
           </figure>
@@ -178,10 +178,10 @@ export function CompareBoards({ candidates, surface, proof, close }: {
       </div>
       <footer>
         <label><input type="checkbox" disabled={!diff.length} checked={highlight && !!diff.length} onChange={e => highlightChanges(e.target.checked)} />
-          {ui('Différences', 'Differences', 'Diferencias', 'Diferenças')} ({diff.length})</label>
+          {ui('Différences', 'Differences', 'Diferencias', 'Diferenças', '差异')} ({diff.length})</label>
         <output aria-live="polite" aria-atomic="true">
           {pin ? <><strong>{gtp(pin, size)}</strong>
-            <span>{ui('Au départ', 'At the start', 'Al inicio', 'No início')} · {original ? t.color(original.sign) + ' · ' + count(original.liberties.length) : empty}</span>
+            <span>{ui('Au départ', 'At the start', 'Al inicio', 'No início', '初始')} · {original ? t.color(original.sign) + ' · ' + count(original.liberties.length) : empty}</span>
             <span className="group-spoken">{reading?.map((r, i) => <span key={i}>{names[i]} <GroupReading reading={r} /></span>)}</span>
           </> : point ? <><strong>{gtp(point, size)}</strong>{branches.map((g, i) => {
             const stone = g.board.signMap[point[1]][point[0]]
@@ -190,9 +190,9 @@ export function CompareBoards({ candidates, surface, proof, close }: {
           })}</> : hint}
         </output>
         {pin ? <button className="follow-action" onClick={release}>
-          {ui('Quitter le suivi', 'Stop following', 'Dejar de seguir', 'Parar de acompanhar')} <kbd>{ui('Échap', 'Esc', 'Esc', 'Esc')}</kbd>
+          {ui('Quitter le suivi', 'Stop following', 'Dejar de seguir', 'Parar de acompanhar', '停止追踪')} <kbd>{ui('Échap', 'Esc', 'Esc', 'Esc', 'Esc')}</kbd>
         </button> : suggested && <button className="follow-action" onClick={() => choose(suggested)}>
-          {ui('Suivre', 'Follow', 'Seguir', 'Acompanhar')} {gtp(suggested, size)}
+          {ui('Suivre', 'Follow', 'Seguir', 'Acompanhar', '追踪')} {gtp(suggested, size)}
         </button>}
       </footer>
     </div>

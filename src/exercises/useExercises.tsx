@@ -217,7 +217,7 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
     : run.uncertain ? ui('Lecture incertaine ou historique incomplet. Aucune note. Ton calendrier de révision reste inchangé.',
       'Uncertain reading or incomplete history. No grade or schedule change.',
       'Lectura incierta o historial incompleto. Se mantienen la calificación y el calendario.',
-      'Leitura incerta ou histórico incompleto. Nota e calendário inalterados.')
+      'Leitura incerta ou histórico incompleto. Nota e calendário inalterados.', '计算不确定或局面历史不完整，本次不评分也不调整复习计划。')
     : run.error ? t.answerFailed(failureText(run.error))
     : !run.tried ? ld ? t.tsAsk(x.sign, live) : yose ? t.yoAsk(x.sign) : t.exAsk(x.sign, played ? gtp(played, x.size) : null, x.loss)
     : run.gap === null || run.line === 'reply' && replaying ? t.exChecking

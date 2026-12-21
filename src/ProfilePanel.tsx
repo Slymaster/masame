@@ -62,6 +62,31 @@ const copy = {
     reverted: 'Could not restore. Your previous profile was recovered.', recovered: 'Profile restored.',
     backup: 'The automatic profile backup failed.', close: 'Close',
   },
+  zh: {
+    title: '配置与备份', export: '导出配置', import: '打开备份', daily: '每日备份',
+    previous: '上一份配置', restore: '恢复', work: '正在检查配置…', ok: '配置已导出。',
+    info: '包含棋谱、复盘、练习、进度和设置。文件为明文格式，不包含 OGS 登录凭据和 KataGo 网络模型。',
+    detail: 'Masame 会在启动时创建本地备份，每 24 小时最多一次。',
+    fail: '操作失败。请检查文件、版本和可用磁盘空间。', big: '配置超过支持的大小上限（128 MiB）。',
+    question: '确定恢复此配置吗？', file: '.masame 文件', current: '当前', backupLabel: '备份',
+    games: '对局', reviews: '复盘', draft: '研究草稿', workshops: '专题', yes: '是', no: '否',
+    confirm: (date: string, n: number, r: number) => `${date} 的备份 · ${n} 局对局 · ${r} 份复盘。是否替换当前配置并重新打开 Masame？系统会保留一份上一份配置的副本。`,
+    missing: (n: number) => n === 1 ? '此备份中缺少 1 局本地对局。' : `此备份中缺少 ${n.toLocaleString('zh-CN')} 局本地对局。`,
+    replace: '此备份将替换你的全部配置，包括进度和设置。',
+    recover: '之后可通过“上一份配置”恢复到当前状态。',
+    cancel: '取消', accept: '恢复并重新打开', applying: '正在恢复配置…',
+    online: '正在线对弈或连接对局时无法恢复配置。',
+    timed: '请先结束计时对局，再恢复配置。',
+    analysis: '请等待引擎计算结束或退出分析模式后，再恢复配置。',
+    unsaved: '请先将最新着法保存为 SGF 文件，再恢复配置。',
+    leave: '请返回对局并保存其 SGF 文件后，再恢复配置。',
+    saveGame: '将对局保存为 SGF…', saving: '正在保存对局…',
+    sgfDone: '对局已保存。现在可以打开备份了。',
+    sgfFail: '保存 SGF 失败。请检查所选文件夹和可用磁盘空间。',
+    save: '无法确认保存结果。请保持 Masame 打开并检查可用磁盘空间。', retry: '重试',
+    reverted: '恢复失败，已还原为上一份配置。', recovered: '配置已恢复。',
+    backup: '自动备份配置失败。', close: '关闭',
+  },
   es: {
     title: 'Perfil y copias de seguridad', export: 'Exportar mi perfil', import: 'Abrir una copia', daily: 'Copia diaria',
     previous: 'Perfil anterior', restore: 'Restaurar', work: 'Verificando tu perfil…', ok: 'Perfil exportado.',
@@ -271,10 +296,10 @@ export function DraftWarning() {
     const focused = document.activeElement
     if (focused?.closest('.folio')) focused.scrollIntoView({ block: 'nearest' })
   }, [])
-  const title = failed ? ui('Échec de la nouvelle tentative', 'Could not save the draft', 'No se pudo guardar el borrador', 'Não foi possível salvar o rascunho')
-    : ui('Brouillon non enregistré', 'Draft not saved', 'Borrador sin guardar', 'Rascunho não salvo')
+  const title = failed ? ui('Échec de la nouvelle tentative', 'Could not save the draft', 'No se pudo guardar el borrador', 'Não foi possível salvar o rascunho', '草稿保存失败')
+    : ui('Brouillon non enregistré', 'Draft not saved', 'Borrador sin guardar', 'Rascunho não salvo', '草稿尚未保存')
   return <div className="draft-warning" role="alert">
-    <div><strong>{title}</strong>{ui('Exporte le SGF avant de fermer.', 'Export the SGF before closing.', 'Exporta el SGF antes de cerrar.', 'Exporte o SGF antes de fechar.')}</div>
+    <div><strong>{title}</strong>{ui('Exporte le SGF avant de fermer.', 'Export the SGF before closing.', 'Exporta el SGF antes de cerrar.', 'Exporte o SGF antes de fechar.', '请在关闭前导出 SGF。')}</div>
     <button type="button" onClick={e => {
       const button = e.currentTarget
       const next = button.closest('.card-in')?.querySelector<HTMLButtonElement>('.acts .act:last-child')

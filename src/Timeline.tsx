@@ -84,7 +84,7 @@ function MoveNumber({ g, floor, go }: { g: Game; floor: number; go: (i: number) 
   const [typing, edit] = useState(false)
   const field = useRef<HTMLInputElement>(null), trigger = useRef<HTMLButtonElement>(null)
   const min = g.moveNumber(floor), max = g.moveNumber(g.moves.length), n = g.moveNumber()
-  const label = ui('Aller au coup', 'Go to move', 'Ir a la jugada', 'Ir para a jogada')
+  const label = ui('Aller au coup', 'Go to move', 'Ir a la jugada', 'Ir para a jogada', '跳转到手数')
   const close = () => { edit(false); requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true })) }
   useLayoutEffect(() => { if (typing) { field.current?.focus(); field.current?.select() } }, [typing])
   if (isMobile || min === max) return <span className="mv">{t.moveOf(n, max)}</span>

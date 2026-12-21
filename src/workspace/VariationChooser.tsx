@@ -19,7 +19,7 @@ function excerpt(text: string) {
 
 function description(node: GameNode, size: number) {
   const move = node.move!
-  if (move.setup) return node.stones ? ui('Placement', 'Setup', 'Posición preparada', 'Posição montada') : 'Note'
+  if (move.setup) return node.stones ? ui('Placement', 'Setup', 'Posición preparada', 'Posição montada', '摆子') : 'Note'
   const color = t.color(move.sign)
   return move.vertex ? t.libraryPreview.move(move.sign, shortLabel(node, size, lang)) : color + ' ' + t.passed
 }
@@ -43,10 +43,10 @@ function Preview({ row, fork, size, surface, step }: Pick<Choice, 'fork' | 'size
     <Position game={{ board, lastMove, toPlay: -move.sign as Sign }} name={label} surface={surface} diagram={ink} />
     <figcaption>
       <button type="button" aria-disabled={!row.hit} onClick={() => step(-1)}
-        aria-label={ui('Position précédente', 'Previous position', 'Posición anterior', 'Posição anterior')}><Icon name="chevron-left" /></button>
+        aria-label={ui('Position précédente', 'Previous position', 'Posición anterior', 'Posição anterior', '上一局面')}><Icon name="chevron-left" /></button>
       <span aria-live="polite">{label}</span>
       <button type="button" aria-disabled={row.hit + 1 === row.nodes.length} onClick={() => step(1)}
-        aria-label={ui('Position suivante', 'Next position', 'Posición siguiente', 'Próxima posição')}><Icon name="chevron-right" /></button>
+        aria-label={ui('Position suivante', 'Next position', 'Posición siguiente', 'Próxima posição', '下一局面')}><Icon name="chevron-right" /></button>
     </figcaption>
   </figure>
 }
@@ -77,8 +77,8 @@ export default function VariationChooser({ fork, surface, size, current, initial
   }
   const option = (i: number) => list + '-' + i
   const count = fork.node.children.length
-  const title = side === undefined ? ui('Choisir une variante', 'Choose a variation', 'Elegir una variante', 'Escolher uma variante')
-    : side ? ui('Variante de droite', 'Right variation', 'Variante derecha', 'Variante direita') : ui('Variante de gauche', 'Left variation', 'Variante izquierda', 'Variante esquerda')
+  const title = side === undefined ? ui('Choisir une variante', 'Choose a variation', 'Elegir una variante', 'Escolher uma variante', '选择变化')
+    : side ? ui('Variante de droite', 'Right variation', 'Variante derecha', 'Variante direita', '右侧变化') : ui('Variante de gauche', 'Left variation', 'Variante izquierda', 'Variante esquerda', '左侧变化')
   const leave = (entry?: Entry) => { modal.current?.close(); finish(entry) }
   const pageBy = (step: number) => {
     input.current?.focus({ preventScroll: true })
@@ -94,10 +94,10 @@ export default function VariationChooser({ fork, surface, size, current, initial
   useLayoutEffect(() => {
     modal.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
   }, [text, selected, offset])
-  const context = except === undefined ? count + ui(' variantes', ' variations', ' variantes', ' variantes')
-    : (side ? ui('À gauche, variante ', 'Left, variation ', 'Izquierda, variante ', 'Esquerda, variante ') : ui('À droite, variante ', 'Right, variation ', 'Derecha, variante ', 'Direita, variante ')) + (except + 1)
-  const action = side === undefined ? ui('Ouvrir la variante ', 'Open variation ', 'Abrir variante ', 'Abrir variante ') : ui('Comparer la variante ', 'Compare variation ', 'Comparar variante ', 'Comparar variante ')
-  const placeholder = ui('Numéro, point, titre ou note', 'Number, point, title or note', 'Número, punto, título o nota', 'Número, ponto, título ou nota')
+  const context = except === undefined ? count + ui(' variantes', ' variations', ' variantes', ' variantes', ' 个变化')
+    : (side ? ui('À gauche, variante ', 'Left, variation ', 'Izquierda, variante ', 'Esquerda, variante ', '左侧，变化 ') : ui('À droite, variante ', 'Right, variation ', 'Derecha, variante ', 'Direita, variante ', '右侧，变化 ')) + (except + 1)
+  const action = side === undefined ? ui('Ouvrir la variante ', 'Open variation ', 'Abrir variante ', 'Abrir variante ', '打开变化 ') : ui('Comparer la variante ', 'Compare variation ', 'Comparar variante ', 'Comparar variante ', '对比变化 ')
+  const placeholder = ui('Numéro, point, titre ou note', 'Number, point, title or note', 'Número, punto, título o nota', 'Número, ponto, título ou nota', '编号、坐标、标题或注释')
   return createPortal(<dialog className="variation-chooser" ref={modal} aria-label={title}
     onCancel={e => { e.stopPropagation(); e.preventDefault(); leave() }}
     onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) leave() }}
@@ -116,7 +116,7 @@ export default function VariationChooser({ fork, surface, size, current, initial
     }}>
     <div className="vc-page">
       <header><h2>{title}</h2>
-        <p>{fork.number ? t.move(fork.number) : ui('Début', 'Start', 'Inicio', 'Início')} · {context}</p>
+        <p>{fork.number ? t.move(fork.number) : ui('Début', 'Start', 'Inicio', 'Início', '开局')} · {context}</p>
         <button type="button" aria-label={t.close} title={t.closeHint} onClick={() => leave()}>×</button>
       </header>
       <div className="vc-options">
@@ -125,14 +125,14 @@ export default function VariationChooser({ fork, surface, size, current, initial
             aria-expanded="true" aria-controls={list} aria-activedescendant={active ? option(selected) : undefined}
             aria-describedby={list + '-hint'} aria-autocomplete="list" spellCheck={false} autoComplete="off" autoCapitalize="none"
             value={text} maxLength={100} onChange={e => { search(e.currentTarget.value); select(0) }} />
-          {!!text && <button type="button" aria-label={ui('Effacer la recherche', 'Clear search', 'Borrar búsqueda', 'Limpar busca')}
+          {!!text && <button type="button" aria-label={ui('Effacer la recherche', 'Clear search', 'Borrar búsqueda', 'Limpar busca', '清除搜索')}
             onClick={() => { search(''); select(0); input.current?.focus() }}>×</button>}
         </div>
         <p className="vc-hint" id={list + '-hint'}>{ui('Premier résultat par variante, jusqu’à la bifurcation suivante.',
           'First match in each variation, up to the next fork.',
           'Primera coincidencia en cada variante hasta la siguiente bifurcación.',
-          'Primeira ocorrência em cada variante até a próxima bifurcação.')}</p>
-        <div id={list} role="listbox" aria-label={ui('Variantes', 'Variations', 'Variantes', 'Variantes')}>
+          'Primeira ocorrência em cada variante até a próxima bifurcação.', '每个变化显示首个匹配项（直至下一个分支点）。')}</p>
+        <div id={list} role="listbox" aria-label={ui('Variantes', 'Variations', 'Variantes', 'Variantes', '变化')}>
           {rows.map((entry, j) => {
             const at = first + j, row = at === selected && active ? active : entry
             const { index, nodes, hit } = row, node = nodes[hit]
@@ -170,10 +170,10 @@ export default function VariationChooser({ fork, surface, size, current, initial
           })}
         </div>
         <div className="vc-count" role="status">
-          {total > PAGE && <button type="button" disabled={!first} aria-label={ui('Page précédente', 'Previous page', 'Página anterior', 'Página anterior')}
+          {total > PAGE && <button type="button" disabled={!first} aria-label={ui('Page précédente', 'Previous page', 'Página anterior', 'Página anterior', '上一页')}
             onClick={() => pageBy(-PAGE)}><Icon name="chevron-left" /></button>}
-          {total > PAGE ? (first + 1) + '–' + end + ' / ' + total : total + (total === 1 ? ui(' résultat', ' result', ' resultado', ' resultado') : ui(' résultats', ' results', ' resultados', ' resultados'))}
-          {total > PAGE && <button type="button" disabled={end === total} aria-label={ui('Page suivante', 'Next page', 'Página siguiente', 'Próxima página')}
+          {total > PAGE ? (first + 1) + '–' + end + ' / ' + total : total + (total === 1 ? ui(' résultat', ' result', ' resultado', ' resultado', ' 条结果') : ui(' résultats', ' results', ' resultados', ' resultados', ' 条结果'))}
+          {total > PAGE && <button type="button" disabled={end === total} aria-label={ui('Page suivante', 'Next page', 'Página siguiente', 'Próxima página', '下一页')}
             onClick={() => pageBy(PAGE)}><Icon name="chevron-right" /></button>}
         </div>
       </div>
@@ -184,11 +184,11 @@ export default function VariationChooser({ fork, surface, size, current, initial
         ? ui('Cette variante est déjà sur l’autre goban.',
           'This variation is already on the other board.',
           'Esta variante ya está en el otro tablero.',
-          'Esta variante já está no outro tabuleiro.')
+          'Esta variante já está no outro tabuleiro.', '此变化已在另一个棋盘上打开。')
         : ui('Aucune variante trouvée. Essaie un numéro de 1 à ',
           'No variation found. Try a number from 1 to ',
           'No se encontró ninguna variante. Prueba un número del 1 al ',
-          'Nenhuma variante encontrada. Tente um número de 1 a ') + count + '.'}</p>}
+          'Nenhuma variante encontrada. Tente um número de 1 a ', '未找到变化。请尝试 1 到 ') + count + '.'}</p>}
     </div>
   </dialog>, document.body)
 }
