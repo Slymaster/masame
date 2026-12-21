@@ -362,7 +362,7 @@ export function App() {
   const [atelierBack, setAtelierBack] = useState(false)
   const [finding, setFinding] = useState(false)
   const [settingsTarget, setSettingsTarget] = useState<'updates' | 'profile' | 'layout' | null>(null)
-  const findLabel = (ui('Aller à…', 'Go to…', 'Ir a…', 'Ir para…')) + ' · ' + shortcut('K')
+  const findLabel = (ui('Aller à…', 'Go to…', 'Ir a…', 'Ir para…', '跳转至…')) + ' · ' + shortcut('K')
   const [sheet, setSheet] = useState<'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
   const previewing = sheet === 'atelier'
   // Commit the new layout on closing Settings, so the controls don't jump across the screen during selection.
@@ -1723,12 +1723,12 @@ export function App() {
   // Apprendre: one row per deck, then Progrès's sections; a new activity appends its own (see Panel above)
   const reachedStep = firstStepsProgress()
   const decks: DeckRow[] = [
-    { key: 'guide', introductory: reachedStep < STEPS, disabled: workLocked, name: ui('Premiers gestes', 'First steps', 'Primeros pasos', 'Primeiros passos'),
+    { key: 'guide', introductory: reachedStep < STEPS, disabled: workLocked, name: ui('Premiers gestes', 'First steps', 'Primeros pasos', 'Primeiros passos', '入门指引'),
       phrase: reachedStep ? t.learnHome.resume(lessonTitles(settings.lang)[reachedStep]) : ui('Six gestes et une partie guidée sur 9 × 9.',
         'Six steps and a guided game on 9 × 9.',
         'Seis lecciones y una partida guiada de 9 × 9.',
-        'Seis lições e uma partida guiada em 9 × 9.'),
-      counts: null, off: workLocked ? (ui('Après la partie', 'After the game', 'Después de la partida', 'Após a partida')) : reachedStep + ' / ' + STEPS,
+        'Seis lições e uma partida guiada em 9 × 9.', '六个入门步骤与一局 9×9 引导对弈。'),
+      counts: null, off: workLocked ? (ui('Après la partie', 'After the game', 'Después de la partida', 'Após a partida', '对局结束后')) : reachedStep + ' / ' + STEPS,
       open: () => { if (!workLocked) { closeSheet(); ws.start('guide') } } },
     { key: 'exercises', hasHistory: ex.hasFind, name: isMobile ? t.decks.exercises : t.learnHome.exercises, phrase: t.deckPhrases.exercises, counts: ex.counts, off: canAnalyze ? undefined : t.tdOff.exercises,
       open: () => { closeSheet(); ex.start({}) } },
@@ -1738,11 +1738,12 @@ export function App() {
     { key: 'capture', disabled: workLocked, name: captureName(), phrase: captureGoal(), counts: null,
       open: () => { if (!workLocked) { closeSheet(); ws.practice() } } },
     ...isMobile && !workLocked && !review && !panel && !game.ended && game.info.size <= 19 ? [{
-      key: 'compare', name: ui('Comparer deux coups', 'Compare two moves', 'Comparar dos jugadas', 'Comparar duas jogadas'),
+      key: 'compare', name: ui('Comparer deux coups', 'Compare two moves', 'Comparar dos jugadas', 'Comparar duas jogadas', '对比两手棋'),
       phrase: ui('Essaye A et B sur la position actuelle.',
         'Try A and B from this position.',
         'Prueba A y B desde esta posición.',
-        'Experimente A e B a partir desta posição.'),
+        'Experimente A e B a partir desta posição.',
+        '在当前局面尝试 A 和 B。'),
       counts: null, open: () => { closeSheet(); ws.start('compare') },
     }] : [],
     { key: 'joseki', name: t.decks.joseki, phrase: t.deckPhrases.joseki, counts: jt.counts ?? null, open: () => { closeSheet(); setPanel('joseki') } },
@@ -1822,12 +1823,12 @@ export function App() {
       open={() => { netsFrom.current = 'game'; setSheet('nets') }} />
     : <div className="cta">
       {sheet !== 'game' && welcome && <button className="first-route" onClick={() => ws.start('guide')}>
-        <Icon name="book" /><span><b>{ui('Premiers gestes', 'First steps', 'Primeros pasos', 'Primeiros passos')}</b>
+        <Icon name="book" /><span><b>{ui('Premiers gestes', 'First steps', 'Primeros pasos', 'Primeiros passos', '入门指引')}</b>
           <small>{reachedStep ? t.learnHome.resume(lessonTitles(settings.lang)[reachedStep])
             : ui('Apprendre sur un 9 × 9 hors ligne',
               'Learn offline on a 9 × 9 board',
               'Aprende sin conexión en un tablero de 9 × 9',
-              'Aprenda offline em um tabuleiro de 9 × 9')}</small></span><Icon name="chevron-right" />
+              'Aprenda offline em um tabuleiro de 9 × 9', '在离线 9×9 棋盘上入门')}</small></span><Icon name="chevron-right" />
       </button>}
       <p>{t.aiOnlyInApp}</p>
     </div>
@@ -1933,8 +1934,8 @@ export function App() {
             <div className="meta">
               {/* wraps only between its parts, never inside one */}
               <span>{boardCaption.split(' · ').map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span>
-              {isMobile && <button className="mobile-look" onClick={openSheet('atelier')} aria-label={t.atelier + ' · ' + (ui('Vue du goban', 'Board view', 'Vista del tablero', 'Vista do tabuleiro'))} aria-haspopup="dialog">
-                <Icon name="cube" />{renderer === '2d' ? '3D' : ui('Vue', 'View', 'Vista', 'Vista')}
+              {isMobile && <button className="mobile-look" onClick={openSheet('atelier')} aria-label={t.atelier + ' · ' + (ui('Vue du goban', 'Board view', 'Vista del tablero', 'Vista do tabuleiro', '棋盘视角'))} aria-haspopup="dialog">
+                <Icon name="cube" />{renderer === '2d' ? '3D' : ui('Vue', 'View', 'Vista', 'Vista', '视角')}
               </button>}
               {isMobile && renderer === '3d' && settings.camera === 'contemplation' &&
                 <button className="icon sm" onClick={resetCamera} aria-label={t.recentreCamera}><Icon name="recentre" /></button>}
@@ -1975,7 +1976,7 @@ export function App() {
                     </>}
                   </> : m && <>
                     <p className="state">{t.moment(review.k + 1, review.moments!.length, game.moveNumber(m.at) + 1, m.loss)}</p>
-                    {!workLocked && <button className="link lesson-compare" disabled={thinking} onClick={() => compareBefore(m.at)}>{ui('Comparer deux coups à ce moment', 'Compare two moves here', 'Comparar dos jugadas aquí', 'Comparar duas jogadas aqui')}</button>}
+                    {!workLocked && <button className="link lesson-compare" disabled={thinking} onClick={() => compareBefore(m.at)}>{ui('Comparer deux coups à ce moment', 'Compare two moves here', 'Comparar dos jugadas aquí', 'Comparar duas jogadas aqui', '对比此处的两种着法')}</button>}
                     {!isMobile && review.moments!.length > 3 ? (
                       <select className="course-choose" value={review.k} aria-label={t.moments}
                         onChange={e => openMoment(Number(e.target.value), 'try')}>
@@ -2125,17 +2126,17 @@ export function App() {
       {previewing && (
         <Sheet preview title={t.atelier} onClose={closeAtelier} opener={opener.current}
           heading={isMobile ? restAllowed && <button className="mobile-silence" onClick={enterSilence}>
-            {ui('Sans interface', 'Hide controls', 'Ocultar controles', 'Ocultar controles')}
+            {ui('Sans interface', 'Hide controls', 'Ocultar controles', 'Ocultar controles', '隐藏界面')}
           </button> : <button className="enter-silence" onClick={enterSilence} disabled={!restAllowed}
             title={restAllowed ? (ui('Échap ou double-clic pour revenir',
               'Escape or double-click to return',
               'Esc o doble clic para volver',
-              'Esc ou clique duas vezes para voltar')) :
+              'Esc ou clique duas vezes para voltar', '按 Esc 或双击返回')) :
               (ui('Disponible en dehors d’une partie active ou d’une étude',
                 'Available outside an active game or study',
                 'Disponible fuera de partidas activas o estudios',
-                'Disponível fora de partidas em curso ou estudos'))}>
-            {ui('Sans interface', 'Hide controls', 'Ocultar controles', 'Ocultar controles')} <kbd>Q</kbd>
+                'Disponível fora de partidas em curso ou estudos', '仅在非对局/非研究状态下可用'))}>
+            {ui('Sans interface', 'Hide controls', 'Ocultar controles', 'Ocultar controles', '隐藏界面')} <kbd>Q</kbd>
           </button>}>
           {isMobile && session2d && <p className="view-fallback" role="status">{t.mobileFallback}</p>}
           <Atelier look={look} apply={applyLook} previewSun={previewSun} reset={resetCamera} pose={cameraPose} locked={toEarn}
@@ -2152,7 +2153,7 @@ export function App() {
             : netsFrom.current === 'settings' ? '[data-nets]' : atelierBack ? '[data-studio]' : undefined}
           page={settingsPage}
           heading={!isMobile && <Seg label={t.settings} value={settingsPage} set={setSettingsPage}
-            options={[['general', ui('Général', 'General', 'General', 'Geral')], ['data', ui('Moteur et profil', 'Engine and profile', 'Motor y perfil', 'Motor e perfil')], ['help', ui('Aide', 'Help', 'Ayuda', 'Ajuda')]]} />}>
+            options={[['general', ui('Général', 'General', 'General', 'Geral', '常规')], ['data', ui('Moteur et profil', 'Engine and profile', 'Motor y perfil', 'Motor e perfil', '引擎与档案')], ['help', ui('Aide', 'Help', 'Ayuda', 'Ajuda', '帮助')]]} />}>
           {(isMobile || settingsPage === 'general') && <>
             <button className="studio-entry" onClick={openSheet('atelier')} data-studio>
               <img alt="" src={renderer === '3d' ? thumb('decor', decor) : thumb('stones', stonesOn)} />
@@ -2174,21 +2175,21 @@ export function App() {
             </section>
 
             <section>
-              <div className="lab"><span>{ui('Confort de lecture', 'Reading comfort', 'Lectura', 'Conforto de leitura')}</span><span /></div>
+              <div className="lab"><span>{ui('Confort de lecture', 'Reading comfort', 'Lectura', 'Conforto de leitura', '阅读舒适度')}</span><span /></div>
               {!isMobile && <>
-              <div className="row panel-position"><span>{ui('Panneau', 'Panel', 'Panel', 'Painel')}</span>
-                <Seg label={ui('Position du panneau', 'Panel position', 'Posición del panel', 'Posição do painel')} value={comfort.panelLeft ? 'left' : 'right'}
-                  options={[['left', ui('À gauche', 'Left', 'Izquierda', 'Esquerda')], ['right', ui('À droite', 'Right', 'Derecha', 'Direita')]]}
+              <div className="row panel-position"><span>{ui('Panneau', 'Panel', 'Panel', 'Painel', '面板')}</span>
+                <Seg label={ui('Position du panneau', 'Panel position', 'Posición del panel', 'Posição do painel', '面板位置')} value={comfort.panelLeft ? 'left' : 'right'}
+                  options={[['left', ui('À gauche', 'Left', 'Izquierda', 'Esquerda', '左侧')], ['right', ui('À droite', 'Right', 'Derecha', 'Direita', '右侧')]]}
                   icon={side => <span aria-hidden="true" className={`panel-print ${side}`} />}
                   set={side => setComfort({ ...comfort, panelLeft: side === 'left' })} />
               </div>
-              <div className="row"><span>{ui('Échelle', 'Scale', 'Escala', 'Escala')}</span>
-                <Seg label={ui('Échelle', 'Scale', 'Escala', 'Escala')} value={comfort.zoom} options={[100, 110, 125, 150].map(v => [v, v + '%'])}
+              <div className="row"><span>{ui('Échelle', 'Scale', 'Escala', 'Escala', '缩放比例')}</span>
+                <Seg label={ui('Échelle', 'Scale', 'Escala', 'Escala', '缩放比例')} value={comfort.zoom} options={[100, 110, 125, 150].map(v => [v, v + '%'])}
                   set={zoom => setComfort({ ...comfort, zoom })} />
               </div>
               </>}
-              <Switch label={ui('Renforcer le contraste', 'Increase contrast', 'Aumentar el contraste', 'Aumentar o contraste')} on={comfort.contrast} toggle={() => setComfort({ ...comfort, contrast: !comfort.contrast })} />
-              <Switch label={ui('Réduire les animations', 'Reduce motion', 'Reducir el movimiento', 'Reduzir movimento')} on={comfort.still} toggle={() => setComfort({ ...comfort, still: !comfort.still })} />
+              <Switch label={ui('Renforcer le contraste', 'Increase contrast', 'Aumentar el contraste', 'Aumentar o contraste', '增强对比度')} on={comfort.contrast} toggle={() => setComfort({ ...comfort, contrast: !comfort.contrast })} />
+              <Switch label={ui('Réduire les animations', 'Reduce motion', 'Reducir el movimiento', 'Reduzir movimento', '减少动画效果')} on={comfort.still} toggle={() => setComfort({ ...comfort, still: !comfort.still })} />
             </section>
             {!isMobile && <section><StudioControls thinking={thinking || ws.busy} /></section>}
             <section>
@@ -2196,7 +2197,7 @@ export function App() {
               {!isMac && !isMobile && inTauri() && <Switch label={t.fullscreen} k="F11" on={fullscreen} toggle={() => setFullscreen(!fullscreen)} />}
               <div className="field language-picker">
                 <span>{t.language}</span>
-                <Seg label={t.language} value={settings.lang} options={[['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português']]} set={v => { setLang(v); setSettings(s => ({ ...s, lang: v, langChosen: true })) }} />
+                <Seg label={t.language} value={settings.lang} options={[['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português'], ['zh', '简体中文']]} set={v => { setLang(v); setSettings(s => ({ ...s, lang: v, langChosen: true })) }} />
               </div>
             </section>
           </>}

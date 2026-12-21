@@ -182,8 +182,8 @@ export async function prepareProfile() {
     const locale = isLang(preferred) ? preferred : 'en'
     const msg = document.createElement('p'), button = document.createElement('button')
     msg.textContent = ui('La restauration est interrompue. Vérifie l’espace disque et réessaie.', 'Restore interrupted. Check free disk space and try again.',
-      'Restauración interrumpida. Comprueba el espacio libre y vuelve a intentarlo.', 'Restauração interrompida. Confira o espaço livre e tente novamente.', locale)
-    button.textContent = ui('Réessayer', 'Try again', 'Reintentar', 'Tentar novamente', locale)
+      'Restauración interrumpida. Comprueba el espacio libre y vuelve a intentarlo.', 'Restauração interrompida. Confira o espaço livre e tente novamente.', '恢复已中断。请检查可用磁盘空间后重试。', locale)
+    button.textContent = ui('Réessayer', 'Try again', 'Reintentar', 'Tentar novamente', '重试', locale)
     button.onclick = () => location.reload()
     root.replaceChildren(msg, button)
     document.documentElement.dataset.ready = ''

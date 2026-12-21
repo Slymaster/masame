@@ -691,6 +691,10 @@ section > .seg + .ogs-input { display: block; width: 100% }
   .board-wrap > .note > .res .link { height: 44px; padding-block: 0; margin-block: 0 }
 }
 
+/* Chinese UI: avoid faux italics on upright CJK glyphs */
+html[lang="zh"] :is(.brand h1, .rk, .state, .mv, .note, .cta p, .estimate, .engine, .sheet .title, .net-name, .gallery .name, .game-row .who, .ogs-item .who, .ogs-rank-now) {
+  font-style: normal;
+}
 .language-picker .seg { display: grid; grid-template-columns: 1fr 1fr; border-radius: 18px; gap: 2px }
 .rule-options .quiet { margin: 0; text-wrap: pretty; line-height: 1.5 }
 .rule-options .stepper { flex-wrap: wrap; gap: 4px 10px }

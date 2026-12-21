@@ -11,7 +11,7 @@ export default function DraftPreview({ game }: { game: Game }) {
   const name = game.nodes[0].data.GN?.[0]?.trim() || game.nodes[0].data.EV?.[0]?.trim()
     || [game.info.playerBlack, game.info.playerWhite].filter(Boolean).join(' · ')
   return <div className="saved-study">
-    <h2>{ui('Brouillon en cours', 'Study in progress', 'Estudio en curso', 'Estudo em andamento')}</h2>
+    <h2>{ui('Brouillon en cours', 'Study in progress', 'Estudio en curso', 'Estudo em andamento', '进行中的研究')}</h2>
     <div className="draft-position">
       <PositionDiagram game={game} cursor={game.cursor} move={game.lastMove} label={move} />
       <div>
