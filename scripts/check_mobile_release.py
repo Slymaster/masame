@@ -14,7 +14,7 @@ from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = "com.sylvainrey.masame"
-LANGUAGES = {"fr", "en", "es", "pt-BR"}
+LANGUAGES = {"fr", "en", "es", "pt-BR", "zh-Hans"}
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 LIBS = {"libbaduk_lib.so", "libkatago.so"}
 

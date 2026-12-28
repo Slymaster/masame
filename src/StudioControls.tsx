@@ -22,6 +22,15 @@ const copy = {
     on: 'With KataGo', off: 'Without KataGo', thinking: 'Thinking', high: 'If movements stutter, try disabling depth of field or switching to 2D.',
     hint: 'Master sound and ambience must also be switched on.', unit: 'MiB',
   },
+  zh: {
+    title: '音效与性能', stones: '落子与棋笥', ambient: '环境音', measures: '本地性能采样',
+    idle: '距上次静止帧', moving: '画面移动', background: '动态场景', fps: 'fps', pending: '进行中',
+    query: 'KataGo 响应', engine: '请求耗时', errors: '失败次数', reset: '重置采样',
+    heap: 'JavaScript 堆内存', unavailable: '不可用', wait: '等待采样数据',
+    caption: 'p95 表示 95% 采样间隔的上限，已排除落子之间的停顿。内存统计不包含 KataGo 与 GPU。',
+    on: '开启 KataGo 时', off: '关闭 KataGo 时', thinking: '思考中', high: '如果画面移动卡顿，可尝试关闭景深虚化或切换至 2D 模式。',
+    hint: '需同时开启总音效与环境音。', unit: 'MiB',
+  },
   es: {
     title: 'Sonido y rendimiento', stones: 'Piedras y cuencos', ambient: 'Ambiente', measures: 'Mediciones locales',
     idle: 'Tiempo sin imágenes nuevas', moving: 'Movimiento', background: 'Escenario animado', fps: 'fps', pending: 'En curso',

@@ -93,8 +93,10 @@ export function useRecap({ game, analyze, speed, open, blocked, toggle, data, up
   const focus = !blocked && data.mode !== 'off' && finished?.leaf === game.leaf ? finished.first : undefined
   const where = focus && gtp(focus.group.anchor, game.info.size)
   const comment = !focus ? null : focus.kind === 'saved'
-    ? ui(`Tu as défendu le groupe en ${where}.`, `You defended the group at ${where}.`, `Defendiste el grupo en ${where}.`, `Você defendeu o grupo em ${where}.`)
-    : ui(`Le groupe en ${where} pouvait être capturé.`, `The group at ${where} could be captured.`, `Se podía capturar el grupo de ${where}.`, `Era possível capturar o grupo em ${where}.`)
+    ? ui(`Tu as défendu le groupe en ${where}.`, `You defended the group at ${where}.`, `Defendiste el grupo en ${where}.`, `Você defendeu o grupo em ${where}.`,
+      `你救下了 ${where} 这块棋。`)
+    : ui(`Le groupe en ${where} pouvait être capturé.`, `The group at ${where} could be captured.`, `Se podía capturar el grupo de ${where}.`, `Era possível capturar o grupo em ${where}.`,
+      `${where} 这块棋当时可能被提掉。`)
   const train = (ps: Puzzle[], started = Date.now()) => {
     if (blocked || protectedSource(game) !== null) return
     const x = exercise(game, ps, started)
@@ -152,17 +154,20 @@ export function useRecap({ game, analyze, speed, open, blocked, toggle, data, up
   }
   const result = end && readResult(end)
   const coord = (v: Vertex) => gtp(v, n)
-  const danger = ui('À défendre', 'At risk', 'En peligro', 'Em risco')
-  const savedLabel = ui('Groupe sauvé', 'Group saved', 'Grupo salvado', 'Grupo salvo')
-  const title = p ? ui('Sauver un groupe', 'Save a group', 'Salvar un grupo', 'Salvar um grupo') : report()
+  const danger = ui('À défendre', 'At risk', 'En peligro', 'Em risco', '需要防守')
+  const savedLabel = ui('Groupe sauvé', 'Group saved', 'Grupo salvado', 'Grupo salvo', '已救出')
+  const title = p ? ui('Sauver un groupe', 'Save a group', 'Salvar un grupo', 'Salvar um grupo', '救棋') : report()
   const lead = !line && saved?.leads[at]
   const note = display.error || (selected && !line
     ? ui(`${t.color(selected.sign)} · Protège le groupe en ${coord(selected.group.anchor)}.`, `${t.color(selected.sign)} · Protect the group at ${coord(selected.group.anchor)}.`,
-      `${t.color(selected.sign)} · Protege el grupo en ${coord(selected.group.anchor)}.`, `${t.color(selected.sign)} · Proteja o grupo em ${coord(selected.group.anchor)}.`)
-    : line && selected && !display.engine ? !intact ? ui('Groupe capturé.', 'Group captured.', 'Grupo capturado.', 'Grupo capturado.')
-      : reply || display.played && selected.kind === 'exposed' && liberty ? ui('La prise reste possible.', 'Capture is still possible.', 'La captura sigue siendo posible.', 'A captura continua possível.')
-      : ui('Pas de prise immédiate.', 'No immediate capture.', 'Sin captura inmediata.', 'Sem captura imediata.')
-    : line ? ui('Variante', 'Variation', 'Variante', 'Variante') : title)
+      `${t.color(selected.sign)} · Protege el grupo en ${coord(selected.group.anchor)}.`, `${t.color(selected.sign)} · Proteja o grupo em ${coord(selected.group.anchor)}.`,
+      `${t.color(selected.sign)} · 救出 ${coord(selected.group.anchor)} 这块棋。`)
+    : line && selected && !display.engine ? !intact ? ui('Groupe capturé.', 'Group captured.', 'Grupo capturado.', 'Grupo capturado.',
+      '这块棋被提掉了。')
+      : reply || display.played && selected.kind === 'exposed' && liberty ? ui('La prise reste possible.', 'Capture is still possible.', 'La captura sigue siendo posible.', 'A captura continua possível.',
+        '对方仍能提掉这块棋。')
+      : ui('Pas de prise immédiate.', 'No immediate capture.', 'Sin captura inmediata.', 'Sem captura imediata.', '对方下一手提不掉这块棋。')
+    : line ? ui('Variante', 'Variation', 'Variante', 'Variante', '变化') : title)
   const response = reply ?? (display.played && selected?.kind === 'exposed' ? liberty : null)
   const preview = (moves: (Vertex | null)[], engine = false) => show({ at, line: rec.branch(at, moves), engine, assisted: true })
   const scheduled = !p && !!side && moments.some(h => {
@@ -176,55 +181,60 @@ export function useRecap({ game, analyze, speed, open, blocked, toggle, data, up
     {!p && <>
       <div className="coach-steps">
         {([1, -1, 0] as const).map(c => <button key={c} aria-pressed={side === c} onClick={() => start(c, end)}>
-          {c ? t.color(c) : ui('Les deux', 'Both', 'Ambos', 'Ambos')}</button>)}
+          {c ? t.color(c) : ui('Les deux', 'Both', 'Ambos', 'Ambos', '双方')}</button>)}
       </div>
       {!!moments.length && <div className="coach-steps">{moments.map(h => <button key={h.at} aria-pressed={at === h.at} onClick={() => go(h.at)}>
         {rec.moveNumber(h.at) + 1} · {h.kind === 'saved' ? savedLabel : danger}</button>)}</div>}
       {!selected && !line && <p>{ui('Choisis un coup ou joue une variante sur le goban.', 'Choose a move or try a variation on the board.',
-        'Elige una jugada o prueba una variante en el tablero.', 'Escolha uma jogada ou teste uma variante no tabuleiro.')}</p>}
+        'Elige una jugada o prueba una variante en el tablero.', 'Escolha uma jogada ou teste uma variante no tabuleiro.', '选一手棋，或在棋盘上试下其他变化。')}</p>}
     </>}
     {selected && <div className="coach-detail" aria-live="polite">
       <p>{note}</p>
-      {line && intact && <p>{ui('Libertés', 'Liberties', 'Libertades', 'Liberdades')} · 1 → {libs.length} · {libs.map(coord).join(', ')}</p>}
+      {line && intact && <p>{ui('Libertés', 'Liberties', 'Libertades', 'Liberdades', '气')} · 1 → {libs.length} · {libs.map(coord).join(', ')}</p>}
       {!line && !p && <p className="coach-sub">{selected.kind === 'saved'
         ? ui(`Dans la partie, le groupe passe de 1 à ${selected.after} libertés.`, `In the game, the group went from 1 to ${selected.after} liberties.`,
-          `En la partida, el grupo pasó de 1 a ${selected.after} libertades.`, `Na partida, o grupo passou de 1 para ${selected.after} liberdades.`)
+          `En la partida, el grupo pasó de 1 a ${selected.after} libertades.`, `Na partida, o grupo passou de 1 para ${selected.after} liberdades.`,
+          `实战中，这块棋从 1 口气增加到 ${selected.after} 口气。`)
         : ui('Une prise était possible. Un sacrifice peut être volontaire.', 'A capture was possible. A sacrifice can be intentional.',
-          'Era posible capturar. Un sacrificio puede ser intencionado.', 'A captura era possível. Um sacrifício pode ser intencional.')}</p>}
+          'Era posible capturar. Un sacrificio puede ser intencionado.', 'A captura era possível. Um sacrifício pode ser intencional.',
+          '对方当时可以提子。这里也可能是有意弃子。')}</p>}
     </div>}
     <div className="coach-steps">
       {!line && selected && <button aria-pressed={!!hint} onClick={() => show({ ...display, hint: !hint, assisted: true })}>
-        {hint ? ui('Masquer l’indice', 'Hide hint', 'Ocultar pista', 'Ocultar dica') : ui('Indice', 'Hint', 'Pista', 'Dica')}</button>}
+        {hint ? ui('Masquer l’indice', 'Hide hint', 'Ocultar pista', 'Ocultar dica', '隐藏提示') : ui('Indice', 'Hint', 'Pista', 'Dica', '提示')}</button>}
       {!p && selected && <button onClick={() => show({ at, line: rec.branch(at + 1), played: true })}>
-        {ui('Coup joué', 'Played move', 'Jugada original', 'Jogada original')}</button>}
+        {ui('Coup joué', 'Played move', 'Jugada original', 'Jogada original', '实战着法')}</button>}
       {selected && (!p || graded) && <button onClick={() => preview([selected.answer])}>
-        {ui('Voir une défense', 'Show a defence', 'Ver una defensa', 'Ver uma defesa')}</button>}
+        {ui('Voir une défense', 'Show a defence', 'Ver una defensa', 'Ver uma defesa', '查看防守方法')}</button>}
       {line && response && <button onClick={() => show({ ...display, line: line.branch(line.cursor, [response]), played: false, reply: undefined })}>
-        {ui('Voir la prise', 'Show capture', 'Ver captura', 'Ver captura')} · {coord(response)}</button>}
+        {ui('Voir la prise', 'Show capture', 'Ver captura', 'Ver captura', '查看提子方法')} · {coord(response)}</button>}
       {line && <button onClick={again}>{t.retry}</button>}
     </div>
     {!p && <TouchReplay g={rec} go={go} samples={saved?.leads} />}
     {!p && saved && <>
-      <p className="coach-sub">KataGo · {typeof lead === 'number' ? t.estimate(lead) : ui('Estimation absente', 'No estimate', 'Sin estimación', 'Sem estimativa')}
-        {saved.partial && ' · ' + ui('Analyse partielle', 'Partial analysis', 'Análisis parcial', 'Análise parcial')}</p>
+      <p className="coach-sub">KataGo · {typeof lead === 'number' ? t.estimate(lead) : ui('Estimation absente', 'No estimate', 'Sin estimación', 'Sem estimativa',
+        '暂无估算')}
+        {saved.partial && ' · ' + ui('Analyse partielle', 'Partial analysis', 'Análisis parcial', 'Análise parcial', '部分分析')}</p>
       <div className="coach-steps">{saved.lines.map(m => <button key={m.at} onClick={() => show({ at: m.at, line: rec.branch(m.at, m.better), engine: true })}>
-        {rec.moveNumber(m.at) + 1} · KataGo · {m.loss.toFixed(1)} pts</button>)}</div>
+        {rec.moveNumber(m.at) + 1} · KataGo · {t.points(Math.round(m.loss * 10) / 10)}</button>)}</div>
       {display.engine && line && <p>{line.moves.slice(at).map(m => m.vertex ? coord(m.vertex) : t.passWord).join(' → ')}</p>}
     </>}
     {!p && analyze && <button className="link" onClick={() => { close(); analyze(side) }}>
-      {ui('Approfondir avec KataGo', 'Explore with KataGo', 'Profundizar con KataGo', 'Aprofundar com KataGo')}</button>}
+      {ui('Approfondir avec KataGo', 'Explore with KataGo', 'Profundizar con KataGo', 'Aprofundar com KataGo', '用 KataGo 深入分析')}</button>}
     {scheduled && <p className="coach-sub">{ui('Exercice disponible dans Aujourd’hui à sa prochaine échéance.', 'Review in Today when due.',
-      'Repasa en Hoy cuando corresponda.', 'Revise em Hoje na próxima data.')}</p>}
+      'Repasa en Hoy cuando corresponda.', 'Revise em Hoje na próxima data.', '到复习时间后，这道题会出现在“今日”里。')}</p>}
     {p && graded && <CoachOptions data={data} update={update} />}
   </section>
   const acts = <>
     {exercises && graded && exercises.length > 1 && <button className="act accent" onClick={() => train(exercises.slice(1), session.started)}>
-      <Icon name="book" />{ui('Autre position', 'Next position', 'Otra posición', 'Outra posição')}</button>}
+      <Icon name="book" />{ui('Autre position', 'Next position', 'Otra posición', 'Outra posição', '下一题')}</button>}
     {!p && (at > 0 || display.pauseAt !== undefined) && <button className="act" onClick={() => display.pauseAt === undefined
       ? show({ at: Math.max(0, at - 4), pauseAt: at }) : go(display.pauseAt)}>
-      <Icon name="play" />{display.pauseAt === undefined ? ui('Rejouer la séquence', 'Replay sequence', 'Repetir secuencia', 'Repetir sequência')
-        : ui('Aller au choix', 'Jump to decision', 'Ir a la decisión', 'Ir para a decisão')}</button>}
-    {!p && <button className="act" onClick={() => go(rec.moves.length)}><Icon name="review" />{ui('Résultat', 'Result', 'Resultado', 'Resultado')}</button>}
+      <Icon name="play" />{display.pauseAt === undefined ? ui('Rejouer la séquence', 'Replay sequence', 'Repetir secuencia', 'Repetir sequência',
+        '回放这段棋')
+        : ui('Aller au choix', 'Jump to decision', 'Ir a la decisión', 'Ir para a decisão', '跳到关键手')}</button>}
+    {!p && <button className="act" onClick={() => go(rec.moves.length)}><Icon name="review" />{ui('Résultat', 'Result', 'Resultado', 'Resultado',
+      '结果')}</button>}
     <button className="act" onClick={close}><Icon name="arrow-back-up" />{t.backToGame}</button>
   </>
   return { ...none, open: true, reviewing: !p, board, body, acts, info: rec.info, play, note,

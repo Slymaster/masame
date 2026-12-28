@@ -18,15 +18,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   journeys:
-    # Isolate the two native-view simulations from the long desktop 3D suite.
+    # Keep software-rendered 3D on a separate runner from desktop and phone journeys.
     strategy:
       fail-fast: false
       matrix:
-        suite: [journeys, phones]
+        suite: [journeys, phones, graphics]
     name: ${{ matrix.suite }}
     runs-on: ubuntu-24.04
     # Cold software rendering of the 3D journeys can already take most of 15 minutes.
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,14 +65,17 @@ jobs:
             python tests/mobile_ui.py "$url" --webkit
             exit 0
           fi
+          if [ "${{ matrix.suite }}" = graphics ]; then
+            python tests/beginner_ui.py "$url" --3d
+            python tests/interface_ui.py "$url" --3d
+            exit 0
+          fi
           python tests/workspaces_ui.py "$url"
           python tests/workspaces_ui.py "$url" --webkit
           python tests/beginner_ui.py "$url"
           python tests/beginner_ui.py "$url" --webkit
-          python tests/beginner_ui.py "$url" --3d
           python tests/interface_ui.py "$url"
           python tests/interface_ui.py "$url" --webkit
-          python tests/interface_ui.py "$url" --3d
           python tests/performance_ui.py "$url"
           python tests/performance_ui.py "$url" --webkit
           python tests/joseki_ritual_ui.py "$url"

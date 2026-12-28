@@ -43,7 +43,7 @@ export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks
 export function PhaseNav({ g, go }: Pick<TimelineProps, 'g' | 'go'>) {
   const starts = useMemo(() => phaseStops(g.moves, g.info.size), [g.moves, g.info.size])
   if (!starts.length) return null
-  const label = ui('Début de chaque phase', 'Start of each phase', 'Inicio de cada fase', 'Início de cada fase')
+  const label = ui('Début de chaque phase', 'Start of each phase', 'Inicio de cada fase', 'Início de cada fase', '各阶段起始手')
   return <div className="phase-nav" role="group" aria-label={label}>
     <span>{label}</span>
     {starts.map(({ phase, at, move }) => <button key={phase} type="button" onClick={() => go(at)}
@@ -103,7 +103,7 @@ function MoveNumber({ g, floor, go }: { g: Game; floor: number; go: (i: number) 
   const [typing, edit] = useState(false)
   const field = useRef<HTMLInputElement>(null), trigger = useRef<HTMLButtonElement>(null)
   const min = g.moveNumber(floor), max = g.moveNumber(g.moves.length), n = g.moveNumber()
-  const label = ui('Aller au coup', 'Go to move', 'Ir a la jugada', 'Ir para a jogada')
+  const label = ui('Aller au coup', 'Go to move', 'Ir a la jugada', 'Ir para a jogada', '跳转到手数')
   const close = () => { edit(false); requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true })) }
   useLayoutEffect(() => { if (typing) { field.current?.focus(); field.current?.select() } }, [typing])
   if (isMobile || min === max) return <span className="mv">{t.moveOf(n, max)}</span>

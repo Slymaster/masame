@@ -33,8 +33,8 @@ export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) =
 
   const count = marks.points.reduce((n, m) => n + (m.shape && m.label ? 2 : 1), marks.links.length)
   const last = g.lastMove?.vertex
-  const visibility = hidden ? ui('Afficher les repères', 'Show markup', 'Mostrar marcas', 'Mostrar marcas') : ui('Masquer les repères', 'Hide markup', 'Ocultar marcas', 'Ocultar marcas')
-  const title = ui('Repères', 'Markup', 'Marcas', 'Marcas'), done = ui('Terminer', 'Done', 'Listo', 'Pronto')
+  const visibility = hidden ? ui('Afficher les repères', 'Show markup', 'Mostrar marcas', 'Mostrar marcas', '显示标记') : ui('Masquer les repères', 'Hide markup', 'Ocultar marcas', 'Ocultar marcas', '隐藏标记')
+  const title = ui('Repères', 'Markup', 'Marcas', 'Marcas', '标记'), done = ui('Terminer', 'Done', 'Listo', 'Pronto', '完成')
   const drawing = !!tool, label = nextLabel(marks.points)
   const invalid = !!custom && !/^[\p{L}\p{N}]{1,3}$/u.test(custom)
   const apply = (at: Vertex) => {
@@ -56,34 +56,34 @@ export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) =
     ? anchor ? (ui(`Depuis ${gtp(anchor, size)}, choisis l’arrivée.`,
       `From ${gtp(anchor, size)}, pick the end.`,
       `Desde ${gtp(anchor, size)}, elige el final.`,
-      `A partir de ${gtp(anchor, size)}, escolha o fim.`))
+      `A partir de ${gtp(anchor, size)}, escolha o fim.`, `从 ${gtp(anchor, size)} 出发，选择终点。`))
       : ui('Choisis le départ, puis l’arrivée.',
         'Pick the start, then the end.',
         'Elige el inicio y luego el final.',
-        'Escolha o início e depois o fim.')
+        'Escolha o início e depois o fim.', '先选择起点，再选择终点。')
     : tool === 'erase' ? (ui('Efface les repères qui touchent ce point.',
       'Remove marks and lines that touch this point.',
       'Quitar las marcas y líneas que tocan este punto.',
-      'Remova as marcas e linhas que tocam este ponto.'))
+      'Remova as marcas e linhas que tocam este ponto.', '清除与此点相连的标记和线条。'))
     : tool === 'LB' ? (invalid ? (ui('Utilise une à trois lettres ou chiffres.',
       'Use one to three letters or digits.',
       'Usa de una a tres letras o dígitos.',
-      'Use de uma a três letras ou dígitos.'))
+      'Use de uma a três letras ou dígitos.', '请输入 1 至 3 个字母或数字。'))
       : ui('Automatique ou au choix, trois caractères maximum.',
         'Auto or custom, up to three characters.',
         'Automático o personalizado, hasta tres caracteres.',
-        'Automático ou personalizado, até três caracteres.'))
+        'Automático ou personalizado, até três caracteres.', '自动编号或自定义，最多三个字符。'))
     : ui('Clique une seconde fois pour retirer le symbole.',
       'Click again to remove the symbol.',
       'Haz clic de nuevo para quitar el símbolo.',
-      'Clique de novo para remover o símbolo.')
+      'Clique de novo para remover o símbolo.', '再次点击可移除该符号。')
   const heading = <div className="study-heading">
-    <h2>{g.onMain ? ui('Ligne principale', 'Main line', 'Línea principal', 'Linha principal') : 'Variation'}</h2>
+    <h2>{g.onMain ? ui('Ligne principale', 'Main line', 'Línea principal', 'Linha principal', '主线') : 'Variation'}</h2>
     <div className="markup-actions">
       {!drawing && count > 0 && <button type="button" className="markup-visibility" onClick={() => hide(!hidden)}
         aria-label={visibility} title={visibility}><Icon name={hidden ? 'eye-off' : 'eye'} /></button>}
       <button type="button" aria-expanded={drawing} className="markup-toggle" onClick={() => choose(drawing ? null : 'TR')}
-        title={drawing ? (ui('Reprendre la pose de pierres · Échap', 'Return to playing stones · Esc', 'Volver a jugar piedras · Esc', 'Voltar a jogar pedras · Esc')) : (ui('Annoter le goban', 'Mark the board', 'Marcar el tablero', 'Marcar o tabuleiro'))}>
+        title={drawing ? (ui('Reprendre la pose de pierres · Échap', 'Return to playing stones · Esc', 'Volver a jugar piedras · Esc', 'Voltar a jogar pedras · Esc', '恢复落子 · Esc')) : (ui('Annoter le goban', 'Mark the board', 'Marcar el tablero', 'Marcar o tabuleiro', '在棋盘上添加标记'))}>
         {drawing ? glyph(tool) : !count && glyph('TR')}{drawing ? done : title}{!drawing && count > 0 && <span>{count}</span>}
       </button>
     </div>
@@ -101,9 +101,9 @@ export function useStudyTools(doc: Study | null, edit: (f: (s: Study) => void) =
         <p className="quiet" role="status"><b>{markName(tool)}</b> · {step}</p>
       </div>
     </div> : chain?.panel ?? <p className="quiet">{g.ended
-      ? ui('Sélectionne une pierre pour voir ses libertés.', 'Select a stone to see its liberties.', 'Elige una piedra para ver sus libertades.', 'Escolha uma pedra para ver suas liberdades.')
+      ? ui('Sélectionne une pierre pour voir ses libertés.', 'Select a stone to see its liberties.', 'Elige una piedra para ver sus libertades.', 'Escolha uma pedra para ver suas liberdades.', '选择一颗棋子以查看其气。')
       : ui('Essaie une suite ou sélectionne une pierre pour suivre ses libertés.', 'Try a line or select a stone to follow its liberties.',
-        'Prueba una secuencia o elige una piedra para seguir sus libertades.', 'Tente uma sequência ou escolha uma pedra para acompanhar suas liberdades.')}</p>}
+        'Prueba una secuencia o elige una piedra para seguir sus libertades.', 'Tente uma sequência ou escolha uma pedra para acompanhar suas liberdades.', '试下一段变化，或选择一颗棋子跟踪其气。')}</p>}
   </>
   return {
     panel, drawing: tool ?? undefined, apply, inspect: chain?.inspect,

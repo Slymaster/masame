@@ -31,7 +31,7 @@ type ReviewLink = {
 }
 type Mode = 'study' | 'compare' | 'guide'
 const label = (i: number) => i === 0 ? 'A' : 'B'
-const labels = () => [ui('Jouer', 'Play', 'Jugar', 'Jogar'), ui('Étudier', 'Study', 'Estudiar', 'Estudar'), ui('Analyser', 'Analyze', 'Analizar', 'Analisar'), ui('S’entraîner', 'Practice', 'Práctica', 'Treino')]
+const labels = () => [ui('Jouer', 'Play', 'Jugar', 'Jogar', '对弈'), ui('Étudier', 'Study', 'Estudiar', 'Estudar', '研究'), ui('Analyser', 'Analyze', 'Analizar', 'Analisar', '分析'), ui('S’entraîner', 'Practice', 'Práctica', 'Treino', '练习')]
 const noop = () => {}
 const unavailable = () => false
 const same = (a: Vertex, b: Vertex) => a[0] === b[0] && a[1] === b[1]
@@ -114,7 +114,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     if (!doc.persist() && !onlyPendingSave(DRAFT)) say(ui('Copie non enregistrée. Exporte le SGF avant de fermer.',
       'Draft not saved. Export SGF before closing.',
       'Borrador sin guardar. Exporta el SGF antes de cerrar.',
-      'Rascunho não salvo. Exporte o SGF antes de fechar.'))
+      'Rascunho não salvo. Exporte o SGF antes de fechar.', '草稿未保存。关闭前请先导出 SGF 棋谱。'))
   }
   const edit = (f: (s: Study) => void) => {
     if (!doc || choosing) return
@@ -142,15 +142,15 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     const warning = ui('Les notes et les variantes du brouillon actuel seront perdues. Le remplacer par cette position ?',
       'The current draft’s notes and variations will be lost. Replace it with this position?',
       'Se perderán las notas y variantes del borrador actual. ¿Reemplazarlo con esta posición?',
-      'As notas e variantes do rascunho atual serão perdidas. Substituir por esta posição?')
+      'As notas e variantes do rascunho atual serão perdidas. Substituir por esta posição?', '当前草稿的注释和变化将会丢失。是否用当前局面替换？')
     try {
-      if (!await askFirst(warning, ui('Remplacer le brouillon', 'Replace draft', 'Reemplazar borrador', 'Substituir rascunho')) || generation.current !== id) return
+      if (!await askFirst(warning, ui('Remplacer le brouillon', 'Replace draft', 'Reemplazar borrador', 'Substituir rascunho', '替换草稿')) || generation.current !== id) return
       if (doc.persist('replace')) { setPending(null); cancel(); return }
     } catch { /* A failed confirmation must never discard a draft. */ }
     if (generation.current === id) say(ui('Brouillon conservé. Remplacement impossible.',
       'Your draft was kept. Unable to replace it.',
       'Se conservó tu borrador. No fue posible reemplazarlo.',
-      'Seu rascunho foi mantido. Não foi possível substituí-lo.'))
+      'Seu rascunho foi mantido. Não foi possível substituí-lo.', '已保留原草稿，无法替换。'))
   }
   const run = async (pair: Candidates) => {
     if (!g || !network || blocked) return
@@ -198,7 +198,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
         say(ui('Choisis une autre intersection libre et légale.',
           'Pick another legal empty intersection.',
           'Elige otra intersección vacía y legal.',
-          'Escolha outra interseção vazia e válida.')); return false
+          'Escolha outra interseção vazia e válida.', '请选择其他合法的空交叉点。')); return false
       }
       choose(moves[0] ? [moves[0], v] : [v, moves[1]])
       return false
@@ -225,7 +225,7 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     home: isGuide ? noop : () => browse(-g.cursor), end: isGuide ? noop : () => browse(g.moves.length), ' ': undefined }
   const common = { ...none, open: true, navigable: !choosing && !busy, document: g, archive: target, displayed, choosing, play, busy, board, info: g.info, keys, note: msg }
   const back = <button className="act" onClick={close}>{returning
-    ? returning.lesson ? ui('Retour à la leçon', 'Back to the lesson', 'Volver a la lección', 'Voltar à lição') : t.toReport
+    ? returning.lesson ? ui('Retour à la leçon', 'Back to the lesson', 'Volver a la lección', 'Voltar à lição', '返回课程') : t.toReport
     : t.backToGame}</button>
   if (round) {
     const body = <CapturePanel round={round} redraw={draw} restart={practice} lessons={() => start('guide')} start={onStart} />
@@ -247,13 +247,13 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     const v = moves[index]
     if (v) setPreview({ index, game: g.branch(g.cursor, reply === undefined ? [v] : [v, reply]) })
   }
-  const startTitle = ui('Revenir au point de départ', 'Return to the starting position', 'Volver a la posición de partida', 'Voltar à posição de partida') + ' · ' + t.move(doc.startNumber)
+  const startTitle = ui('Revenir au point de départ', 'Return to the starting position', 'Volver a la posición de partida', 'Voltar à posição de partida', '返回起始局面') + ' · ' + t.move(doc.startNumber)
   const returnToStart = () => {
     edit(s => {
       if (!s.returnToStart()) say(ui('Position de départ introuvable.',
         'Starting position unavailable.',
         'Posición de partida no disponible.',
-        'Posição de partida indisponível.'))
+        'Posição de partida indisponível.', '无法找到起始局面。'))
     })
     folio.current?.querySelector<HTMLInputElement>('.tl input[type=range]')?.focus({ preventScroll: true })
   }
@@ -261,35 +261,35 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
     ? reviewChoices(g, returning.played, returning.alternative) : null
   const body = <section className="folio" ref={folio}>
     {!isMobile && <div className="study-turn"><i aria-hidden="true" className={g.toPlay === 1 ? 'black' : 'white'} />
-      {ui(`${t.color(g.toPlay)} au trait`, `${t.color(g.toPlay)} to play`, `Juega ${t.color(g.toPlay)}`, `Vez de ${t.color(g.toPlay)}`)}
+      {ui(`${t.color(g.toPlay)} au trait`, `${t.color(g.toPlay)} to play`, `Juega ${t.color(g.toPlay)}`, `Vez de ${t.color(g.toPlay)}`, `${t.color(g.toPlay)}行棋`)}
       {!choosing && !doc.atStart && <button className="to-start" title={startTitle} aria-label={startTitle} onClick={returnToStart}>
-        <Icon name="arrow-back-up" />{ui('Départ', 'Start', 'Inicio', 'Início')} · {doc.startNumber}
+        <Icon name="arrow-back-up" />{ui('Départ', 'Start', 'Inicio', 'Início', '起点')} · {doc.startNumber}
       </button>}
       {g.lastMove && <span>{t.color(g.lastMove.sign)} · {g.lastMove.vertex ? gtp(g.lastMove.vertex, g.info.size) : t.pass}</span>}
     </div>}
     {choosing ? <>
-      <Suspense fallback={<p role="status">{ui('Lecture du brouillon…', 'Reading draft…', 'Leyendo borrador…', 'Lendo rascunho…')}</p>}>
+      <Suspense fallback={<p role="status">{ui('Lecture du brouillon…', 'Reading draft…', 'Leyendo borrador…', 'Lendo rascunho…', '正在读取草稿…')}</p>}>
         <DraftPreview game={pending.game} />
       </Suspense>
-      <button className="ink-action" onClick={() => { setDoc(pending); setPending(null); cancel() }}>{ui('Reprendre le brouillon', 'Resume draft', 'Reanudar borrador', 'Retomar rascunho')}</button>
+      <button className="ink-action" onClick={() => { setDoc(pending); setPending(null); cancel() }}>{ui('Reprendre le brouillon', 'Resume draft', 'Reanudar borrador', 'Retomar rascunho', '继续草稿')}</button>
       <button className="link change-study" onClick={replace}>{ui('Remplacer le brouillon par cette position…',
         'Replace draft with this position…',
         'Reemplazar borrador con esta posición…',
-        'Substituir rascunho por esta posição…')}</button>
+        'Substituir rascunho por esta posição…', '用当前局面替换草稿…')}</button>
     </> : <>
-      {!isMobile && <MoveTrack label={ui('Position étudiée', 'Study position', 'Estudiar posición', 'Estudar posição')} g={g} go={i => browse(i - g.cursor)} />}
+      {!isMobile && <MoveTrack label={ui('Position étudiée', 'Study position', 'Estudiar posición', 'Estudar posição', '研究局面')} g={g} go={i => browse(i - g.cursor)} />}
       {isMobile && comparing && msg && <p role="status" className="compare-feedback">{msg}</p>}
       {!comparing ? <>
         {tools?.panel}
         <VariationMap game={g} surface={surface} navigate={op => edit(s => op(s.game))} />
-        <label>{ui('Note de position', 'Position note', 'Nota de la posición', 'Nota da posição')}
+        <label>{ui('Note de position', 'Position note', 'Nota de la posición', 'Nota da posição', '局面注释')}
           <textarea value={comment} rows={3} maxLength={16000}
             onChange={e => { const value = e.currentTarget.value; edit(s => s.annotate(value, editing.current === pos)); editing.current = pos }}
             onBlur={() => { editing.current = null }}
             onKeyDown={e => { if (e.key === 'Escape' || (e.metaKey || e.ctrlKey) && e.key === 'Enter') e.currentTarget.blur() }} />
         </label>
         <div className="folio-row"><button disabled={!doc.canUndo} onClick={() => step()}>{t.undo}</button>
-          <button disabled={!doc.canRedo} onClick={() => step(true)}>{ui('Rétablir', 'Redo', 'Rehacer', 'Refazer')}</button>
+          <button disabled={!doc.canRedo} onClick={() => step(true)}>{ui('Rétablir', 'Redo', 'Rehacer', 'Refazer', '重做')}</button>
           <button disabled={g.ended || !!tools?.drawing} onClick={() => play(null)}>{t.pass}</button></div>
       </> : <ComparePanel game={g} surface={surface} network={network} openNetworks={openNetworks} busy={busy} failed={failed}
           moves={moves} suggested={suggested} choose={choose} candidates={candidates} proof={proof} preview={preview} show={show} run={run} cancel={cancel}
@@ -298,17 +298,17 @@ export function useWorkspace({ source, surface, mode, blocked, network, enter, a
       {comparing && pending && !candidates && <p className="quiet draft-kept">{ui('Ton brouillon reste intact dans Étudier.',
         'Your draft is safe in Study.',
         'Tu borrador está a salvo en Estudio.',
-        'Seu rascunho está salvo em Estudo.')}</p>}
+        'Seu rascunho está salvo em Estudo.', '你的草稿仍安全保留在“研究”中。')}</p>}
     </>}
   </section>
   if (isMobile && comparing) return { ...common, note: null, body, acts: back }
   return { ...common, body, acts: <>{back}<button className="act" onClick={save}>
-    {choosing ? ui('Exporter le brouillon', 'Export draft', 'Exportar borrador', 'Exportar rascunho') : ui('Exporter le SGF', 'Export SGF', 'Exportar SGF', 'Exportar SGF')}</button></> }
+    {choosing ? ui('Exporter le brouillon', 'Export draft', 'Exportar borrador', 'Exportar rascunho', '导出草稿') : ui('Exporter le SGF', 'Export SGF', 'Exportar SGF', 'Exportar SGF', '导出 SGF')}</button></> }
 }
 
 export function WorkspaceBar({ active, locked, pick }: { active: number; locked: boolean; pick: (i: number) => void }) {
-  return <nav className="workspaces" aria-label={ui('Activités', 'Activities', 'Actividades', 'Atividades')}>
-    {labels().map((s, i) => <button key={i} aria-label={ui('Activité ', 'Workspace ', 'Espacio de trabajo ', 'Área de trabalho') + s} title={s + ' · Alt+' + (i + 1)} aria-current={i === active ? 'page' : undefined}
+  return <nav className="workspaces" aria-label={ui('Activités', 'Activities', 'Actividades', 'Atividades', '工作区')}>
+    {labels().map((s, i) => <button key={i} aria-label={ui('Activité ', 'Workspace ', 'Espacio de trabajo ', 'Área de trabalho', '工作区 ') + s} title={s + ' · Alt+' + (i + 1)} aria-current={i === active ? 'page' : undefined}
       disabled={locked && i > 0} onClick={() => pick(i)}>{s}</button>)}
   </nav>
 }

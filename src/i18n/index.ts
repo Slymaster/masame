@@ -5,10 +5,11 @@ import { pseudoDictionary } from './pseudo'
 import { es } from './es'
 import { pt } from './pt'
 import { fr } from './fr'
+import { zh } from './zh'
 
-export type Lang = 'fr' | 'en' | 'es' | 'pt'
+export type Lang = 'fr' | 'en' | 'es' | 'pt' | 'zh'
 export type { Dict }
-export const dicts: Record<Lang, Dict> = { fr, en, es, pt }
+export const dicts: Record<Lang, Dict> = { fr, en, es, pt, zh }
 export const isLang = (x: unknown): x is Lang => typeof x === 'string' && Object.hasOwn(dicts, x)
 /** English unless the user picked a language in the UI. Older settings stored the OS language without `langChosen`:
  *  those reset to English once. */
@@ -23,7 +24,7 @@ export function setLang(l: Lang) {
   if (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('pseudo') === '1') {
     t = pseudoDictionary(t)
   }
-  if (typeof document !== 'undefined') document.documentElement.lang = l === 'pt' ? 'pt-BR' : l === 'es' ? 'es-419' : l
+  if (typeof document !== 'undefined') document.documentElement.lang = l === 'pt' ? 'pt-BR' : l === 'es' ? 'es-419' : l === 'zh' ? 'zh-CN' : l
 }
 setLang(lang)
 

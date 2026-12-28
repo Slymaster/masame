@@ -37,9 +37,10 @@ export function archiveData(x: Exercise) {
   return { base, start, played, better, partial, gap }
 }
 
-const title = () => ui('Cartes KataGo enregistrées', 'Saved KataGo cards', 'Tarjetas guardadas de KataGo', 'Cartões salvos do KataGo')
-const previous = () => ui('Carte précédente', 'Previous card', 'Tarjeta anterior', 'Cartão anterior')
-const next = () => ui('Carte suivante', 'Next card', 'Tarjeta siguiente', 'Próximo cartão')
+const title = () => ui('Cartes KataGo enregistrées', 'Saved KataGo cards', 'Tarjetas guardadas de KataGo', 'Cartões salvos do KataGo',
+  '已保存的 KataGo 练习卡')
+const previous = () => ui('Carte précédente', 'Previous card', 'Tarjeta anterior', 'Cartão anterior', '上一张')
+const next = () => ui('Carte suivante', 'Next card', 'Tarjeta siguiente', 'Próximo cartão', '下一张')
 
 function CardReader({ item }: { item: Exercise }) {
   const data = useMemo(() => archiveData(item), [item])
@@ -52,8 +53,8 @@ function CardReader({ item }: { item: Exercise }) {
   const move = offset ? game.moves[start + offset - 1] : null
   const label = !move ? t.libraryPreview.start : move.vertex
     ? t.libraryPreview.move(move.sign, gtp(move.vertex, item.size)) : t.passes(move.sign)
-  const actual = ui('Coup joué', 'Played move', 'Jugada realizada', 'Jogada feita')
-  const alternative = ui('Variante KataGo', 'KataGo line', 'Variante de KataGo', 'Variante do KataGo')
+  const actual = ui('Coup joué', 'Played move', 'Jugada realizada', 'Jogada feita', '实战着法')
+  const alternative = ui('Variante KataGo', 'KataGo line', 'Variante de KataGo', 'Variante do KataGo', 'KataGo 变化图')
   return <>
     <div className="archive-info">{t.move(mv(item))} · {t.sharing.turn(item.sign)} · {item.size}×{item.size}</div>
     {played.cursor > start && better.cursor > start
@@ -70,10 +71,10 @@ function CardReader({ item }: { item: Exercise }) {
       <button type="button" aria-label={t.next} disabled={offset === count} onClick={() => jump(offset + 1)}>›</button>
     </div>}
     {gap !== undefined && <p>{ui('Écart estimé par KataGo', 'KataGo’s estimated difference',
-      'Diferencia estimada por KataGo', 'Diferença estimada pelo KataGo')} · {t.points(Math.round(gap * 10) / 10)}</p>}
+      'Diferencia estimada por KataGo', 'Diferença estimada pelo KataGo', 'KataGo 估算的目数差')} · {t.points(Math.round(gap * 10) / 10)}</p>}
     {partial && <p className="quiet">{ui('Archive incomplète. Seuls les coups vérifiables sont affichés.',
       'Incomplete archive. Only verified moves are shown.', 'Archivo incompleto. Solo se muestran las jugadas verificables.',
-      'Arquivo incompleto. Apenas as jogadas verificáveis são exibidas.')}</p>}
+      'Arquivo incompleto. Apenas as jogadas verificáveis são exibidas.', '记录不完整，只显示能核实的着法。')}</p>}
   </>
 }
 
@@ -89,7 +90,7 @@ export function ArchiveCards({ deck }: { deck: Deck }) {
     {open && <div className="archive-reader">
       <p className="quiet">{ui('Lecture seule. Les échéances restent inchangées.',
         'Read only. Review dates stay the same.', 'Solo lectura. Las fechas de repaso no cambian.',
-        'Somente leitura. As datas de revisão não mudam.')}</p>
+        'Somente leitura. As datas de revisão não mudam.', '仅供查看，不会改变复习时间。')}</p>
       {entries.length > 1 && <div className="archive-controls">
         <button type="button" aria-label={previous()} disabled={!i} onClick={() => go(i - 1)}>←</button>
         <span aria-live="polite">{i + 1} / {entries.length}</span>

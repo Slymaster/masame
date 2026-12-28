@@ -67,7 +67,7 @@ def beginner(browser, lang, mobile, mode='2d'):
 def rules_and_languages(browser, mobile):
     page, errors = launch(browser, record=None, network=False, strict=True, mobile=mobile)
     page.set_default_timeout(20000)
-    for language, code, door in [('Português','pt-BR','Aprender'), ('Español','es-419','Aprender')]:
+    for language, code, door in [('简体中文','zh-CN','学习'), ('Português','pt-BR','Aprender'), ('Español','es-419','Aprender')]:
         page.locator('.doors button').last.click()
         page.get_by_role('radio', name=language).click()
         expect(page.locator('html')).to_have_attribute('lang', code)

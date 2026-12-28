@@ -64,7 +64,8 @@ function Scorecard({ game }: { game: Game }) {
     <p>{ui('Chaque prise vaut un point. Le komi compense le fait que Blanc joue en second.',
       'Each capture adds one point. Komi compensates White for playing second.',
       'Cada captura vale un punto. El komi compensa a Blanco por jugar en segundo lugar.',
-      'Cada captura vale um ponto. O komi compensa as brancas por jogarem em segundo lugar.')}</p>
+      'Cada captura vale um ponto. O komi compensa as brancas por jogarem em segundo lugar.',
+      '每提一子得一目。白棋后下，贴目是对后手的补偿。')}</p>
   </div>
 }
 
@@ -95,19 +96,20 @@ export function GuidedGame({ onFreePlay }: { onFreePlay: () => void }) {
       {guess !== undefined && <p className="guided-feedback">{ui('Compte les carrés noirs. À gauche, trois pierres occupent des points des quatre colonnes.',
         'Count the black squares. Three stones occupy points in the four left columns.',
         'Cuenta los cuadrados negros. Tres piedras ocupan puntos de las cuatro columnas de la izquierda.',
-        'Conte os quadrados pretos. Três pedras ocupam pontos nas quatro colunas à esquerda.')}</p>}
+        'Conte os quadrados pretos. Três pedras ocupam pontos nas quatro colunas à esquerda.',
+        '数一数黑色小方块。左边四列里有三个交叉点已被棋子占据。')}</p>}
     </div>}
     {done && <Scorecard game={game} />}
     <div className="guided-actions">
       {done ? <button className="btn guided-main" onClick={onFreePlay}>
-        {ui('Jouer librement en 9 × 9', 'Play a free 9 × 9 game', 'Jugar una partida libre en 9 × 9', 'Jogar livremente em 9 × 9')}
+        {ui('Jouer librement en 9 × 9', 'Play a free 9 × 9 game', 'Jugar una partida libre en 9 × 9', 'Jogar livremente em 9 × 9', '9×9 自由对弈')}
       </button> : total ? [total.white.territory, total.black.territory, 36].map(n =>
         <button className="btn" key={n} onClick={() => setGuess(n)} aria-pressed={guess === n}>{n}</button>)
         : preview ? <button className="btn guided-main" onClick={() => show({ game })}>
-          {ui('Réessayer', 'Try again', 'Reintentar', 'Tentar de novo')}</button> : <>
+          {ui('Réessayer', 'Try again', 'Reintentar', 'Tentar de novo', '再试一次')}</button> : <>
           {step < passStep && <button className="btn" aria-pressed={hint} onClick={() => { setAttempt({ game }); setHint(!hint) }}>
-            {hint ? ui('Masquer l’indice', 'Hide hint', 'Ocultar pista', 'Ocultar dica')
-              : ui('Voir un indice', 'Show a hint', 'Ver una pista', 'Ver dica')}</button>}
+            {hint ? ui('Masquer l’indice', 'Hide hint', 'Ocultar pista', 'Ocultar dica', '隐藏提示')
+              : ui('Voir un indice', 'Show a hint', 'Ver una pista', 'Ver dica', '显示提示')}</button>}
           <button className={step === passStep ? 'btn guided-main' : 'btn'} onClick={() => play(null)}>{t.pass}</button>
         </>}
     </div>

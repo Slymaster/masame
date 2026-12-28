@@ -7,25 +7,25 @@ import { hasMarkup } from './markup'
 import { searchText } from '../searchText'
 
 // Destinations only. No move, undo, resignation, matchmaking, transfer or destructive operation.
-const translated: Record<Destination, [string, string, string?]> = {
-  games: ['Mis partidas', 'Minhas partidas', 'biblioteca favoritos'],
-  study: ['Estudiar la posición', 'Estudar a posição', 'grupo libertades liberdades marcas'],
-  compare: ['Comparar dos jugadas', 'Comparar duas jogadas', 'análisis análise'],
-  today: ['Práctica de hoy', 'Treino de hoje', 'ejercicios exercícios'],
-  free: ['Cámara libre', 'Câmera livre'], studio: ['Taller', 'Ateliê', 'luz piedras pedras'],
-  game: ['Preparar partida', 'Preparar partida', 'jugar jogar reglas regras'],
-  guide: ['Primeros pasos', 'Primeiros passos', 'principiante iniciante aprender captura'],
-  capture: ['Primera captura', 'Primeira captura', 'aprender principiante iniciante'],
-  journal: ['Mi progreso', 'Meu progresso'], share: ['Compartir partida', 'Compartilhar partida', 'exportar'],
-  flat: ['Tablero 2D', 'Tabuleiro 2D'], fixed: ['3D fija', '3D fixa'], reset: ['Centrar cámara', 'Centralizar câmera'],
-  silent: ['Ocultar controles', 'Ocultar controles'], settings: ['Ajustes generales', 'Configurações gerais', 'idioma'],
-  layout: ['Posición del panel', 'Posição do painel'], models: ['Modelos de KataGo', 'Modelos do KataGo'],
-  profile: ['Motor y perfil', 'Motor e perfil'], updates: ['Actualizaciones', 'Atualizações'],
-  help: ['Ayuda y atajos', 'Ajuda e atalhos', 'glosario glossário'],
+const translated: Record<Destination, [string, string, string, string?]> = {
+  games: ['Mis partidas', 'Minhas partidas', '我的棋谱', 'biblioteca favoritos 棋谱库 收藏'],
+  study: ['Estudiar la posición', 'Estudar a posição', '研究局面', 'grupo libertades liberdades marcas 标记 气'],
+  compare: ['Comparar dos jugadas', 'Comparar duas jogadas', '对比两手棋', 'análisis análise 分析'],
+  today: ['Práctica de hoy', 'Treino de hoje', '今日练习', 'ejercicios exercícios 练习 死活 定式 布局'],
+  free: ['Cámara libre', 'Câmera livre', '自由视角', '3d 视角 旋转'], studio: ['Taller', 'Ateliê', '工坊', 'luz piedras pedras 灯光 棋子 棋盘'],
+  game: ['Preparar partida', 'Preparar partida', '新对局', 'jugar jogar reglas regras 开始 规则'],
+  guide: ['Primeros pasos', 'Primeiros passos', '入门指引', 'principiante iniciante aprender captura 新手 学习'],
+  capture: ['Primera captura', 'Primeira captura', '初次提子', 'aprender principiante iniciante 提子 吃子 新手'],
+  journal: ['Mi progreso', 'Meu progresso', '我的进度', '统计 档案 月报'], share: ['Compartir partida', 'Compartilhar partida', '分享棋谱', 'exportar 导出'],
+  flat: ['Tablero 2D', 'Tabuleiro 2D', '2D 棋盘', '平面'], fixed: ['3D fija', '3D fixa', '固定 3D', '视角'], reset: ['Centrar cámara', 'Centralizar câmera', '复位视角', '重置'],
+  silent: ['Ocultar controles', 'Ocultar controles', '隐藏界面', '沉浸'], settings: ['Ajustes generales', 'Configurações gerais', '常规设置', 'idioma 语言'],
+  layout: ['Posición del panel', 'Posição do painel', '面板位置', '布局 左右'], models: ['Modelos de KataGo', 'Modelos do KataGo', 'KataGo 模型', '引擎 权重 下载'],
+  profile: ['Motor y perfil', 'Motor e perfil', '引擎与档案', '备份 恢复'], updates: ['Actualizaciones', 'Atualizações', '检查更新', '版本'],
+  help: ['Ayuda y atajos', 'Ajuda e atalhos', '帮助与快捷键', 'glosario glossário 术语表'],
 }
 const sections = {
-  play: ['Partie', 'Game', 'Partida', 'Partida'], study: ['Étude', 'Study', 'Estudio', 'Estudo'], learn: ['Entraînement', 'Practice', 'Práctica', 'Treino'],
-  view: ['Goban', 'Board', 'Tablero', 'Tabuleiro'], preferences: ['Réglages', 'Settings', 'Ajustes', 'Configurações'],
+  play: ['Partie', 'Game', 'Partida', 'Partida', '对局'], study: ['Étude', 'Study', 'Estudio', 'Estudo', '研究'], learn: ['Entraînement', 'Practice', 'Práctica', 'Treino', '练习'],
+  view: ['Goban', 'Board', 'Tablero', 'Tabuleiro', '棋盘'], preferences: ['Réglages', 'Settings', 'Ajustes', 'Configurações', '设置'],
 } as const
 type Entry = [string, keyof typeof sections, IconName, string, string, string, string?]
 const index = [
@@ -71,12 +71,12 @@ function findMoves(q: string, { game, go }: Line, locale: Lang): Match[] | null 
   const { moves, info: { size } } = game
   const add = (n: number, at: number, taken = 0) => {
     const move = moves[at - 1]?.setup ? null : moves[at - 1]
-    const title = n === 0 ? ui('Position initiale', 'Starting position', 'Posición inicial', 'Posição inicial', locale) : (ui('Coup ', 'Move ', 'Jugada ', 'Jogada ', locale)) + n
-    const color = move?.sign === 1 ? ui('Noir', 'Black', 'Negro', 'Preto', locale) : ui('Blanc', 'White', 'Blanco', 'Branco', locale)
-    const point = move?.vertex ? gtp(move.vertex, size) : ui('passe', 'pass', 'pase', 'passe', locale)
-    let section = move ? color + ' · ' + point : ui('Position', 'Position', 'Posición', 'Posição', locale)
-    if (ink) section += ui(' · Repères', ' · Markup', ' · Marcas', ' · Marcas', locale)
-    if (taken) section += ' · ' + taken + (ui(' prise', ' capture', ' captura', ' captura', locale)) + (taken > 1 ? 's' : '')
+    const title = n === 0 ? ui('Position initiale', 'Starting position', 'Posición inicial', 'Posição inicial', '初始局面', locale) : (ui('Coup ', 'Move ', 'Jugada ', 'Jogada ', '第 ', locale)) + n + (locale === 'zh' ? ' 手' : '')
+    const color = move?.sign === 1 ? ui('Noir', 'Black', 'Negro', 'Preto', '黑', locale) : ui('Blanc', 'White', 'Blanco', 'Branco', '白', locale)
+    const point = move?.vertex ? gtp(move.vertex, size) : ui('passe', 'pass', 'pase', 'passe', '停一手', locale)
+    let section = move ? color + ' · ' + point : ui('Position', 'Position', 'Posición', 'Posição', '局面', locale)
+    if (ink) section += ui(' · Repères', ' · Markup', ' · Marcas', ' · Marcas', ' · 标记', locale)
+    if (taken) section += ' · ' + taken + (ui(' prise', ' capture', ' captura', ' captura', ' 提子', locale)) + (locale !== 'zh' && taken > 1 ? 's' : '')
     rows.push({ id: 'at-' + at, title, section, icon: 'target', at, stone: move?.sign || undefined, run: () => go(at) })
   }
   if (number) {
@@ -114,11 +114,11 @@ export function findDestinations(query: string, actions: Actions, line: Line | n
   for (const [id, group, icon, french, english, tags, hotkey] of index) {
     const run = actions[id]
     if (!run) continue
-    const [es, pt, more] = translated[id]
-    const title = ui(french, english, es, pt, locale)
-    const section = sections[group][{ fr: 0, en: 1, es: 2, pt: 3 }[locale]]
+    const [es, pt, zh, more] = translated[id]
+    const title = ui(french, english, es, pt, zh, locale)
+    const section = sections[group][{ fr: 0, en: 1, es: 2, pt: 3, zh: 4 }[locale]]
     const label = searchText(title)
-    const haystack = searchText([french, english, es, pt, more, tags, section].join(' '))
+    const haystack = searchText([french, english, es, pt, zh, more, tags, section].join(' '))
     if (!words.every(word => haystack.includes(word))) continue
     const rank = !q || label === q ? 0 : label.startsWith(q) ? 1 : words.every(word => label.includes(word)) ? 2 : 3
     rows.push({ rank, item: { id, title, section, icon, hotkey, run } })

@@ -20,6 +20,8 @@ describe('local destinations', () => {
     for (const q of ['5x5', 'premiere capture', 'first capture', 'primera captura', 'primeira captura']) {
       expect(findDestinations(q, { capture }, null, 'pt')[0]).toMatchObject({ id: 'capture', title: 'Primeira captura' })
     }
+    expect(findDestinations('吃子', { capture }, null, 'zh')[0]).toMatchObject({ id: 'capture', title: '初次提子' })
+    expect(findDestinations('收藏', { games: vi.fn() }, null, 'zh')[0]).toMatchObject({ id: 'games', title: '我的棋谱' })
     expect(capture).not.toHaveBeenCalled()
   })
   it('locates Study from the group-reading vocabulary without starting a session', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Game } from '../game'
-import { dicts, type Lang } from '../i18n'
+import type { Lang } from '../i18n'
 import { loadSgf } from '../sgf'
 import index from '../../public/assets/classics/index.json'
 
@@ -41,9 +41,10 @@ describe('the classics', () => {
       expect(g.result).toMatch(/^[BW]\+(R|\d+)$/)
       expect(loadSgf(sgfOf(g.file)).info.result).toBe(g.result)
       for (const s of [g.black, g.white]) expect(s.trim()).not.toBe('')
-      for (const lang of Object.keys(dicts) as Lang[]) {
-        expect(g.title[lang].trim()).not.toBe('')
-        expect(g.context[lang].trim()).not.toBe('')
+      // index.json carries fr/en/es/pt; other languages fall back to English in useClassics.
+      for (const lang of Object.keys(g.title) as Lang[]) {
+        expect((g.title as Record<string, string>)[lang]?.trim()).not.toBe('')
+        expect((g.context as Record<string, string>)[lang]?.trim()).not.toBe('')
       }
       // French typography: no plain space before high punctuation
       expect(g.title.fr + g.context.fr).not.toMatch(/ [;:?!»]|« /)

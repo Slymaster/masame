@@ -61,11 +61,12 @@ describe('offline KataGo archive', () => {
     expect(renderToStaticMarkup(<ArchiveCards deck={emptyDeck()} />)).toBe('')
     const deck = { ...emptyDeck(), items: { one: card() }, cards: { one: review(undefined, 3, 10) } }
     const original = structuredClone(deck)
-    for (const l of ['fr', 'en', 'es', 'pt'] as const) {
+    for (const l of ['fr', 'en', 'es', 'pt', 'zh'] as const) {
       setLang(l)
       const markup = renderToStaticMarkup(<ArchiveCards deck={deck} />)
       expect(markup).toContain('<details')
       expect(markup).toContain('KataGo')
+      if (l === 'zh') expect(markup).toContain('已保存的 KataGo 练习卡')
       archiveData(deck.items.one)
     }
     expect(deck).toEqual(original)

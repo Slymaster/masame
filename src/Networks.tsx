@@ -46,21 +46,21 @@ export function Networks({ nets, progress, onClose, onChanged, opener, scanError
     )
   })
   return (
-    <Sheet title={game ? (ui('Jouer contre l’IA', 'Play against AI', 'Jugar contra la IA', 'Jogar contra a IA')) : t.networks} onClose={onClose} opener={opener}>
+    <Sheet title={game ? (ui('Jouer contre l’IA', 'Play against AI', 'Jugar contra la IA', 'Jogar contra a IA', '对弈 AI')) : t.networks} onClose={onClose} opener={opener}>
       {scanError && <p className="net-err" role="alert">{scanError} <button className="link" onClick={onChanged}>{t.retry}</button></p>}
       {!entries && !error && <p className="quiet">{t.loading}</p>}
       {entries && nets && !scanError && <OfflinePlay entries={entries} nets={nets} progress={progress} onChanged={onChanged} game={game} damaged={damaged} />}
       {error && !entries && <p role="alert" className="net-err">{error}</p>}
       {inTauri() && <details className="model-options" open={isMobile && !game || undefined}>
-        <summary>{ui('Choisir ou vérifier un modèle', 'Choose or verify a model', 'Elegir o verificar un modelo', 'Escolher ou verificar um modelo')}</summary>
+        <summary>{ui('Choisir ou vérifier un modèle', 'Choose or verify a model', 'Elegir o verificar un modelo', 'Escolher ou verificar um modelo', '选择或校验模型')}</summary>
         <p className="quiet">{isMobile ? t.humanRequired : ui('Pour étudier seulement, un modèle d’analyse suffit. Le modèle Léger occupe le moins de place.',
           'For study alone, you only need an analysis model. Light uses the least disk space.',
           'Para estudiar solo necesitas un modelo de análisis. El ligero ocupa menos espacio.',
-          'Para estudar, basta um modelo de análise. O leve ocupa menos espaço.')}</p>
+          'Para estudar, basta um modelo de análise. O leve ocupa menos espaço.', '如果仅用于研究，只需要一个分析模型。轻量版占用磁盘空间最少。')}</p>
         {models}
         {error && entries && <p role="alert" className="net-err">{error}</p>}
         <button className="btn" onClick={catalogue} disabled={checking}>{checking ? t.loading : checked
-          ? (ui('Actualiser le catalogue', 'Refresh catalogue', 'Actualizar catálogo', 'Atualizar catálogo')) : (ui('Consulter le catalogue en ligne', 'Check the online catalogue', 'Consultar el catálogo en línea', 'Consultar o catálogo online'))}</button>
+          ? (ui('Actualiser le catalogue', 'Refresh catalogue', 'Actualizar catálogo', 'Atualizar catálogo', '刷新目录')) : (ui('Consulter le catalogue en ligne', 'Check the online catalogue', 'Consultar el catálogo en línea', 'Consultar o catálogo online', '查看在线目录'))}</button>
       </details>}
       <footer className="foot credits">
         <a href="#" onClick={link('katago')}>{t.creditsKataGo}</a> {t.creditsMid} <a href="#" onClick={link('license')}>{t.creditsLicense}</a>
@@ -89,16 +89,16 @@ function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick
     <div className="model-intro">
       <Plate name="opponent" />
       <div>
-        <h3 role="status">{plan.ready ? (ui('Modèles installés', 'Models installed', 'Modelos instalados', 'Modelos instalados')) : (ui('Jouer hors ligne', 'Play offline', 'Jugar sin conexión', 'Jogar offline'))}</h3>
+        <h3 role="status">{plan.ready ? (ui('Modèles installés', 'Models installed', 'Modelos instalados', 'Modelos instalados', '模型已安装')) : (ui('Jouer hors ligne', 'Play offline', 'Jugar sin conexión', 'Jogar offline', '离线对弈'))}</h3>
         <p className="quiet">{isMobile
           ? ui('KataGo joue et analyse tes coups sur cet appareil.',
             'KataGo plays and analyses your moves on this device.',
             'KataGo juega y analiza tus jugadas en este dispositivo.',
-            'O KataGo joga e analisa suas jogadas neste dispositivo.')
+            'O KataGo joga e analisa suas jogadas neste dispositivo.', 'KataGo 会在此设备上陪你对弈并分析你的着法。')
           : ui('KataGo joue à ton niveau et analyse tes coups sur cet ordinateur.',
             'KataGo plays at your level and analyses your moves on this computer.',
             'KataGo juega a tu nivel y analiza tus jugadas en esta computadora.',
-            'O KataGo joga no seu nível e analisa suas jogadas neste computador.')}</p>
+            'O KataGo joga no seu nível e analisa suas jogadas neste computador.', 'KataGo 会按你的棋力陪你对弈，并在本机分析你的着法。')}</p>
       </div>
     </div>
     {[plan.analysis, nets.human].map((name, i) => {
@@ -106,10 +106,10 @@ function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick
       const entry = entries.find(e => e.name === name)
       const p = progress[name], m = entry && modelStatus(entry, nets, p)
       const installed = !damaged.has(name) && (!i ? !!nets.active : !!m?.installed)
-      const title = i ? (ui('Adversaire', 'Opponent', 'Rival', 'Adversário')) : (ui('Analyse', 'Analysis', 'Análisis', 'Análise'))
+      const title = i ? (ui('Adversaire', 'Opponent', 'Rival', 'Adversário', '对手')) : (ui('Analyse', 'Analysis', 'Análisis', 'Análise', '分析'))
       const description = entry ? label(entry) : name
       const status = m?.verifying ? t.verifying : m?.busy ? (m.received ? t.percent(m.percent) : t.downloadingNow)
-        : damaged.has(name) ? (ui('À réparer', 'Needs repair', 'Requiere reparación', 'Precisa de reparo')) : installed ? t.installed : m?.received ? t.interruptedAt(m.percent) : entry ? size(entry.bytes) : ''
+        : damaged.has(name) ? (ui('À réparer', 'Needs repair', 'Requiere reparación', 'Precisa de reparo', '需要修复')) : installed ? t.installed : m?.received ? t.interruptedAt(m.percent) : entry ? size(entry.bytes) : ''
       return <div className="model-part" key={name}>
         <div>
           <span aria-hidden="true" className={i ? 'model-white' : 'model-black'} />
@@ -123,26 +123,26 @@ function OfflinePlay({ entries, nets, progress, onChanged, game, damaged }: Pick
     })}
     {error && <p className="net-err" role="alert">{error}</p>}
     {plan.ready ? game && <button className="btn accent" onClick={game.configure}>
-      {ui('Configurer la partie', 'Set up game', 'Preparar partida', 'Preparar partida')} · {game.size}×{game.size}
+      {ui('Configurer la partie', 'Set up game', 'Preparar partida', 'Preparar partida', '设置对局')} · {game.size}×{game.size}
     </button> : plan.needed.length > 0 && <>
       <button className="btn accent" aria-disabled={plan.busy || starting || undefined} onClick={prepare}>
-        {plan.busy || starting ? (ui('Préparation en cours…', 'Setting up…', 'Preparando…', 'Preparando…'))
-          : plan.remaining === 0 ? (ui('Vérifier les fichiers', 'Verify files', 'Verificar archivos', 'Verificar arquivos'))
-          : (plan.resume ? t.resume : plan.repair ? (ui('Réparer', 'Repair', 'Reparar', 'Reparar')) : t.download) + ' · ' + (plan.resume ? '≈ ' : '') + size(plan.remaining)}
+        {plan.busy || starting ? (ui('Préparation en cours…', 'Setting up…', 'Preparando…', 'Preparando…', '正在准备…'))
+          : plan.remaining === 0 ? (ui('Vérifier les fichiers', 'Verify files', 'Verificar archivos', 'Verificar arquivos', '校验文件'))
+          : (plan.resume ? t.resume : plan.repair ? (ui('Réparer', 'Repair', 'Reparar', 'Reparar', '修复')) : t.download) + ' · ' + (plan.resume ? '≈ ' : '') + size(plan.remaining)}
       </button>
       <p className="quiet">{plan.busy || starting ? isMobile
         ? (ui('Garde Masame au premier plan. En cas d’interruption, tu pourras reprendre ici.',
           'Keep Masame in the foreground. If interrupted, resume here.',
           'Mantén Masame en primer plano. Si se interrumpe, podrás continuar aquí.',
-          'Mantenha o Masame em primeiro plano. Se houver uma interrupção, continue por aqui.'))
+          'Mantenha o Masame em primeiro plano. Se houver uma interrupção, continue por aqui.', '请保持 Masame 在前台运行。如遇中断，可在此继续。'))
         : (ui('Tu peux fermer ce volet. Masame continue tant que l’application reste ouverte.',
           'You can close this panel. Setup continues while Masame stays open.',
           'Puedes cerrar este panel. La instalación continúa mientras Masame siga abierto.',
-          'Pode fechar este painel. A instalação continua enquanto o Masame estiver aberto.'))
+          'Pode fechar este painel. A instalação continua enquanto o Masame estiver aberto.', '你可以关闭此面板。只要 Masame 保持打开，准备就会继续。'))
         : (ui('Masame vérifie chaque fichier avant de l’utiliser.',
           'Masame verifies each file before using it.',
           'Masame verifica cada archivo antes de usarlo.',
-          'O Masame verifica cada arquivo antes de usá-lo.'))}</p>
+          'O Masame verifica cada arquivo antes de usá-lo.', 'Masame 在使用前会校验每个文件。'))}</p>
     </>}
   </section>
 }
@@ -163,7 +163,7 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
         setErr(ui('Le fichier installé ne correspond pas au modèle attendu. Répare-le avant de jouer.',
           'The installed file does not match the expected model. Repair it before playing.',
           'El archivo instalado no coincide con el modelo esperado. Repáralo antes de jugar.',
-          'O arquivo instalado não corresponde ao modelo esperado. Repare-o antes de jogar.'))
+          'O arquivo instalado não corresponde ao modelo esperado. Repare-o antes de jogar.', '已安装的文件与预期模型不匹配。请先修复后再对弈。'))
       } else setErr(failureText(failure))
     }
   }
@@ -174,11 +174,12 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
   const act = (cmd: string) => { setErr(null); call(cmd, { name: e.name }).then(onChanged, x => setErr(failureText(x))) }
   const remove = async () => {
     try {
-      const device = isMobile ? (ui('cet appareil', 'this device', 'este dispositivo', 'este dispositivo')) : (ui('cet ordinateur', 'this computer', 'esta computadora', 'este computador'))
+      const device = isMobile ? ui('cet appareil', 'this device', 'este dispositivo', 'este dispositivo', '这台设备') : ui('cet ordinateur', 'this computer', 'esta computadora', 'este computador', '这台电脑')
       if (await askFirst(ui(`Supprimer le modèle « ${label(e)} » de ${device} ?`,
         `Remove the ${label(e)} model from ${device}?`,
         `¿Eliminar el modelo ${label(e)} de ${device}?`,
-        `Remover o modelo ${label(e)} deste dispositivo?`), t.remove)) act('network_delete')
+        `Remover o modelo ${label(e)} deste dispositivo?`,
+        `确定从${device}移除模型「${label(e)}」吗？`), t.remove)) act('network_delete')
     } catch (e) { setErr(failureText(e)) }
   }
   const pct = (n: number, d: number) => Math.floor((100 * n) / Math.max(1, d))
@@ -190,10 +191,10 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
   else if (busy && p?.state === 'downloading') status = t.progress(pct(p.received, p.total), t.mb(p.received), t.mb(p.total))
   else if (busy) status = t.downloadingNow
   else if (check === 'checking') status = t.verifying
-  else if (check === 'valid') status = ui('Intégrité vérifiée', 'Integrity verified', 'Integridad verificada', 'Integridade verificada')
-  else if (damaged) status = ui('À réparer', 'Needs repair', 'Requiere reparación', 'Precisa de reparo')
+  else if (check === 'valid') status = ui('Intégrité vérifiée', 'Integrity verified', 'Integridad verificada', 'Integridade verificada', '完整性已校验')
+  else if (damaged) status = ui('À réparer', 'Needs repair', 'Requiere reparación', 'Precisa de reparo', '需要修复')
   else if (inst?.complete) status = t.installed
-  else if (repairing) status = ui('À réparer', 'Needs repair', 'Requiere reparación', 'Precisa de reparo')
+  else if (repairing) status = ui('À réparer', 'Needs repair', 'Requiere reparación', 'Precisa de reparo', '需要修复')
   else if (inst) status = t.interruptedAt(pct(inst.bytes, e.bytes))
   else status = '' // the size is on the details line
   const message = err ?? (!busy && p?.state === 'error' && p.error ? failureText(p.error) : null)
@@ -227,11 +228,11 @@ function Row({ e, top, nets, p, onChanged, damaged, checkedModel }: Pick<Props, 
               </label>
             )}
             {check === 'invalid' || damaged
-              ? <button className="link accent" onClick={() => act('network_download')}>{ui('Réparer', 'Repair', 'Reparar', 'Reparar')} · {t.mb(e.bytes)}</button>
-              : <button className="link" disabled={check === 'checking'} onClick={verify}>{ui('Vérifier', 'Verify', 'Verificar', 'Verificar')}</button>}
+              ? <button className="link accent" onClick={() => act('network_download')}>{ui('Réparer', 'Repair', 'Reparar', 'Reparar', '修复')} · {t.mb(e.bytes)}</button>
+              : <button className="link" disabled={check === 'checking'} onClick={verify}>{ui('Vérifier', 'Verify', 'Verificar', 'Verificar', '校验')}</button>}
             <button className="link" disabled={check === 'checking'} onClick={remove}>{t.remove}</button>
           </>
-          : <button className="link accent" onClick={() => act('network_download')}>{inst ? (ui('Reprendre ou réparer', 'Resume or repair', 'Reanudar o reparar', 'Retomar ou reparar')) : t.download}</button>}
+          : <button className="link accent" onClick={() => act('network_download')}>{inst ? (ui('Reprendre ou réparer', 'Resume or repair', 'Reanudar o reparar', 'Retomar ou reparar', '继续或修复')) : t.download}</button>}
       </div>
     </div>
   )

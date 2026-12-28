@@ -6,7 +6,7 @@ from xml.etree import ElementTree
 
 import check_mobile_release as check
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 REVIEW = "Masame-Review-Key: age1" + "q" * 58
 
 
@@ -35,7 +35,7 @@ class MobileChecks(unittest.TestCase):
         </manifest>"""
         check.play_manifest(ElementTree.fromstring(doc), VERSION, 187)
         for wrong in (doc.replace(check.APP, check.APP + ".github"), doc.replace("false", "true"),
-                      doc.replace("187", "1002000"), doc.replace("37", "33"), doc.replace(VERSION, "1.1.0")):
+                      doc.replace("187", "1002001"), doc.replace("37", "33"), doc.replace(VERSION, "1.1.0")):
             with self.assertRaises(ValueError):
                 check.play_manifest(ElementTree.fromstring(wrong), VERSION, 187)
 

@@ -19,15 +19,15 @@ export interface Diagram {
   group?: { stones: Vertex[]; liberties: Vertex[] }
 }
 const names = {
-  TR: ['Triangle', 'Triangle', 'Triángulo', 'Triângulo'], CR: ['Cercle', 'Circle', 'Círculo', 'Círculo'],
-  SQ: ['Carré', 'Square', 'Cuadrado', 'Quadrado'], MA: ['Croix', 'Cross', 'Cruz', 'Cruz'],
-  LB: ['Lettre ou nombre', 'Letter or number', 'Letra o número', 'Letra ou número'], AR: ['Flèche', 'Arrow', 'Flecha', 'Seta'],
-  LN: ['Trait', 'Line', 'Línea', 'Linha'], erase: ['Gomme', 'Eraser', 'Borrador', 'Borracha'],
-  SL: ['Point sélectionné', 'Selected point', 'Punto seleccionado', 'Ponto selecionado'],
+  TR: ['Triangle', 'Triangle', 'Triángulo', 'Triângulo', '三角形'], CR: ['Cercle', 'Circle', 'Círculo', 'Círculo', '圆圈'],
+  SQ: ['Carré', 'Square', 'Cuadrado', 'Quadrado', '正方形'], MA: ['Croix', 'Cross', 'Cruz', 'Cruz', '叉号'],
+  LB: ['Lettre ou nombre', 'Letter or number', 'Letra o número', 'Letra ou número', '字母或数字'], AR: ['Flèche', 'Arrow', 'Flecha', 'Seta', '箭头'],
+  LN: ['Trait', 'Line', 'Línea', 'Linha', '线条'], erase: ['Gomme', 'Eraser', 'Borrador', 'Borracha', '橡皮擦'],
+  SL: ['Point sélectionné', 'Selected point', 'Punto seleccionado', 'Ponto selecionado', '选中点'],
 } as const
 export const markName = (tool: Tool) => {
-  const [fr, en, es, pt] = names[tool]
-  return ui(fr, en, es, pt)
+  const [fr, en, es, pt, zh] = names[tool]
+  return ui(fr, en, es, pt, zh)
 }
 
 type Properties = GameNode['data']

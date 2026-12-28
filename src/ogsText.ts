@@ -41,6 +41,16 @@ const copy = {
     done: 'O OGS confirmou o fim da partida. A análise está disponível.',
     refresh: 'Atualizar',
   },
+  zh: {
+    pending: '落子已发送，正在等待 OGS 确认…',
+    syncing: '正在同步棋盘与计时…',
+    unconfirmed: 'OGS 未能确认这手棋，已恢复为服务器局面。',
+    copy: 'OGS 对局副本。确认终局前已暂停辅助功能。',
+    check: '在 OGS 上确认',
+    active: '这盘棋在 OGS 上仍在进行中。',
+    done: 'OGS 已确认终局，现在可以开始复盘分析。',
+    refresh: '刷新',
+  },
 }
 
 export const ogsText = () => copy[lang]

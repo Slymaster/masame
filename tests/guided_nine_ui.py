@@ -57,7 +57,7 @@ def guided_game(browser, lang, mobile):
     lesson.get_by_role("button", name="24", exact=True).click()
     expect(lesson.locator(".guided-feedback")).to_be_visible()
     lesson.get_by_role("button", name="33", exact=True).click()
-    expect(lesson.locator(".guided-score b")).to_have_text(["35", "30.5" if lang == "en" else "30,5"])
+    expect(lesson.locator(".guided-score b")).to_have_text(["35", "30.5" if lang in ("en", "zh") else "30,5"])
     fits(page, ".sheet, .guided-nine, .guided-actions, .guided-score")
     assert board(page) == original
     assert not page.evaluate("""window.__badukMock.calls.some(c =>
@@ -69,7 +69,7 @@ def guided_game(browser, lang, mobile):
     page.wait_for_function("window.__badukState.signMap.length === 9")
     assert not any(any(row) for row in board(page))
     expect(page.locator(".pc.w .nm")).to_have_text({
-        "fr": "Initiation", "en": "Starter", "es": "Iniciación", "pt": "Iniciação",
+        "fr": "Initiation", "en": "Starter", "es": "Iniciación", "pt": "Iniciação", "zh": "入门对手",
     }[lang])
     stone(page, 4, 4, mobile)
     page.wait_for_function("""window.__badukMock.calls.some(c => c.cmd === 'library_checkpoint'
@@ -85,6 +85,6 @@ if __name__ == "__main__":
     with sync_playwright() as p:
         driver = p.webkit if "--webkit" in sys.argv else p.chromium
         with driver.launch() as browser:
-            for language, phone in [("fr", False), ("en", "ios"), ("es", False), ("pt", "android")]:
+            for language, phone in [("fr", False), ("en", "ios"), ("es", False), ("pt", "android"), ("zh", False), ("zh", "android")]:
                 guided_game(browser, language, phone)
                 print(driver.name, language, "guided 9×9 and free play passed", flush=True)

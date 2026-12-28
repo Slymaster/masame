@@ -35,6 +35,7 @@ describe('dictionaries', () => {
     }
     setLang('en'); expect(t.pass).toBe('Pass')
     setLang('fr'); expect(t.pass).toBe('Passer')
+    setLang('zh'); expect(t.pass).toBe('停一手')
   })
 })
 
@@ -58,6 +59,7 @@ describe('language setting', () => {
     expect(storedLang({ lang: 'fr', langChosen: false })).toBe('en')
     expect(storedLang({ lang: 'fr', langChosen: true })).toBe('fr')
     expect(storedLang({ lang: 'en', langChosen: true })).toBe('en')
+    expect(storedLang({ lang: 'zh', langChosen: true })).toBe('zh')
     expect(storedLang({ lang: 'de', langChosen: true })).toBe('en')
   })
 })
