@@ -27,6 +27,7 @@ on:
       - vite.config.*
       - scripts/build-katago.sh
       - scripts/build-katago-ios.sh
+      - scripts/third-party-licenses.mjs
       - scripts/ios/**
       - scripts/check_mobile_release.py
       - scripts/seal_mobile_release.py
@@ -113,6 +114,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Tauri stages the iOS assets before it runs beforeBuildCommand. A fresh
+      # checkout has none of the generated notices at that point.
+      - name: Generate notices before Tauri stages iOS resources
+        run: node scripts/third-party-licenses.mjs
+
       - name: Build an unsigned device IPA
         if: needs.plan.outputs.mode == 'check' || needs.plan.outputs.mode == 'prepare'
         run: |
@@ -173,6 +179,9 @@ jobs:
           [ "$(plist CFBundleIdentifier)" = com.sylvainrey.masame ] || { echo "::error::bundle id $(plist CFBundleIdentifier)"; exit 1; }
           [ "$(plist CFBundleShortVersionString)" = "$VERSION" ] || { echo "::error::short version $(plist CFBundleShortVersionString)"; exit 1; }
           [ "$(plist CFBundleVersion)" = "$BUILD_VERSION" ] || { echo "::error::bundle version $(plist CFBundleVersion)"; exit 1; }
+          for name in LICENSE THIRD_PARTY_NOTICES.md THIRD_PARTY_LICENSES.txt katago/KataGo-LICENSE.txt; do
+            cmp "src-tauri/resources/licenses/$name" "${app[0]}/assets/resources/licenses/$name"
+          done
           codesign --verify --strict --verbose=2 "${app[0]}"
           info=$(codesign -dvv "${app[0]}" 2>&1)
           grep -qxF 'TeamIdentifier=CN9TKA949C' <<< "$info" || { echo "::error::not signed by team CN9TKA949C"; exit 1; }
