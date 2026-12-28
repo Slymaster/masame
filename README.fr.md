@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong><a href="https://github.com/Slymaster/masame/releases/latest">Télécharger Masame</a></strong>
-  &nbsp; · &nbsp; <a href="docs/release-notes/v1.2.1.md#français">Nouveautés de la 1.2</a>
+  &nbsp; · &nbsp; <a href="docs/release-notes/v1.2.2.md#français">Nouveautés de la 1.2</a>
   &nbsp; · &nbsp; <a href="docs/guide.fr.md">Guide du joueur</a>
   &nbsp; · &nbsp; <a href="README.md" lang="en">English</a>
 </p>
@@ -54,7 +54,7 @@ Ouvre le fichier avec <kbd>⌘</kbd> + <kbd>O</kbd> ou <kbd>Ctrl</kbd> + <kbd>O<
 - **Analyser** une partie terminée. Essaie un autre coup avant de consulter la réponse et l’estimation du score de KataGo.
 - **S’entraîner** avec les [Premiers gestes](docs/guide.fr.md#premiers-gestes), puis retrouver des positions de tes parties par répétition espacée.
 
-[Découvrir la 1.2.1](docs/release-notes/v1.2.1.md#français) · Chinois simplifié, partie guidée en 9×9, adversaire hors ligne, coach réglable et bilan interactif.
+[Découvrir la 1.2.2](docs/release-notes/v1.2.2.md#français) · Chinois simplifié, partie guidée en 9×9, adversaire hors ligne, coach réglable et bilan interactif.
 
 ## Le projet
 

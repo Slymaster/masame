@@ -70,6 +70,9 @@ def sources(root, version):
     for name in ("Cargo.toml", "Cargo.lock"):
         require(re.search(r'(?m)^name = "baduk"\nversion = "' + re.escape(version) + '"$', (rust / name).read_text()),
                 name + " package version")
+    # Tauri merges this shared plist into the final bundle, overriding the Xcode list.
+    shared = plistlib.loads((rust / "Info.plist").read_bytes())
+    require(set(shared.get("CFBundleLocalizations", [])) == LANGUAGES, "shared Info.plist languages")
     apple = rust / "gen/apple"
     plist = plistlib.loads((apple / "baduk_iOS/Info.plist").read_bytes())
     spec = (apple / "project.yml").read_text()

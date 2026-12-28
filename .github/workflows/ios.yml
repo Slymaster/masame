@@ -10,6 +10,7 @@ on:
     paths: &ios-paths
       - .github/workflows/ios.yml
       - src-tauri/gen/apple/**
+      - src-tauri/Info.plist
       - src-tauri/tauri.conf.json
       - src-tauri/tauri.ios.conf.json
       - src-tauri/build.rs

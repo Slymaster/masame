@@ -6,11 +6,25 @@ from xml.etree import ElementTree
 
 import check_mobile_release as check
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 REVIEW = "Masame-Review-Key: age1" + "q" * 58
 
 
 class MobileChecks(unittest.TestCase):
+    def test_shared_apple_localizations(self):
+        import plistlib
+        from unittest.mock import patch
+
+        def without_chinese(path):
+            if path == check.ROOT / "src-tauri/Info.plist":
+                return plistlib.dumps({"CFBundleLocalizations": ["en", "fr", "es", "pt-BR"]})
+            return read_bytes(path)
+
+        read_bytes = Path.read_bytes
+        with patch.object(Path, "read_bytes", without_chinese):
+            with self.assertRaisesRegex(ValueError, "shared Info.plist languages"):
+                check.sources(check.ROOT, check.version_of(check.ROOT))
+
     def test_both_channels(self):
         for platform in ("ios", "android"):
             ref = f"refs/tags/{platform}-v{VERSION}"
@@ -35,7 +49,7 @@ class MobileChecks(unittest.TestCase):
         </manifest>"""
         check.play_manifest(ElementTree.fromstring(doc), VERSION, 187)
         for wrong in (doc.replace(check.APP, check.APP + ".github"), doc.replace("false", "true"),
-                      doc.replace("187", "1002001"), doc.replace("37", "33"), doc.replace(VERSION, "1.1.0")):
+                      doc.replace("187", "1002002"), doc.replace("37", "33"), doc.replace(VERSION, "1.1.0")):
             with self.assertRaises(ValueError):
                 check.play_manifest(ElementTree.fromstring(wrong), VERSION, 187)
 

@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong><a href="https://github.com/Slymaster/masame/releases/latest">Download Masame</a></strong>
-  &nbsp; · &nbsp; <a href="docs/release-notes/v1.2.1.md">What’s new in 1.2</a>
+  &nbsp; · &nbsp; <a href="docs/release-notes/v1.2.2.md">What’s new in 1.2</a>
   &nbsp; · &nbsp; <a href="docs/guide.md">Player’s guide</a>
   &nbsp; · &nbsp; <a href="README.fr.md" lang="fr">Français</a>
 </p>
@@ -54,7 +54,7 @@ Open the file with <kbd>⌘</kbd> + <kbd>O</kbd> or <kbd>Ctrl</kbd> + <kbd>O</kb
 - **Analyze** a finished game. Try a different move before looking at KataGo’s reply and score estimate.
 - **Practice** with [First steps](docs/guide.md#first-steps), then revisit positions from your games with spaced repetition.
 
-[Explore version 1.2.1](docs/release-notes/v1.2.1.md#english) · Simplified Chinese, guided 9×9 games, an offline opponent, adjustable coaching and interactive recaps.
+[Explore version 1.2.2](docs/release-notes/v1.2.2.md#english) · Simplified Chinese, guided 9×9 games, an offline opponent, adjustable coaching and interactive recaps.
 
 ## Project
 
