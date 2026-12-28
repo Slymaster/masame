@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { t } from '../i18n'
 import { Icon } from '../Icon'
 import type { DeckRow } from '../LearnSheet'
@@ -39,7 +39,7 @@ function availability(d: DeckRow) {
   return d.hasHistory === false ? c.fromGames : c.ready
 }
 
-export function Activities({ decks, blocked, shelf }: { decks: DeckRow[]; blocked: boolean; shelf: RefObject<HTMLElement | null> }) {
+export function Activities({ decks, blocked, shelf, offline }: { offline?: ReactNode; decks: DeckRow[]; blocked: boolean; shelf: RefObject<HTMLElement | null> }) {
   const c = t.learnHome
   const row = (d: DeckRow) => {
     const caption = availability(d)
@@ -55,10 +55,13 @@ export function Activities({ decks, blocked, shelf }: { decks: DeckRow[]; blocke
     </li>
   }
   const personal = (d: DeckRow) => d.key === 'exercises' || d.key === 'tsumego'
+  const collection = decks.filter(d => !personal(d))
   return <section className="decks activity-list" ref={shelf} aria-label={c.library}>
     <div className="lab"><span>{c.library}</span></div>
     {blocked && <p className="say">{t.learnBlocked}</p>}
-    <ul className="collection">{decks.filter(d => !personal(d)).map(row)}</ul>
+    <ul className="collection">{(offline ? collection.slice(0, 2) : collection).map(row)}</ul>
+    {offline}
+    {offline && <ul className="collection">{collection.slice(2).map(row)}</ul>}
     <div className="lab"><span>{c.personal}</span></div>
     <ul>{decks.filter(personal).map(row)}</ul>
   </section>

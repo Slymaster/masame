@@ -1,4 +1,4 @@
-# Masame 1.0 sur ordinateur
+# Masame 1.2 · Guide du joueur
 
 [Masame](../README.fr.md) · [Télécharger](https://github.com/Slymaster/masame/releases/latest) · [English](guide.md)
 
@@ -6,7 +6,7 @@
 
 ## Installation
 
-Choisis le fichier adapté à ton ordinateur dans les pièces jointes de la [dernière version publiée](https://github.com/Slymaster/masame/releases/latest), sous **Assets**. Vérifie le numéro de version. Ce guide décrit l’interface de Masame 1.0 sur ordinateur. Les archives du code source, les signatures `.sig` et les paquets de mise à jour `.app.tar.gz` ont d’autres usages.
+Choisis le fichier adapté à ton ordinateur dans les pièces jointes de la [dernière version publiée](https://github.com/Slymaster/masame/releases/latest), sous **Assets**. Vérifie le numéro de version. Ce guide décrit l’interface de Masame 1.2 · Guide du joueur. Les archives du code source, les signatures `.sig` et les paquets de mise à jour `.app.tar.gz` ont d’autres usages.
 
 ### macOS
 
@@ -37,9 +37,17 @@ Sauvegarde les parties importantes avant de changer de version. Dans la 1.0, ouv
 
 ## Premiers gestes
 
-Ouvre **S’entraîner → Premiers gestes**. Pose une pierre noire en D4. Les quatre intersections vides numérotées sont ses libertés. Découvre ensuite la capture, la fuite, le ko et le comptage avant d’essayer une partie guidée sur 9×9. Tu peux revenir aux leçons précédentes sans modifier tes résultats.
+Ouvre **Apprendre → Premiers gestes**. Pose une pierre noire en D4. Les quatre intersections vides numérotées sont ses libertés. Découvre ensuite la capture, la fuite, le ko et le comptage avant d’essayer une partie guidée sur 9×9. Tu peux revenir aux leçons précédentes sans modifier tes résultats.
 
 Dans la [version 1.1](release-notes/v1.1.0.md#français), choisis **Apprendre → Première capture**. Tu joues Noir sur un petit goban 5×5. Blanc répond à chaque coup. Pour gagner, ferme la dernière liberté d’une pierre ou d’un groupe adverse. **Voir un indice** marque une intersection et t’explique pourquoi y jouer. **Annuler** te ramène avant ton dernier coup, même après une défaite.
+
+Dans **Apprendre → Aujourd’hui**, ouvre **Partie guidée 9×9**. Pars d’un goban vide et vérifie le score après deux passes. Pour choisir librement chaque coup, lance **Jeu libre · Initiation** depuis **Jouer** ou **Apprendre**. L’adversaire local joue sans modèle, sans pendule et sans classement. Au comptage, touche un groupe pour corriger son statut. Tu peux reprendre le jeu avant de valider.
+
+Le **Coach** peut signaler une menace avant ton coup, te proposer de rejouer après ton essai ou attendre le bilan. Tu peux le désactiver à tout moment. Les changements de niveau proposés d’après tes exercices demandent ton accord.
+
+Après la partie, ouvre **Bilan interactif**. Choisis une couleur et rejoue la séquence qui précède un moment clé. Essaie une défense sur le goban et regarde les libertés du groupe. Le retour à la partie conserve les coups et les variantes d’origine. Un groupe en danger peut être un sacrifice volontaire. L’analyse stratégique reste disponible avec KataGo.
+
+Retrouve les positions à travailler dans **Apprendre → Aujourd’hui**. Tu peux aussi relire les cartes KataGo enregistrées sans changer leurs échéances. Sur téléphone, **Mes parties** combine recherche par titre, favoris, taille et état. La frise permet de rejoindre une phase et, si une estimation existe, de suivre son évolution au doigt.
 
 Dans **Jouer**, sélectionne **Deux joueurs** ou **IA** puis les règles. Le comptage japonais additionne territoire et prisonniers. Les comptages chinois et AGA additionnent territoire et pierres vivantes. **Auto** rétablit le komi proposé. Les réglages s’appliquent à ta prochaine partie locale.
 
@@ -129,6 +137,8 @@ Masame suspend l’assistance pendant le jeu en ligne et sur les copies identifi
 ## Sauvegardes
 
 **Réglages → Moteur et profil → Profil et sauvegardes** exporte les parties, analyses, exercices, progrès, brouillon et préférences. L’archive `.masame` est **en clair**. Garde-la en lieu sûr. Elle exclut les identifiants et les modèles. La limite actuelle est de 128 Mio.
+
+Lors du premier démarrage de la 1.2 sur un profil 1.1, Masame tente d’en conserver une copie indépendante, **Avant la 1.2**. Si la sauvegarde échoue, exporte ton profil avant de continuer. Pour revenir à la 1.1, conserve ton export 1.1 ou la copie antérieure. La 1.1 refuse les archives contenant les données du coach. Les progrès réalisés après la copie restent propres à la 1.2.
 
 Ouvre une sauvegarde de confiance pour la comparer à ton profil avant de confirmer. Repère les parties absentes de l’archive et enregistre les coups en attente en SGF. Échap annule l’opération. **Profil précédent** permet de revenir en arrière. Garde une copie indépendante hors de l’application.
 

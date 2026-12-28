@@ -51,7 +51,8 @@ export function exerciseOf(game: Game, m: Moment, now: number): Exercise {
   }
 }
 /** The position before the mistake: reviewing the same game twice adds nothing. */
-export const keyOf = (x: Exercise) => hash64(`${x.size}|${x.komi}|${x.b}|${x.w}|${x.sign}|${x.moves}${rulesKey(x.rules)}`)
+export type Position = Pick<Exercise, 'size' | 'komi' | 'rules' | 'b' | 'w' | 'sign' | 'moves'>
+export const keyOf = (x: Position) => hash64(`${x.size}|${x.komi}|${x.b}|${x.w}|${x.sign}|${x.moves}${rulesKey(x.rules)}`)
 /** The mistake's move number. */
 export const mv = (x: Exercise) => x.n ?? x.moves.length / 2 + 1
 
@@ -63,7 +64,7 @@ export function historyAt(g: Game, at: number) {
     || (moves.length && moves.at(-1)!.sign === g.branch(at).toPlay)) return undefined
   return { b: codes(g.info.setup.black), w: codes(g.info.setup.white), moves: real(moves) }
 }
-export function positionOf(x: Exercise): Game {
+export function positionOf(x: Position & Pick<Exercise, 'history'>): Game {
   const h = x.history ?? x
   const moves = lineOf(h.moves), firstSign = (moves.length % 2 ? -x.sign : x.sign) as Sign
   return Game.fromRecord({ size: x.size, komi: x.komi, rules: x.rules, setup: { black: lineOf(h.b) as Vertex[], white: lineOf(h.w) as Vertex[] }, firstSign },
@@ -161,7 +162,7 @@ export const emptyDeck = (): Deck => ({ v: 1, items: {}, cards: {}, day: today()
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 /** Codes on an n×n board, 'tt' (pass) aside. */
-const fits = (s: unknown, n: number) => typeof s === 'string' && /^([a-t]{2})*$/.test(s) && lineOf(s).every(v => !v || (v[0] < n && v[1] < n))
+export const fits = (s: unknown, n: number) => typeof s === 'string' && /^([a-t]{2})*$/.test(s) && lineOf(s).every(v => !v || (v[0] < n && v[1] < n))
 export const isItem = (x: unknown) => obj(x) && num(x.t) && num(x.komi) && num(x.loss) && num(x.best) && typeof x.vs === 'string' && (x.rules === undefined || typeof x.rules === 'string')
   && Number.isInteger(x.size) && (x.size as number) >= 2 && (x.size as number) <= 19 && (x.sign === 1 || x.sign === -1)
   && ['b', 'w', 'moves', 'better', 'punish', 'played'].every(k => fits(x[k], x.size as number)) && (x.played as string).length === 2

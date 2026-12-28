@@ -1,9 +1,6 @@
-# Android build (arm64 App Bundle). Pushes and pull requests touching the Android build get an unsigned AAB and nothing
-# else. On an android-vX.Y.Z tag push the same unsigned AAB goes to a second job, the only one holding secrets (the
-# `play` environment, restricted to android-v* tags): it signs the bundle with the upload key and sends it to Google
-# Play's internal testing track. That job runs no project code, so neither the keystore nor the Play service account
-# is ever visible to the build's npm, cargo or Gradle code.
-# Actions are pinned to commit SHAs (tag in the comment), as in build.yml. docs/mobile-release.md has the owner's setup.
+# Build on branches and PRs. Only the exact android-vX.Y.Z tag on a non-review commit
+# can enter the Play upload job. android-vX.Y.Z-prepareN stops after isolated signing
+# and encryption for local review. The signing job has no repository checkout or OIDC grant.
 name: Android
 
 on:
@@ -29,9 +26,12 @@ on:
       - tsconfig*.json
       - vite.config.*
       - scripts/build-katago-android.sh
+      - scripts/check_mobile_release.py
+      - scripts/test_check_mobile_release.py
+      - scripts/release_review.py
   pull_request:
     paths: *android-paths
-  workflow_dispatch: # runs only once this file is on the default branch; on a tag ref it is a release
+  workflow_dispatch: # the same strict tag checks apply
 
 permissions:
   contents: read
@@ -42,15 +42,22 @@ concurrency:
 
 env:
   NDK_VERSION: 27.2.12479018 # = scripts/build-katago-android.sh
-  RELEASE: ${{ startsWith(github.ref, 'refs/tags/android-v') }}
 
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      mode: ${{ steps.channel.outputs.mode }}
+      version: ${{ steps.channel.outputs.version }}
+      recipient: ${{ steps.channel.outputs.recipient }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - run: python3 -B scripts/test_check_mobile_release.py
+      - id: channel
+        run: python3 -B scripts/check_mobile_release.py --channel android
 
       # The image has the Android SDK (ANDROID_HOME) and JDK 17; its default NDK may be another version.
       - name: Set up Java 17 and the NDK
@@ -86,15 +93,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Check the tag matches the app version
-        if: env.RELEASE == 'true'
-        run: |
-          version=$(jq -r .version src-tauri/tauri.conf.json)
-          if [ "${GITHUB_REF_NAME#android-v}" != "$version" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match tauri.conf.json version $version"
-            exit 1
-          fi
-
       # Play refuses a versionCode it has already seen: the run number only grows (dry runs use some, harmlessly).
       - name: Build the App Bundle (unsigned)
         run: |
@@ -105,27 +103,16 @@ jobs:
         run: |
           aabs=(src-tauri/gen/android/app/build/outputs/bundle/*Release/*.aab)
           [ ${#aabs[@]} -eq 1 ] && [ -f "${aabs[0]}" ] || { echo "::error::expected one release AAB, found: ${aabs[*]}"; exit 1; }
-          files=$(unzip -Z1 "${aabs[0]}")
-          for lib in base/lib/arm64-v8a/libkatago.so base/lib/arm64-v8a/libbaduk_lib.so; do
-            grep -qxF "$lib" <<< "$files" || { echo "::error::$lib is missing from the AAB"; exit 1; }
-          done
-          if grep -E '^base/lib/' <<< "$files" | grep -v '^base/lib/arm64-v8a/'; then
-            echo "::error::the AAB has native libraries for other ABIs"; exit 1
-          fi
-          # Play rejects native libraries whose LOAD segments are not 16 KB-aligned.
-          libs="$RUNNER_TEMP/aab-libs" && unzip -q -o "${aabs[0]}" 'base/lib/arm64-v8a/*.so' -d "$libs"
-          for so in "$libs"/base/lib/arm64-v8a/*.so; do
-            aligns=$(readelf -lW "$so" | awk '$1=="LOAD"{print $NF}')
-            [ -n "$aligns" ] || { echo "::error::$(basename "$so") has no LOAD segments"; exit 1; }
-            for a in $aligns; do
-              (( a >= 0x4000 )) || { echo "::error::$(basename "$so") has a LOAD segment aligned to $a, not 16 KB"; exit 1; }
-            done
-            echo "$(basename "$so"): LOAD alignments $(echo $aligns)"
-          done
+          # Read the actual Play package, SDKs and run number, and check both 16 KiB-aligned ARM64 binaries.
+          export BUNDLETOOL_JAR="$RUNNER_TEMP/bundletool.jar"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 120 \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$BUNDLETOOL_JAR"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $BUNDLETOOL_JAR" | sha256sum -c -
+          python3 -B scripts/check_mobile_release.py --aab "${aabs[0]}" --code "$GITHUB_RUN_NUMBER"
           mkdir -p "$RUNNER_TEMP/aab" && cp "${aabs[0]}" "$RUNNER_TEMP/aab/masame.aab"
 
       - name: Keep the unsigned App Bundle for signing (tags only)
-        if: env.RELEASE == 'true'
+        if: steps.channel.outputs.mode == 'release' || steps.channel.outputs.mode == 'prepare'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: masame-android-unsigned
@@ -133,20 +120,22 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Separate job so the signing key and the Play credentials never meet the build's code.
-  release:
+  sign:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/android-v')
+    if: needs.build.outputs.mode == 'release' || needs.build.outputs.mode == 'prepare'
     runs-on: ubuntu-24.04
     environment: play
     permissions:
       contents: read
-      id-token: write # GitHub OIDC token, exchanged for Play credentials (no service account key exists)
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: masame-android-unsigned
           path: aab
+
+      - name: Install the encryption tool for preparation only
+        if: needs.build.outputs.mode == 'prepare'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age
 
       # Play accepts an App Bundle signed with jarsigner (what Gradle does too). The keystore exists only during this
       # step; a PKCS12 keystore (keytool's default) has one password for the store and the key.
@@ -171,17 +160,50 @@ jobs:
           if ! grep -qx 'jar verified.' <<< "$verify" || grep -q 'unsigned entries' <<< "$verify"; then
             echo "::error::the signed App Bundle does not verify: $verify"; exit 1
           fi
-          # Public: compare with the upload certificate in Play Console > Test and release > App integrity.
-          keytool -list -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" \
-            | grep -i 'SHA-256'
+          # Match the public upload certificate on the previously verified 1.1 Play bundle.
+          cert=$(keytool -J-Duser.language=en -printcert -jarfile aab/masame.aab | awk '/SHA256:/{print $2}' | tr -d ':' | tr A-F a-f)
+          [ "$cert" = 156af458929a405fb55821866bb8b8cacea56b0e32908e22a45b50f16d5a7782 ] || { echo "::error::unexpected Play upload certificate"; exit 1; }
 
-      # Also kept as an artifact: Play only creates an app from a bundle uploaded by hand (see docs/mobile-release.md).
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Encrypt the signed bundle for the local reviewer
+        if: needs.build.outputs.mode == 'prepare'
+        env:
+          REVIEW_RECIPIENT: ${{ needs.build.outputs.recipient }}
+        run: |
+          test -n "$REVIEW_RECIPIENT"
+          age -r "$REVIEW_RECIPIENT" -o aab/masame.aab.age aab/masame.aab
+          [ "$(head -n 1 aab/masame.aab.age)" = age-encryption.org/v1 ] || exit 1
+
+      - name: Keep only ciphertext for a preparation tag
+        if: needs.build.outputs.mode == 'prepare'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: masame-android-review
+          path: aab/masame.aab.age
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Pass the signed bundle to the store job on an exact store tag only
+        if: needs.build.outputs.mode == 'release' && github.ref == format('refs/tags/android-v{0}', needs.build.outputs.version)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: masame-android
           path: aab/masame.aab
           if-no-files-found: error
           retention-days: 7
+
+  release:
+    needs: [build, sign]
+    if: needs.build.outputs.mode == 'release' && github.ref == format('refs/tags/android-v{0}', needs.build.outputs.version)
+    runs-on: ubuntu-24.04
+    environment: play
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: masame-android
+          path: aab
 
       # Workload Identity Federation: Google trusts only this repo's `play` environment and hands back short-lived
       # credentials for the upload service account. The organization forbids service account keys.

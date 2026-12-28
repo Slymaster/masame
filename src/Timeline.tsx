@@ -1,5 +1,5 @@
 import { ui } from './i18n/ui'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CatIcon } from './CatIcon'
 import { CATS, type Cat } from './classify'
 import { CAT_COLORS } from './cats'
@@ -9,6 +9,8 @@ import { t } from './i18n'
 import { Icon } from './Icon'
 import { controlFraction } from './workspace/pointer'
 import { RecordNotes } from './workspace/RecordNotes'
+import { phaseStops } from './touch/phases'
+import './touch/replay.css'
 
 /**
  * History of the shown line: autoplay, steps, the range with its forks (and a reviewed game's notable moves, `ticks`: a
@@ -18,13 +20,15 @@ export interface Plot { graphic: ReactNode; valueText: string; name: string; act
 export interface TimelineProps {
   plot?: Plot
   readNotes?: boolean
+  phases?: boolean
   g: Game; floor: number; go: (i: number) => void; auto: boolean; toggleAuto: () => void; live: boolean; relocate: (f: (g: Game) => void) => void
   ticks?: { at: number; cat: Cat; label: string }[]
 }
-export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks, readNotes, plot }: TimelineProps) {
+export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks, readNotes, plot, phases }: TimelineProps) {
   const fork = g.fork, comment = g.nodes[g.cursor].data.C?.[0]
   return <>
     <MoveTrack g={g} floor={floor} go={go} auto={auto} toggleAuto={toggleAuto} live={live} ticks={ticks} plot={plot} />
+    {phases && <PhaseNav g={g} go={go} />}
     {(fork || !g.onMain) && (
       <p className="vars">
         {fork && <button className="link" onClick={() => relocate(x => x.switchVariation(1))} title="↑ ↓">{t.variation(fork.k, fork.n)}</button>}
@@ -33,6 +37,21 @@ export function Timeline({ g, floor, go, auto, toggleAuto, live, relocate, ticks
     )}
     {readNotes ? <RecordNotes game={g} go={go} /> : comment && <p className="cmt">{comment}</p>}
   </>
+}
+
+/** A phase shortcut is useful with or without estimates. Never infer a turning point here. */
+export function PhaseNav({ g, go }: Pick<TimelineProps, 'g' | 'go'>) {
+  const starts = useMemo(() => phaseStops(g.moves, g.info.size), [g.moves, g.info.size])
+  if (!starts.length) return null
+  const label = ui('Début de chaque phase', 'Start of each phase', 'Inicio de cada fase', 'Início de cada fase')
+  return <div className="phase-nav" role="group" aria-label={label}>
+    <span>{label}</span>
+    {starts.map(({ phase, at, move }) => <button key={phase} type="button" onClick={() => go(at)}
+      aria-current={g.cursor === at || undefined}>
+      <span>{t.reviewCourse.phases[phase]}</span>
+      <b>{t.move(move)}</b>
+    </button>)}
+  </div>
 }
 
 export function MoveTrack({ g, floor = 0, go, auto, toggleAuto, live, ticks, label = t.history, plot }: {

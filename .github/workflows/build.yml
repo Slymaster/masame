@@ -246,6 +246,12 @@ jobs:
           bsdtar -xOf "$tmp/data.tar" '*usr/bin/masame' > "$tmp/deb"
           echo "Reading the executable from $(basename "$rpm_file")"
           bsdtar -xOf "$rpm_file" '*usr/bin/masame' > "$tmp/rpm"
+          # Inspect both production packages, even on tags where the disposable update test is skipped.
+          for archive in "$tmp/data.tar" "$rpm_file"; do
+            for resource in katago/analysis.cfg licenses/THIRD_PARTY_LICENSES.txt katago-linux/{opencl,eigenavx2}/katago; do
+              bsdtar -xOf "$archive" "*usr/lib/Masame/resources/$resource" | cmp - "src-tauri/resources/$resource"
+            done
+          done
           python3 -I - "$tmp" <<'PY'
           from pathlib import Path
           import re, sys
@@ -294,16 +300,16 @@ jobs:
           [ ${#appimages[@]} -eq 1 ] || { echo "::error::expected one AppImage, found ${#appimages[@]}"; exit 1; }
           scripts/linux-appimage-libraries.sh "${appimages[0]}" src-tauri/target/release/bundle/appimage/linux-appimage-libraries.txt
 
-      # Only in a disposable PR job, after all checks on the real bundles. Never upload the test binaries.
+      # Only in disposable PR or release-branch jobs, after all checks on the real bundles. Never upload the test binaries.
       - name: Install a signed AppImage update through the Linux UI and verify restart
-        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        if: runner.os == 'Linux' && (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/codex/masame-v'))
         timeout-minutes: 15
         run: |
           sudo apt-get install -y --no-install-recommends xvfb xauth dbus imagemagick
           xvfb-run --auto-servernum --server-args="-screen 0 1280x860x24" \
             dbus-run-session -- python3 -B scripts/test_appimage_update.py
       - name: Save the AppImage transfer screen
-        if: runner.os == 'Linux' && github.event_name == 'pull_request' && !cancelled()
+        if: runner.os == 'Linux' && (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/codex/masame-v')) && !cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: appimage-update-screen

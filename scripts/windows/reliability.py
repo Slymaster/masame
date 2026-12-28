@@ -204,13 +204,25 @@ def install(installer, destination):
     return exe
 
 
+def check_x64(exe):
+    # The NSIS bootstrapper itself can be 32-bit. Inspect the installed payload.
+    with exe.open("rb") as binary:
+        header = binary.read(64)
+        if len(header) != 64 or header[:2] != b"MZ":
+            raise AssertionError(f"Invalid executable: {exe}")
+        binary.seek(int.from_bytes(header[60:64], "little"))
+        if binary.read(6) != b"PE\0\0\x64\x86":
+            raise AssertionError(f"Expected an AMD64 executable: {exe}")
+
+
 def check_resources(destination):
+    check_x64(destination / "masame.exe")
     resources = destination / "resources"
     assert (resources / "katago/analysis.cfg").is_file()
     assert (resources / "licenses/THIRD_PARTY_LICENSES.txt").is_file()
     for variant in ("opencl", "eigenavx2"):
         folder = resources / "katago-win" / variant
-        assert (folder / "katago.exe").is_file(), folder
+        check_x64(folder / "katago.exe")
         assert list(folder.glob("*.dll")), f"Bundled runtime DLLs missing: {folder}"
 
 
@@ -386,12 +398,14 @@ def smoke(installer, temp, evidence):
         with Browser(exe, driver, evidence, "production") as app:
             app.interactive(json.loads((ROOT / "src-tauri/tauri.conf.json").read_text())["version"])
             app.js("localStorage.setItem('masame-ci-persist','survives-reinstall')")
+            check_installed_initiation(app, True)
         sentinel = data / "models/retention.bin"
         sentinel.parent.mkdir(parents=True, exist_ok=True)
         sentinel.write_bytes(b"retain downloaded data")
         exe = install(installer, destination)
         with Browser(exe, driver, evidence, "reinstall") as app:
             app.interactive(expected_marker="survives-reinstall")
+            check_installed_initiation(app, False)
         assert sentinel.read_bytes() == b"retain downloaded data"
         failure_cases(exe, driver, data, evidence)
     finally:
@@ -563,6 +577,18 @@ def restart_diagnostics(exe, data, evidence):
     report = {"processes": processes, "windows": windows, "installed_executable_sha256": digest(exe)}
     (evidence / "restart-diagnostics.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     copy_logs(data, evidence, "restart-diagnostic")
+
+
+def check_installed_initiation(app, before):
+    check = (ROOT / "scripts/check-installed-initiation.js").read_text(encoding="utf-8")
+    result = app.command("POST", "/execute/async", {
+        "script": check + """
+            const done = arguments[arguments.length - 1]
+            verifyInstalledInitiation(arguments[0]).then(() => done('ok'), err => done(err.message || 'Failed IPC'))
+        """,
+        "args": [before],
+    })
+    assert result == "ok", result
 
 
 def check_annotated_study(app, before):

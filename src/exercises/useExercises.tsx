@@ -1,3 +1,4 @@
+import { enrich, loadCoach, type Progress } from '../coach/progress'
 import { ui } from '../i18n/ui'
 // The exercises trainer: your reviews' key moments, practised like the joseki; it borrows the board and the card while open.
 // KataGo grades each answer (through App's ask, which queues it behind any other query).
@@ -159,7 +160,8 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
   const close = () => setOpen(false)
   const add = (game: Game, moments: Moment[], leads: (number | undefined)[], me: Sign | 0) => {
     const id = library.idOf(game), date = id ? library.get()?.find(e => e.id === id)?.date : undefined // when it was played, for the monthly letter
-    setStore(s => s.readOnly ? s : { ...s, p: addReview(s.p, game, moments, leads, me, Date.now(), date) })
+    const coach = loadCoach(), now = Date.now()
+    setStore(s => s.readOnly ? s : { ...s, p: enrich(addReview(s.p, game, moments, leads, me, now, date), coach) })
   }
   /** New cards from elsewhere (the tsumego miner), known keys untouched. */
   const addItems = (xs: Record<string, Exercise>) =>
@@ -172,6 +174,7 @@ export function useExercises({ view, open, setOpen, blocked, canAnalyze, ask, se
     return [items.some(x => x.kind !== 'ld'), items.some(x => x.kind === 'ld')]
   }, [store.p.items])
   const none = {
+    syncCoach: (progress: Progress) => setStore(s => s.readOnly ? s : { ...s, p: enrich(s.p, progress) }),
     hasFind, hasLife,
     open, toggle, close, play: () => false, board: null, note: null, links: [] as Link[], body: null, acts: null, keys: null, info: null as { size: number; komi: number } | null, add, addItems, has, today,
     deck: store.p, counts: counts(store.p, now, 'find'), tsCounts: counts(store.p, now, 'ld'), games: store.p.games,

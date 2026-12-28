@@ -1,4 +1,4 @@
-# Masame 1.0 on desktop
+# Masame 1.2 · Player’s guide
 
 [Masame](../README.md) · [Download](https://github.com/Slymaster/masame/releases/latest) · [Français](guide.fr.md)
 
@@ -37,9 +37,17 @@ Save important records before upgrading. In 1.0 open **Settings → General → 
 
 ## First steps
 
-Open **Practice → First steps**. Place a black stone on D4. The four numbered empty intersections are its liberties. Continue through capture, escape, ko and counting, then try a guided 9×9 game. You can revisit an earlier lesson without changing your recorded results.
+Open **Learn → First steps**. Place a black stone on D4. The four numbered empty intersections are its liberties. Continue through capture, escape, ko and counting, then try a guided 9×9 game. You can revisit an earlier lesson without changing your recorded results.
 
 In the [1.1 release](release-notes/v1.1.0.md#english), choose **Learn → First capture**. Play Black on a small 5×5 board. White replies automatically. To win, fill the last liberty of an opposing stone or group. **Show a hint** marks a point and explains why to play there. **Undo** takes you back to before your previous move, even after a loss.
+
+In **Learn → Today**, choose **Guided 9×9 game** to go from an empty board to counting after two passes. Choose **Free play · Starter** from **Play** or **Learn** to make your own decisions. This opponent runs locally without a model, a clock or a rank. Tap groups to correct their status during counting. You can resume play before confirming the score.
+
+The **Coach** can flag danger before a move, offer a retry after you try or wait until the game ends. You can turn it off. Suggestions based on practice results only take effect if you accept them.
+
+Open **Interactive recap** after a game. Choose a side, replay the moves before a decision and try a defence on the board. Check the group’s liberties and return to the original record with its variations intact. A threatened group might be an intentional sacrifice. KataGo can provide a strategic assessment.
+
+Revisit due positions in **Learn → Today**. Reading saved KataGo cards leaves their schedules unchanged. On phones, **My games** combines title search, favourites, size and status. Use the timeline to jump to a phase or explore the lead graph when estimates are available.
 
 In **Play**, choose a local opponent and the rules. Japanese scoring adds prisoners to territory. Chinese and AGA scoring add living stones to territory. **Auto** restores the suggested komi. Changes apply to the next local game.
 
@@ -129,6 +137,8 @@ Masame suspends engine assistance during online play and on copies it recognizes
 ## Backups
 
 **Settings → Engine and profile → Profile and backups** exports your games, analyses, exercises, progress, study draft and preferences. The `.masame` archive is **unencrypted**. Keep it private. Sign-ins and model files are excluded. The current size limit is 128 MiB.
+
+When opening a 1.1 profile for the first time, 1.2 tries to keep an independent **Before 1.2** backup. If this fails, export your profile before continuing. Keep your original 1.1 export or the earlier copy for a rollback. Version 1.1 rejects archives containing coach data. Restoring the earlier backup leaves out later progress.
 
 Open a trusted backup to compare it with your profile before confirming. Check for games missing from the archive. Save pending moves as SGF first. Escape cancels. **Previous profile** lets you undo a restore. Keep a separate backup outside the app.
 

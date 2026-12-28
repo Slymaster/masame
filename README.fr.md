@@ -7,12 +7,12 @@
 
 <p align="center">
   <strong><a href="https://github.com/Slymaster/masame/releases/latest">Télécharger Masame</a></strong>
-  &nbsp; · &nbsp; <a href="docs/release-notes/v1.1.0.md#français">Nouveautés de la 1.1</a>
+  &nbsp; · &nbsp; <a href="docs/release-notes/v1.2.0.md#français">Nouveautés de la 1.2</a>
   &nbsp; · &nbsp; <a href="docs/guide.fr.md">Guide du joueur</a>
   &nbsp; · &nbsp; <a href="README.md" lang="en">English</a>
 </p>
 
-**Masame est un jeu de go libre et gratuit pour macOS, Windows, Linux, iPhone et Android.** Joue à deux, étudie un SGF ou découvre les règles sur un 9×9 hors ligne. Télécharge un modèle pour revoir tes parties avec [KataGo](https://github.com/lightvector/KataGo) sur ton ordinateur. Aucun compte Masame à créer.
+**Masame est un jeu de go libre et gratuit pour macOS, Windows, Linux, iPhone et Android.** Apprends les règles, joue une partie complète sur 9×9 contre un adversaire local et revois les moments clés hors ligne. Télécharge un modèle pour revoir tes parties avec [KataGo](https://github.com/lightvector/KataGo) sur ton ordinateur. Aucun compte Masame à créer.
 
 | Ton appareil | Fichier à choisir dans [la dernière version](https://github.com/Slymaster/masame/releases/latest) |
 | --- | --- |
@@ -54,7 +54,7 @@ Ouvre le fichier avec <kbd>⌘</kbd> + <kbd>O</kbd> ou <kbd>Ctrl</kbd> + <kbd>O<
 - **Analyser** une partie terminée. Essaie un autre coup avant de consulter la réponse et l’estimation du score de KataGo.
 - **S’entraîner** avec les [Premiers gestes](docs/guide.fr.md#premiers-gestes), puis retrouver des positions de tes parties par répétition espacée.
 
-[Découvrir la 1.1](docs/release-notes/v1.1.0.md#français) · Première capture sur 5×5, règles locales et interface en quatre langues.
+[Découvrir la 1.2](docs/release-notes/v1.2.0.md#français) · Partie guidée en 9×9, adversaire hors ligne, coach réglable et bilan interactif.
 
 ## Le projet
 

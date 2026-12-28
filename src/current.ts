@@ -17,7 +17,7 @@ import { reviewKey } from './exercises/deck'
 import { loadSgf, resignResult, saveSgf } from './sgf'
 
 /** The AI of a local game. ritual: the daily 9×9 (never moves the AI level); era, mentor: a Master of an era, the mentor on. */
-export interface Bot { sign: Sign; rank: string; ritual?: true; era?: number; mentor?: true; endgamePractice?: true }
+export interface Bot { sign: Sign; rank: string; initiation?: true; ritual?: true; era?: number; mentor?: true; endgamePractice?: true }
 /** What a write reads: the shown game, its AI, its clock, the player's level (the rank on the player's side). */
 export interface Shown { game: Game; bot: Bot | null; clock: LocalClock | null; myRank: string }
 
@@ -41,6 +41,7 @@ export function resumable(e: Entry): { bot: Bot | null } | null {
 function libraryBot(e: Entry): Bot | null {
   if (e.source !== 'ai' || !e.me) return null
   const sign = -e.me as Sign
+  if (e.initiation && e.size === 9) return { sign, rank: '', initiation: true }
   return { sign, rank: clampRank((sign === 1 ? e.black : e.white).rank), ...e.era !== undefined && { era: e.era }, ...e.mentor && { mentor: true }, ...e.endgamePractice && { endgamePractice: true } }
 }
 
@@ -48,7 +49,7 @@ function libraryBot(e: Entry): Bot | null {
 export function resignedOpponent(game: Game, bot: Bot | null, entry?: Entry): Bot | null {
   if (!game.info.result || !game.onMain || game.cursor !== game.moves.length || game.ended) return null
   const opponent = bot ?? (entry?.result === game.info.result ? libraryBot(entry) : null)
-  if (!opponent || opponent.endgamePractice || game.toPlay !== opponent.sign || game.info.result !== resignResult(-opponent.sign as Sign)) return null
+  if (!opponent || opponent.initiation || opponent.endgamePractice || game.toPlay !== opponent.sign || game.info.result !== resignResult(-opponent.sign as Sign)) return null
   return opponent
 }
 
@@ -69,10 +70,11 @@ const lineOf = (g: Game) => {
 
 /** What to write for a local game: its SGF, its entry (over the stored one: other fields stay), current.json (null once decided). */
 export function snapshot(id: string, { game, bot, clock, myRank }: Shown, now: number, prev?: Entry) {
-  const side = (s: Sign) => ({ name: s === 1 ? game.info.playerBlack : game.info.playerWhite, rank: bot ? (s === bot.sign ? bot.rank : prev?.[s === 1 ? 'black' : 'white']?.rank || myRank) : '' })
+  const side = (s: Sign) => ({ name: s === 1 ? game.info.playerBlack : game.info.playerWhite, rank: bot && !bot.initiation ? (s === bot.sign ? bot.rank : prev?.[s === 1 ? 'black' : 'white']?.rank || myRank) : '' })
   const entry: Entry = { ...prev, ...library.entryOf(game, {
     id, source: bot ? 'ai' : 'two', me: bot ? -bot.sign as Sign : 0, date: dates.get(game) || now, black: side(1), white: side(-1),
     result: game.info.result, ...bot?.era !== undefined && { era: bot.era }, ...bot?.mentor && { mentor: prev?.mentor ?? { stops: 0 } },
+    ...bot?.initiation && { initiation: true },
     ...bot?.endgamePractice && { endgamePractice: true },
   }) }
   const current: Current | null = game.info.result ? null : {
@@ -151,6 +153,8 @@ export function restore(c: Current, sgf: string | Game): { game: Game; bot: Bot 
   }
   game.goTo(Number.isInteger(c.cursor) ? c.cursor : game.moves.length)
   const b = c.bot
+  if (b?.initiation === true && game.info.size === 9 && (b.sign === 1 || b.sign === -1))
+    return { game, clock: null, bot: { sign: b.sign, rank: '', initiation: true } }
   return {
     game, clock: isClock(c.clock) ? { ...c.clock, turn: null } : null,
     bot: b && (b.sign === 1 || b.sign === -1) ? { sign: b.sign, rank: clampRank(b.rank), ...b.ritual && { ritual: true as const },
@@ -256,5 +260,5 @@ export async function noteRank(id: string | undefined | Promise<string | undefin
   const live = library.guard(k)
   if (!k || !valid()) return
   const entry = (await library.load()).find(e => e.id === k)
-  if (entry && !entry.mentor && !entry.endgamePractice && live() && valid()) await library.patch(k, { rankRead: r })
+  if (entry && !entry.mentor && !entry.initiation && !entry.endgamePractice && live() && valid()) await library.patch(k, { rankRead: r })
 }

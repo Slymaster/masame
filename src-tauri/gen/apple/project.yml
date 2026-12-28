@@ -50,8 +50,10 @@ targets:
         UIRequiredDeviceCapabilities: [arm64, metal]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        CFBundleShortVersionString: 1.1.0
-        CFBundleVersion: "1.1.0"
+        CFBundleLocalizations: [en, fr, es, pt-BR]
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleShortVersionString: 1.2.0
+        CFBundleVersion: "1.2.0"
     entitlements:
       path: baduk_iOS/baduk_iOS.entitlements
     scheme:

@@ -5,12 +5,12 @@ import sys
 
 from playwright.sync_api import expect, sync_playwright
 
-from interface_ui import board, finish, fits, launch
+from interface_ui import board, book_entry, finish, fits, launch
 
 
-def start(browser, width=393, height=852, lang="fr", mode="2d", **kwargs):
+def start(browser, width=393, height=852, lang="fr", mode="2d", network=False, **kwargs):
     platform = "ios" if browser.browser_type.name == "webkit" else "android"
-    page, errors = launch(browser, mobile=platform, lang=lang, mode=mode, network=False, **kwargs)
+    page, errors = launch(browser, mobile=platform, lang=lang, mode=mode, network=network, **kwargs)
     page.set_default_timeout(15000)
     page.set_viewport_size({"width": width, "height": height})
     top, bottom = (20, 0) if width <= 330 else (59, 34)
@@ -190,6 +190,14 @@ def fallback(browser):
     assert page.evaluate("JSON.parse(localStorage.getItem('baduk.settings')).renderer === '3d'")
     page.locator(".sheet .close").tap()
     assert board(page) == untouched
+    # The workshop and the game may size the canvas differently. Wait for
+    # the resize observer before calculating coordinates for the two taps.
+    page.wait_for_function("""() => {
+      const canvas=document.querySelector(".mobile:not(.preview) canvas[data-r='2d']")
+      if (!canvas) return false
+      const r=canvas.parentElement.getBoundingClientRect()
+      return canvas.clientWidth===Math.max(200,Math.floor(Math.min(r.width,r.height)))
+    }""")
     tap_point(page, 4, 4)
     page.wait_for_function("window.__badukState.signMap[4][4]===1")
     finish(page, errors)
@@ -401,12 +409,164 @@ def compare(browser):
     finish(page, errors)
 
 
+def phone_library(browser):
+    # The only matching game is beyond the first fifty records.
+    resume = {"id": "again", "cursor": 2, "line": [], "bot": None, "handicap": 0, "clock": None}
+    rows = [book_entry(f"game{i}", size=13, result="W+R") for i in range(51)] + [
+        book_entry("draw", source="two", title="Étude du kō", result="0", favorite=True),
+        book_entry("again", source="two", title="Étude du kō · samedi", resume=resume),
+        book_entry("intro", source="ai", me=1, initiation=True, favorite=True),
+    ]
+    page, errors = start(browser, 320, 568, lang="en", record=None, strict=True, commands={
+        "library_list": {"ok": rows}, "library_read": {"ok": "(;SZ[9];B[aa];W[bb];B[cc])"},
+        "library_write": [{"err": {"code": "library_io"}}, {"ok": None}], "library_checkpoint": {"ok": None}})
+    page.locator(".doors button").nth(2).tap()
+    records = page.locator(".lib-row")
+    expect(records).to_have_count(50)
+    page.add_style_tag(content=":root{font-size:21px!important}")
+    query = page.get_by_role("searchbox", name="Search by opponent or title")
+    query.fill("starter")
+    expect(records).to_contain_text("Starter")
+    query.fill("etude du ko")
+    expect(records).to_have_count(2)
+    page.get_by_role("radio", name="Two players").tap()
+    page.get_by_role("combobox", name="Board size").select_option("9")
+    status = page.get_by_role("combobox", name="Game status")
+    status.select_option("finished")
+    expect(records).to_contain_text("Draw")
+    status.select_option("unfinished")
+    expect(records).to_contain_text("Resume game")
+    mark = page.locator(".lib-favorite")
+    mark.tap()
+    expect(page.locator(".lib-panel [role=alert]")).to_be_visible()
+    expect(mark).to_have_attribute("aria-pressed", "false")
+    mark.tap()
+    expect(mark).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Favorites", exact=True).tap()
+    expect(records).to_have_count(1)
+    expect(records).to_contain_text("samedi")
+    fits(page, ".sheet, .lib-panel, .lib-options, .lib-item, .lib-row")
+    assert page.locator(".lib-favorite, .lib-delete, .lib-options > *, .lib-panel .seg button").evaluate_all(
+        "els => els.every(el=>el.offsetWidth >= 44 && el.offsetHeight >= 44)")
+    query.fill("nowhere")
+    expect(records).to_have_count(0)
+    page.get_by_role("button", name="Reset filters").tap()
+    expect(records).to_have_count(50)
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='library_read')")
+    query.fill("samedi")
+    expect(mark).to_have_attribute("aria-pressed", "true")
+    records.tap()
+    expect(page.locator(".sheet")).to_have_count(0)
+    expect(page.locator(".tl input[type=range]")).to_have_value("2")
+    stones = board(page)
+    assert stones[0][0] == 1 and stones[1][1] == -1 and stones[2][2] == 0
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+
+
+def phone_replay(browser):
+    # At move 12 the game switches phase. At 20 the estimate changes most.
+    coords = ("ee cf dg cd gd dc cg gf fg he gg hd gc hg hh hc gb ih be bd eb db gh hb ha fe ed ge "
+              "if ec fd bf bg ag df de ah af fb bh").split()
+    source = "(;SZ[9]KM[7.5]RU[Chinese]" + "".join(
+        (";C[Observation]" if i == 11 else "") + f";{'BW'[i % 2]}[{p}]" for i, p in enumerate(coords)) + ";AB[aa])"
+    page, errors = start(browser, 320, 568, record=source, strict=True)
+    original = board(page)
+    track = page.locator(".tl input[type=range]")
+    phases = page.locator(".phase-nav button")
+    expect(phases).to_have_count(3)
+    expect(page.locator(".lead-graph, .course-peaks")).to_have_count(0)
+    phases.nth(1).tap()
+    expect(track).to_have_value("13")
+    assert board(page)[3][7] == -1
+    phases.last.tap()
+    expect(track).to_have_value("36")
+    expect(track).to_have_attribute("max", "42")
+    track.press("End")
+    assert board(page) == original
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze')")
+    finish(page, errors)
+    page, errors = start(browser, 320, 568, strict=True)
+    expect(page.locator(".phase-nav button")).to_have_count(1)
+    finish(page, errors)
+
+    leads = [-1] * 20 + [5] * 21
+    replies = [{"ok": {"rootInfo": {"winrate": .5, "scoreLead": x, "visits": 100},
+                       "moveInfos": [{"move": "J1", "order": 0, "pv": ["J1", "C1"]}]}}
+               for x in leads + [-1, 5]]
+    page, errors = start(browser, 320, 568, record=source, network=True, strict=True, commands={
+        "library_read": {"ok": source}, "library_write": {"ok": None}, "library_sidecar_write": {"ok": None},
+        "library_sidecar_read": {"ok": None}, "engine_analyze": replies})
+    original = board(page)
+    page.get_by_role("button", name="Revoir la partie", exact=True).last.tap()
+    course = page.locator(".review-course")
+    track = course.get_by_role("slider", name="Avance estimée au fil des coups")
+    expect(track).to_have_count(1)
+    expect(course.locator(".lead-numbers")).to_have_text("Sans estimation")
+    expect(course.locator(".lead-dot")).to_have_count(0)
+    course.locator(".phase-nav button").nth(1).tap()
+    expect(track).to_have_value("13")
+    course.locator(".course-peaks button").filter(has_text="Milieu").tap()
+    expect(track).to_have_value("21")
+    expect(course.locator(".lead-numbers")).to_contain_text("Noir +5")
+    # A touch on the actual graph changes the cursor without placing a stone.
+    track.scroll_into_view_if_needed()
+    box = track.bounding_box()
+    track.tap(position={"x": box["width"] * .25, "y": box["height"] * .45})
+    assert 9 <= int(track.input_value()) <= 12
+    box = track.bounding_box()
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + box["width"] * .25, y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * .75, y, steps=6)
+    page.mouse.up()
+    assert 30 <= int(track.input_value()) <= 33
+    expect(track).to_have_attribute("max", "42")
+    expect(page.locator(".board-wrap canvas")).to_be_in_viewport(ratio=.99)
+    page.add_style_tag(content=":root{font-size:21px!important}")
+    fits(page, ".card, .body, .review-course, .lead-title, .tl, .phase-nav, .course-peaks, .course-lessons")
+    track.press("End")
+    assert board(page) == original
+    finish(page, errors)
+
+
+def phone_saved_estimates(browser):
+    # Read an older partial analysis without installing a model. No trace or
+    # change in advantage may be inferred across the two missing samples.
+    source = "(;SZ[9]RU[Japanese]RE[B+R];B[ee];W[cf];B[dg];W[cd];B[gd];W[dc])"
+    rows = [book_entry("saved", result="B+R", title="Recorded", review={"moments": 0})]
+    page, errors = start(browser, 320, 568, lang="en", record=None, strict=True, commands={
+        "library_list": {"ok": rows}, "library_read": {"ok": source},
+        "library_sidecar_read": {"ok": {"leads": [1, 1, None, -5, None, 2, 2], "moments": []}}})
+    page.locator(".doors button").nth(2).tap()
+    page.locator(".lib-row").tap()
+    page.locator(".coach-recap").tap()
+    replay = page.locator(".touch-replay")
+    track = replay.get_by_role("slider", name="Estimated lead by move")
+    expect(track).to_have_count(1)
+    expect(replay.locator(".lead-sample")).to_have_count(1)
+    expect(replay.locator(".course-peaks")).to_have_count(0)
+    line = replay.locator(".lead-graph path").last.get_attribute("d")
+    assert line.count("M") == 3 and line.count("L") == 2
+    expect(replay.locator(".phase-nav button")).to_have_count(1)
+    replay.locator(".phase-nav button").tap()
+    expect(track).to_have_value("1")
+    track.press("ArrowRight")
+    expect(track).to_have_value("2")
+    expect(replay.locator(".lead-dot")).to_have_count(0)
+    track.press("ArrowRight")
+    expect(replay.locator(".lead-numbers")).to_contain_text("White +5")
+    expect(page.locator(".board-wrap canvas")).to_be_in_viewport(ratio=.99)
+    assert not page.evaluate("window.__badukMock.calls.some(c=>c.cmd==='engine_analyze' || c.cmd==='network_download')")
+    finish(page, errors)
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         engine = p.webkit if "--webkit" in sys.argv else p.chromium
         args = [] if engine == p.webkit else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
         with engine.launch(args=args) as browser:
-            for journey in [lessons, guided_game, phone_models, compare, fallback, context_loss, workshop]:
+            for journey in [lessons, guided_game, phone_models, phone_library, phone_replay, phone_saved_estimates, compare, fallback, context_loss, workshop]:
                 if "--only" in sys.argv and journey.__name__ != sys.argv[sys.argv.index("--only") + 1]:
                     continue
                 journey(browser)

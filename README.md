@@ -7,12 +7,12 @@
 
 <p align="center">
   <strong><a href="https://github.com/Slymaster/masame/releases/latest">Download Masame</a></strong>
-  &nbsp; · &nbsp; <a href="docs/release-notes/v1.1.0.md">What’s new in 1.1</a>
+  &nbsp; · &nbsp; <a href="docs/release-notes/v1.2.0.md">What’s new in 1.2</a>
   &nbsp; · &nbsp; <a href="docs/guide.md">Player’s guide</a>
   &nbsp; · &nbsp; <a href="README.fr.md" lang="fr">Français</a>
 </p>
 
-**Masame is a free, open-source Go board for macOS, Windows, Linux, iPhone and Android.** Play a friend, study an SGF or try a 9×9 lesson offline. Download a model to review your own games with [KataGo](https://github.com/lightvector/KataGo) on your computer. No Masame account required.
+**Masame is a free, open-source Go board for macOS, Windows, Linux, iPhone and Android.** Learn the rules, play a full 9×9 game against a local opponent and replay turning points offline. Download a model to review your own games with [KataGo](https://github.com/lightvector/KataGo) on your computer. No Masame account required.
 
 | Your device | File to choose in [the latest release](https://github.com/Slymaster/masame/releases/latest) |
 | --- | --- |
@@ -54,7 +54,7 @@ Open the file with <kbd>⌘</kbd> + <kbd>O</kbd> or <kbd>Ctrl</kbd> + <kbd>O</kb
 - **Analyze** a finished game. Try a different move before looking at KataGo’s reply and score estimate.
 - **Practice** with [First steps](docs/guide.md#first-steps), then revisit positions from your games with spaced repetition.
 
-[Explore version 1.1](docs/release-notes/v1.1.0.md#english) · First capture on 5×5, local rules and four interface languages.
+[Explore version 1.2](docs/release-notes/v1.2.0.md#english) · Guided 9×9 games, an offline opponent, adjustable coaching and interactive recaps.
 
 ## Project
 

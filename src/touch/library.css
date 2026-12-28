@@ -1,0 +1,36 @@
+/* Keep all refinements together. The game, its bookmark and its deletion
+   confirmation are three separate targets, including on a 320 px screen. */
+.mobile ~ .sheet-back .lib-panel { min-width: 0; container-type: inline-size }
+.mobile ~ .sheet-back .lib-panel .lib-summary {
+  min-height: 44px; margin-block: -10px 4px; letter-spacing: .08em;
+}
+.mobile ~ .sheet-back .lib-summary button { margin: 0; min-height: 44px }
+.mobile ~ .sheet-back .lib-panel .seg {
+  display: grid; grid-template-columns: 1.2fr minmax(44px, .8fr) 1.65fr 1.5fr; border-radius: 14px;
+}
+.mobile ~ .sheet-back .lib-panel .seg button {
+  min-width: 0; min-height: 44px; padding: 5px 2px; white-space: normal;
+  font-size: max(13px, .82rem); line-height: 1.28; overflow-wrap: anywhere;
+}
+.mobile ~ .sheet-back .lib-panel .ogs-input { min-height: 44px; font-size: max(16px, 1rem) }
+.mobile ~ .sheet-back .lib-options {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.mobile ~ .sheet-back .lib-options :is(select, button) {
+  min-height: 44px; min-width: 0; max-width: 100%; padding-inline: 3px; font-size: max(16px, 1rem);
+}
+.mobile ~ .sheet-back .lib-options button { flex: 0 0 44px }
+.mobile ~ .sheet-back .lib-options select { height: max(44px, 2.25rem); text-overflow: ellipsis; flex: 1 1 5.2rem }
+.mobile ~ .sheet-back .lib-options select:last-child { flex: 2 1 8.5rem }
+@container (max-width: 17rem) {
+  .mobile ~ .sheet-back .lib-panel .seg { grid-template-columns: 1fr 1fr }
+}
+.mobile ~ .sheet-back .lib-item { flex-wrap: nowrap }
+.mobile ~ .sheet-back .lib-row { overflow-wrap: anywhere; padding-inline: 0; margin: 0 4px 0 0 }
+.mobile ~ .sheet-back .lib-row [data-resume] { color: var(--accent) }
+.mobile ~ .sheet-back .lib-panel :is(.lib-favorite, .lib-delete) { width: 44px; min-height: 44px }
+.mobile ~ .sheet-back .lib-panel :is(.lib-favorite, .lib-options) svg { width: 21px; height: 21px }
+.mobile ~ .sheet-back .lib-panel .lib-delete svg { width: 18px; height: 18px }
+.mobile ~ .sheet-back .lib-panel .lib-who .who { white-space: normal }
+.mobile ~ .sheet-back .lib-panel .lib-title + .lib-top .who { font-size: max(13px, .82rem) }
+.mobile ~ .sheet-back .lib-panel :is(.lib-res, .lib-sub) { font-size: max(13px, .82rem) }

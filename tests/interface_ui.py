@@ -1498,8 +1498,10 @@ def switch_preview(browser):
     page, errors = launch(browser, network=False, mobile=True, commands={"library_list": {"ok": rows}})
     page.locator(".doors button").nth(2).tap()
     expect(page.locator(".lib-row")).to_have_count(2)
-    expect(page.locator(".lib-peek, .lib-title, .record-notes")).to_have_count(0)
-    expect(page.get_by_role("searchbox", name="Search an opponent")).to_be_visible()
+    expect(page.locator(".lib-peek, .record-notes")).to_have_count(0)
+    expect(page.locator(".lib-row .lib-title")).to_have_text("Go")
+    page.get_by_role("searchbox", name="Search by opponent or title").fill("go")
+    expect(page.locator(".lib-row")).to_have_count(1)
     finish(page, errors)
 
 
@@ -2433,8 +2435,12 @@ def review_course(browser, mode="2d"):
             **data, "library_sidecar_read": {"ok": cached}, "engine_analyze": replies[-4:]})
         page.get_by_role("button", name="Review the game", exact=True).last.click()
         if mobile:
+            track = page.get_by_role("slider", name="Estimated lead by move")
+            expect(track).to_have_count(1)
+            page.locator(".phase-nav button").nth(1).tap()
+            expect(track).to_have_value("13")
+            page.locator(".course-breakdown summary").tap()
             expect(page.locator(".rv-report")).to_be_visible()
-            expect(page.locator(".review-course")).to_have_count(0)
         else:
             expect(page.get_by_role("slider", name="Estimated lead by move")).to_have_count(1)
             expect(page.locator(".course-lessons button")).to_have_count(2)

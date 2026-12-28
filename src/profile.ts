@@ -1,3 +1,4 @@
+import { validCoach } from './coach/progress'
 import { ui } from './i18n/ui'
 import { isLang } from './i18n'
 // A portable profile deliberately excludes OGS identity, session credentials,
@@ -14,7 +15,7 @@ import { restore } from './workspace/document'
 
 export type Stores = Record<string, string>
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
-export interface Backups { previous: boolean; daily: boolean }
+export interface Backups { beforeCoach?: boolean; previous: boolean; daily: boolean }
 interface Totals { games: number; reviews: number }
 export interface Preview {
   digest: string; created: number; games: string[]; reviews: number; stores: Stores
@@ -26,13 +27,13 @@ export interface ProfileComparison {
   current?: ProfileCounts & { missing: number }
 }
 interface Pending { stores: Stores; previous: Stores }
-export type ProfileSource = 'file' | 'daily' | 'previous'
+export type ProfileSource = 'file' | 'daily' | 'previous' | 'beforeCoach'
 
 export const PORTABLE = [
   'baduk.settings', 'masame.exercises', 'masame.rank', 'masame.today', 'masame.counting', 'masame.tsumego',
   'masame.classics', 'masame.journal', 'masame.joseki', 'masame.fuseki', 'masame.stones', 'masame.reviewQueue',
   'masame.firstLesson.joseki', 'masame.firstLesson.fuseki', 'masame.learn.tab', 'masame.workspace',
-  'masame.practicePlan', 'masame.firstSteps', 'masame.studyDraft', 'masame.studio',
+  'masame.coach', 'masame.practicePlan', 'masame.firstSteps', 'masame.studyDraft', 'masame.studio',
 ]
 const settings = new Set(('lang opponent ogsSpeed color myRank aiRank autoAdjust botResign delay territory renderer camera light sunMinute hemisphere highContrast ' +
   'decor stones ambientSound depthOfField opponentHand goban wood langChosen panelHidden coords autoUpdate updateChecked autoplay ' +
@@ -93,6 +94,7 @@ export function checkStores(stores: Stores) {
     } else {
       if (!record(v) || v.v !== 1) invalid()
       switch (k) {
+        case 'masame.coach': if (!validCoach(v)) invalid(); break
         case 'masame.exercises': if (!record(v.items) || !Array.isArray(v.games)) invalid()
           // falls through
         case 'masame.joseki': case 'masame.fuseki':
@@ -188,6 +190,17 @@ export async function prepareProfile() {
     root.replaceChildren(msg, button)
     document.documentElement.dataset.ready = ''
     return new Promise<never>(() => {})
+  }
+  // An old installation has no version marker. Take the independent copy before
+  // React writes even a single default. The marker describes this installation,
+  // never travels with a restored profile and is not a portable preference.
+  try {
+    if (!localStorage.getItem('masame.installed.1.2')) {
+      await call('profile_before_coach', { stores: portableStores() })
+      localStorage.setItem('masame.installed.1.2', '1')
+    }
+  } catch (e) {
+    if (!(import.meta.env.DEV && (e as { code?: string })?.code === 'unmocked')) warnSave('backup')
   }
   // A daily local safety copy, off the critical first-paint path. Never enumerate
   // localStorage or send the profile to a remote service.

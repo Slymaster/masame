@@ -12,6 +12,7 @@ pub const MAX_ARCHIVE: u64 = 128 * 1024 * 1024;
 const MAX_STORES: u64 = 16 * 1024 * 1024;
 const FORMAT: &str = "masame-profile";
 const PREVIOUS: &str = "profile-previous.masame";
+const BEFORE_COACH: &str = "profile-before-1.2.masame";
 const AUTOMATIC: &str = "profile-daily.masame";
 const SWAP: &str = ".profile-swap";
 const DONE: &str = ".profile-complete";
@@ -19,7 +20,7 @@ const STORE_KEYS: &[&str] = &[
     "baduk.settings", "masame.exercises", "masame.rank", "masame.today", "masame.counting",
     "masame.tsumego", "masame.classics", "masame.journal", "masame.joseki", "masame.fuseki",
     "masame.stones", "masame.reviewQueue", "masame.firstLesson.joseki", "masame.firstLesson.fuseki",
-    "masame.learn.tab", "masame.workspace", "masame.practicePlan", "masame.firstSteps", "masame.studyDraft", "masame.studio",
+    "masame.learn.tab", "masame.workspace", "masame.practicePlan", "masame.firstSteps", "masame.studyDraft", "masame.studio", "masame.coach",
 ];
 
 fn invalid() -> Failure { Failure::new("profile_invalid") }
@@ -48,6 +49,10 @@ fn validate_stores(stores: &Stores) -> Res<()> {
         match k.as_str() {
             "masame.firstLesson.joseki" | "masame.firstLesson.fuseki" => require(s == "1")?,
             "masame.firstSteps" => require(v.is_u64())?,
+            "masame.coach" => require(v["v"] == 1
+                && matches!(v["mode"].as_str(), Some("beginner" | "intermediate" | "advanced" | "off"))
+                && v["positions"].as_array().is_some_and(|a| a.len() <= 100)
+                && v["attempts"].as_array().is_some_and(|a| a.len() <= 40))?,
             "masame.reviewQueue" => require(v.is_array())?,
             "masame.journal" if v.is_array() => {},
             "baduk.settings" | "masame.workspace" | "masame.practicePlan" | "masame.studyDraft" | "masame.studio" => require(v.is_object())?,
@@ -151,7 +156,7 @@ impl Archive {
     }
     pub fn id(&self) -> &str { &self.sha256 }
     pub fn read_backup(base: &Path, source: &str) -> Res<Self> {
-        let name = match source { "previous" => PREVIOUS, "daily" => AUTOMATIC, _ => return Err(invalid()) };
+        let name = match source { "beforeCoach" => BEFORE_COACH, "previous" => PREVIOUS, "daily" => AUTOMATIC, _ => return Err(invalid()) };
         let bytes = get(&base.join(name), MAX_ARCHIVE)?.ok_or_else(|| Failure::new("profile_missing"))?;
         Self::decode(&bytes)
     }
@@ -208,7 +213,7 @@ pub fn export_to(base: &Path, target: &Path, bytes: &[u8]) -> Res<()> {
 }
 
 pub fn available(base: &Path) -> Value {
-    json!({"previous":base.join(PREVIOUS).is_file(),"daily":base.join(AUTOMATIC).is_file()})
+    json!({"beforeCoach":base.join(BEFORE_COACH).is_file(),"previous":base.join(PREVIOUS).is_file(),"daily":base.join(AUTOMATIC).is_file()})
 }
 
 impl Library {
@@ -240,6 +245,17 @@ impl Library {
     pub fn archive(&self, base: &Path, stores: Stores, network: Option<String>) -> Res<Archive> {
         let _guard = self.lock();
         snapshot_locked(base, stores, network)
+    }
+
+    // This archive is independent of both the daily rotation and the restore journal.
+    pub fn before_coach(&self, base: &Path, stores: Stores, network: Option<String>) -> Res<()> {
+        let _guard = self.lock();
+        if base.join(BEFORE_COACH).try_exists().map_err(io)? || stores.contains_key("masame.coach") {
+            return Ok(());
+        }
+        let a = snapshot_locked(base, stores, network)?;
+        if a.stores.is_empty() && a.files.len() == 1 && parse(&a.files[INDEX])?["entries"] == json!([]) { return Ok(()) }
+        put(base, BEFORE_COACH, &a.encode()?)
     }
 
     pub fn daily(&self, base: &Path, stores: Stores, network: Option<String>) -> Res<()> {
@@ -493,6 +509,24 @@ mod tests {
         fs::create_dir(&folder).unwrap();
         assert!(export_to(&d.0, &folder, &bytes).is_err());
         assert_eq!(fs::read_dir(&out.0).unwrap().count(), 2);
+    }
+    #[test]
+    fn unmodified_legacy_copy_survives_coaching_and_restore() {
+        let d = sandbox("before-coach");
+        let lib = Library::default();
+        game(&lib, &d.0, "ai-before");
+        lib.before_coach(&d.0, stores("20k"), None).unwrap();
+        lib.before_coach(&d.0, stores("9k"), None).unwrap();
+        let mut after = stores("8k");
+        after.insert("masame.coach".into(), json!({"v":1,"mode":"off","positions":[],"attempts":[],"quiet":0}).to_string());
+        lib.daily(&d.0, after.clone(), None).unwrap();
+        let prior = Archive::read_backup(&d.0, "beforeCoach").unwrap();
+        assert_eq!(prior.stores, stores("20k"));
+        assert_eq!(Archive::read_backup(&d.0, "daily").unwrap().stores, after);
+        lib.stage(&d.0, &prior, after.clone(), None).unwrap();
+        lib.finish_profile(&d.0, true).unwrap();
+        assert_eq!(Archive::read_backup(&d.0, "previous").unwrap().stores, after);
+        assert_eq!(Archive::read_backup(&d.0, "beforeCoach").unwrap().stores, stores("20k"));
     }
     #[test]
     fn single_writer_and_once_a_day_snapshot() {

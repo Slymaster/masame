@@ -29,6 +29,7 @@ addEventListener('DOMContentLoaded', async () => {
   } else if (current !== before || localStorage.getItem(marker)) return
 
   await verifyInstalledStudy(current === before)
+  await verifyInstalledInitiation(current === before)
   settingsButton.click()
   ;(await button('Check for updates')).click()
   if (current === after) return

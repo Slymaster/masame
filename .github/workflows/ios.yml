@@ -1,7 +1,6 @@
-# iPhone build. On an ios-vX.Y.Z tag push only: a signed App Store build (Xcode's cloud signing through the App Store
-# Connect API key) uploaded to TestFlight, with the secrets of the `testflight` environment (restricted to ios-v* tags).
-# Otherwise (pushes and pull requests touching the iOS build): the same build without signing, upload or secrets.
-# Actions are pinned to commit SHAs (tag in the comment), as in build.yml. docs/mobile-release.md has the owner's setup.
+# Only the exact ios-vX.Y.Z store tag on a non-review commit can upload to TestFlight.
+# ios-vX.Y.Z-prepareN exports two encrypted artifacts for local review, with no submission.
+# Branch and PR builds use no credentials and export nothing.
 name: iOS
 
 on:
@@ -29,9 +28,13 @@ on:
       - scripts/build-katago.sh
       - scripts/build-katago-ios.sh
       - scripts/ios/**
+      - scripts/check_mobile_release.py
+      - scripts/seal_mobile_release.py
+      - scripts/test_check_mobile_release.py
+      - scripts/release_review.py
   pull_request:
     paths: *ios-paths
-  workflow_dispatch: # runs only once this file is on the default branch; on a tag ref it is a release
+  workflow_dispatch: # the same strict tag checks apply
 
 permissions:
   contents: read
@@ -41,12 +44,26 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      mode: ${{ steps.channel.outputs.mode }}
+      version: ${{ steps.channel.outputs.version }}
+      recipient: ${{ steps.channel.outputs.recipient }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -B scripts/test_check_mobile_release.py
+      - id: channel
+        run: python3 -B scripts/check_mobile_release.py --channel ios
+
   build:
+    needs: plan
     runs-on: macos-26
-    # The App Store Connect API key lives in this environment; no environment (empty name) for other refs.
-    environment: ${{ startsWith(github.ref, 'refs/tags/ios-v') && 'testflight' || '' }}
+    environment: ${{ (needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prepare') && 'testflight' || '' }}
     env:
-      RELEASE: ${{ startsWith(github.ref, 'refs/tags/ios-v') }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,26 +113,37 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Check the tag matches the app version
-        if: env.RELEASE == 'true'
+      - name: Build an unsigned device IPA
+        if: needs.plan.outputs.mode == 'check' || needs.plan.outputs.mode == 'prepare'
         run: |
-          version=$(jq -r .version src-tauri/tauri.conf.json)
-          if [ "${GITHUB_REF_NAME#ios-v}" != "$version" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match tauri.conf.json version $version"
-            exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          pnpm tauri ios build --ci --no-sign --target aarch64
+          ipas=(src-tauri/gen/apple/build/arm64/*.ipa)
+          [ ${#ipas[@]} -eq 1 ] && [ -f "${ipas[0]}" ] || exit 1
+          mv "${ipas[0]}" "$RUNNER_TEMP/Masame.ipa"
+          python3 -B scripts/check_mobile_release.py --ipa "$RUNNER_TEMP/Masame.ipa"
 
-      - name: Build without signing
-        if: env.RELEASE != 'true'
-        run: pnpm tauri ios build --ci --no-sign
+      - name: Encrypt the developer IPA before any signing step
+        if: needs.plan.outputs.mode == 'prepare'
+        env:
+          PACKAGE_NAME: Masame.ipa
+          REVIEW_RECIPIENT: ${{ needs.plan.outputs.recipient }}
+        run: python3 -B scripts/seal_mobile_release.py
+
+      - name: Keep only the encrypted developer IPA
+        if: needs.plan.outputs.mode == 'prepare'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: masame-ios-developer-review
+          path: ${{ runner.temp }}/Masame.ipa.age
+          if-no-files-found: error
+          retention-days: 7
 
       # Tauri archives, then has Xcode export and sign it for the App Store with a cloud-managed distribution certificate
       # and an App Store profile it creates through the API key: nothing to keep in the repository or the keychain.
       # CFBundleVersion is major.minor.<run number>: Tauri appends --build-number to bundleVersion, and the App Store
       # takes at most three integers. The API key file exists only during this step.
       - name: Build and sign for the App Store (tags only)
-        if: env.RELEASE == 'true'
+        if: needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prepare'
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
@@ -130,12 +158,12 @@ jobs:
           unset APPLE_API_KEY_P8
           IFS=. read -r major minor _ <<< "$VERSION"
           echo "BUILD_VERSION=$major.$minor.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          pnpm tauri ios build --ci --export-method app-store-connect --build-number "$GITHUB_RUN_NUMBER" \
+          pnpm tauri ios build --ci --target aarch64 --export-method app-store-connect --build-number "$GITHUB_RUN_NUMBER" \
             --config "{\"bundle\":{\"iOS\":{\"bundleVersion\":\"$major.$minor\"}}}"
 
       # No secrets here: the IPA is this app, at this version, signed for the App Store by this team.
       - name: Check the IPA (tags only)
-        if: env.RELEASE == 'true'
+        if: needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prepare'
         run: |
           ipas=(src-tauri/gen/apple/build/arm64/*.ipa)
           [ ${#ipas[@]} -eq 1 ] && [ -f "${ipas[0]}" ] || { echo "::error::expected one IPA, found: ${ipas[*]}"; exit 1; }
@@ -151,9 +179,26 @@ jobs:
           grep -q '^Authority=Apple Distribution: ' <<< "$info" || { echo "::error::not signed for distribution"; exit 1; }
           echo "IPA=${ipas[0]}" >> "$GITHUB_ENV"
 
-      # Through the App Store Connect API (not altool, which can attach a build to the wrong app).
-      - name: Upload to TestFlight (tags only)
-        if: env.RELEASE == 'true'
+      - name: Encrypt the signed export for the local reviewer
+        if: needs.plan.outputs.mode == 'prepare'
+        env:
+          PACKAGE_NAME: Masame-Distribution.ipa
+          REVIEW_RECIPIENT: ${{ needs.plan.outputs.recipient }}
+        run: |
+          mv "$IPA" "$RUNNER_TEMP/$PACKAGE_NAME"
+          python3 -B scripts/seal_mobile_release.py
+
+      - name: Keep only the encrypted distribution IPA
+        if: needs.plan.outputs.mode == 'prepare'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: masame-ios-distribution-review
+          path: ${{ runner.temp }}/Masame-Distribution.ipa.age
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload to TestFlight (exact store tag only)
+        if: needs.plan.outputs.mode == 'release' && github.ref == format('refs/tags/ios-v{0}', needs.plan.outputs.version)
         uses: Apple-Actions/upload-testflight-build@155ea93be9ee6d5186c71f660a612f5eddb14510 # v5.6.0
         with:
           app-path: ${{ env.IPA }}

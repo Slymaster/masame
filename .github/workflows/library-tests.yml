@@ -7,7 +7,7 @@ on:
       - 'tests/library-native/**'
       - '.github/workflows/library-tests.yml'
   push:
-    branches: ['codex/delete-library-games']
+    branches: ['codex/delete-library-games', 'codex/masame-v*']
 permissions:
   contents: read
 jobs:

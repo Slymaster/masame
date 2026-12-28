@@ -783,7 +783,7 @@ pub fn run() {
             #[cfg(desktop)] hand::hand_bytes,
             library::library_sidecar_read, library::library_sidecar_write, library::library_current_read, library::library_current_write,
             library::library_admit, library::library_checkpoint, library_flush_pending, library_flush_ack,
-            library::profile_status, library::profile_pending, library::profile_finish, library::profile_daily,
+            library::profile_status, library::profile_before_coach, library::profile_pending, library::profile_finish, library::profile_daily,
             library::profile_export, library::profile_preview, library::profile_cancel, library::profile_apply
         ])
         .build(context);

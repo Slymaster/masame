@@ -76,6 +76,11 @@ pub async fn profile_finish(app: AppHandle, lib: State<'_, Library>, commit: boo
 }
 
 #[tauri::command]
+pub async fn profile_before_coach(app: AppHandle, lib: State<'_, Library>, stores: Stores) -> Res<()> {
+    lib.before_coach(&crate::data_dir(&app)?, stores, crate::active_network(&app))
+}
+
+#[tauri::command]
 pub async fn profile_daily(app: AppHandle, lib: State<'_, Library>, stores: Stores) -> Res<()> {
     lib.daily(&crate::data_dir(&app)?, stores, crate::active_network(&app))
 }

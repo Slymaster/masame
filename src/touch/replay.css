@@ -1,0 +1,61 @@
+.phase-nav {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; margin-block: 4px;
+}
+.phase-nav > span { flex: 0 0 100%; font-size: max(12px, .78rem); color: var(--muted) }
+.lead-sample {
+  position: absolute; width: 5px; height: 5px; background: var(--accent); border-radius: 50%; transform: translate(-50%, -50%);
+}
+.phase-nav button {
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 1px; background: none;
+  color: var(--ink); border: 1px solid var(--rule-2); border-radius: 8px; cursor: pointer;
+  font: 500 max(12.5px, .8rem)/1.38 var(--f-ui); font-variant-numeric: tabular-nums;
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+.phase-nav button b { display: block; color: var(--accent); font-weight: 600 }
+.phase-nav button[aria-current] { background: var(--well); border-color: var(--accent) }
+.phase-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.mobile .tl input[type=range] { touch-action: none }
+.mobile .review-course .with-plot { --plot-h: 70px }
+.mobile .review-course .tl.with-plot { grid-template-columns: 44px 44px 44px minmax(0, 1fr); gap: 0 3px }
+.mobile .review-course .tl.with-plot .mv { grid-column: 4; grid-row: 2; min-width: 0 }
+.mobile .review-course .tl.with-plot .course-compare {
+  grid-row: 3; grid-column: 1 / -1; min-height: 44px; margin: 0; font-size: max(14px, .875rem);
+}
+.mobile .review-course .track { margin-right: 4px }
+.mobile .review-course .lead-title, .mobile .review-course .lead-numbers {
+  overflow-wrap: anywhere; font-size: max(13px, .82rem);
+}
+.mobile .review-course .course-peaks button, .mobile .review-course .course-lessons button,
+.mobile .review-course summary { min-width: 0; min-height: 44px; overflow-wrap: anywhere }
+.mobile .review-course .course-peaks button span { font-size: max(12.5px, .8rem) }
+.mobile .review-course .course-lessons button { grid-template-columns: 12px auto minmax(0, 1fr) auto 15px }
+.mobile .review-course .course-loss { white-space: normal; max-width: 7em }
+.mobile .review-course .course-breakdown summary { gap: 4px 8px }
+.mobile .review-course .course-key p { font-size: max(13px, .82rem) }
+/* A slider without autoplay in the independent post-game replay. */
+.review-course.touch-replay .tl.with-plot .mv { grid-column: -2; grid-row: 2 }
+.review-course.touch-replay .tl.with-plot { grid-template-columns: auto auto minmax(0, 1fr) }
+.review-course.touch-replay .tl.with-plot .chev { min-width: 44px; min-height: 44px }
+
+/* Long reports scroll independently of the goban. On short phones let the
+   board shrink just enough for the estimate and its entire touch surface. */
+@media (max-width: 700px) {
+  .mobile:has(.review-course, .phase-nav):not(.preview, .silent) .board-wrap {
+    min-height: max(200px, min(100vw, 100dvh - var(--safe-t) - var(--dock) - 392px));
+  }
+  .mobile .body:has(> .phase-nav) > :is(.tl, .phase-nav) { order: -1 }
+  .mobile .body:has(> .phase-nav) > .phase-nav { margin-top: 0 }
+  .mobile .rv:has(> .review-course) > .lab { display: none }
+  .mobile .review-course .lead-title { padding-top: 0; border-top: none }
+  .mobile .card:has(.review-course, .phase-nav) .acts > .act:only-child {
+    min-height: 44px; padding: 3px 5px; flex-direction: row; justify-content: center; font-size: 13px;
+  }
+}
+@media (max-width: 700px) and (max-height: 650px) {
+  .mobile .review-course .with-plot { --plot-h: 52px }
+  .mobile .body:has(> .phase-nav) { row-gap: 3px }
+  .mobile .body:has(> .phase-nav) > .tl { margin-top: 0 }
+  .mobile .body:has(> .phase-nav) > .phase-nav > span { display: none }
+  .mobile .card:has(.body > .phase-nav) .acts .act { padding-block: 5px; min-height: 44px }
+  .mobile .card:has(.review-course, .phase-nav) .meta { margin-bottom: 0 }
+}

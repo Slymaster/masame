@@ -1,5 +1,7 @@
 name: Desktop and touch journeys
 on:
+  push:
+    branches: ['codex/masame-v*']
   pull_request:
     paths:
       - 'src/**'
@@ -16,6 +18,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   journeys:
+    # Isolate the two native-view simulations from the long desktop 3D suite.
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [journeys, phones]
+    name: ${{ matrix.suite }}
     runs-on: ubuntu-24.04
     # Cold software rendering of the 3D journeys can already take most of 15 minutes.
     timeout-minutes: 20
@@ -35,6 +43,7 @@ jobs:
           "$RUNNER_TEMP/browser/bin/pip" install playwright==1.56.0
           "$RUNNER_TEMP/browser/bin/playwright" install --with-deps chromium webkit
       - name: Check production startup offline and with an isolated OGS fixture
+        if: matrix.suite == 'journeys'
         run: |
           pnpm build
           "$RUNNER_TEMP/browser/bin/python" tests/bundle_ui.py
@@ -46,6 +55,16 @@ jobs:
           trap 'kill "$server" || true' EXIT
           url=http://127.0.0.1:45281
           curl --retry-connrefused --retry 10 --retry-delay 1 --fail --silent "$url" -o /dev/null
+          if [ "${{ matrix.suite }}" = phones ]; then
+            python tests/guided_nine_ui.py "$url"
+            python tests/guided_nine_ui.py "$url" --webkit
+            python tests/coach_ui.py "$url"
+            python tests/coach_ui.py "$url" --webkit
+            python tests/coach_ui.py "$url" --3d
+            python tests/mobile_ui.py "$url"
+            python tests/mobile_ui.py "$url" --webkit
+            exit 0
+          fi
           python tests/workspaces_ui.py "$url"
           python tests/workspaces_ui.py "$url" --webkit
           python tests/beginner_ui.py "$url"

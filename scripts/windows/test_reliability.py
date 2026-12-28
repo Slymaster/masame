@@ -9,7 +9,20 @@ import threading
 import unittest
 from unittest.mock import patch
 import urllib.request
-from reliability import UpdateServer, VERSION_B, eventually, http_json, canonical_windows_path, check_install_handoff
+from reliability import UpdateServer, VERSION_B, eventually, http_json, canonical_windows_path, check_install_handoff, check_x64
+
+
+class InstalledArchitectureTests(unittest.TestCase):
+    def test_check_uses_the_pe_offset_and_rejects_x86_arm64_and_truncation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            exe = Path(folder) / "masame.exe"
+            prefix = b"MZ" + bytes(58) + (128).to_bytes(4, "little") + bytes(64) + b"PE\0\0"
+            exe.write_bytes(prefix + b"\x64\x86")
+            check_x64(exe)
+            for invalid in (b"", prefix, prefix + b"\x4c\x01", prefix + b"\x64\xaa"):
+                exe.write_bytes(invalid)
+                with self.assertRaises(AssertionError):
+                    check_x64(exe)
 
 
 class InstallerHandoffTests(unittest.TestCase):

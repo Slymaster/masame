@@ -1,0 +1,33 @@
+.offline-routes { display: grid; gap: 10px; padding-block: 14px; border-block: 1px solid var(--rule); margin-block: 12px }
+.offline-actions { display: flex; flex-wrap: wrap; gap: 8px }
+.offline-actions .btn { flex: 1 1 135px; padding: 9px 8px; white-space: normal; line-height: 1.35; height: auto; min-height: 44px }
+.coach-options label { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; font-weight: 600 }
+.coach-options select { flex: 1; min-width: 0; color: var(--ink); font: inherit; background: var(--sheet); border-radius: 8px; border: 1px solid var(--rule-2); padding: 8px; min-height: 38px }
+.coach-offer, .coach-detail { font-size: 13px; line-height: 1.55; color: var(--ink); margin-block: 6px }
+.coach-offer .link, .coach-detail .link { display: block; text-align: left; margin-block: 5px }
+.coach-train.link { justify-self: start; text-align: left; padding-block: 5px }
+.coach-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding-bottom: 8px }
+.coach-review h2 { font: 600 23px/1.12 var(--f-title); margin: 0; overflow-wrap: anywhere }
+.coach-review p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere }
+.coach-review .coach-detail { border-left: 2px solid var(--accent); padding: 3px 10px }
+.coach-steps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.coach-steps button, .body > .coach-recap { font: 600 12px/1.35 var(--f-ui); color: var(--ink); background: transparent; border: 1px solid var(--rule-2); border-radius: 8px; padding: 8px 10px; min-height: 36px; cursor: pointer; overflow-wrap: anywhere }
+.coach-steps button:hover, .body > .coach-recap:hover { background: var(--hover) }
+.coach-steps button[aria-pressed=true], .body > .coach-recap { color: var(--accent); border-color: var(--accent) }
+.coach-steps button:disabled { opacity: .52; cursor: default }
+.coach-review .coach-sub { color: var(--muted); font-size: 12px }
+.coach-review .coach-outcome { font-variant-numeric: tabular-nums; color: var(--accent) }
+@media (pointer: coarse) {
+  .coach-steps button, .body > .coach-recap { min-height: 44px }
+  .coach-options select { height: max(44px, 2.25rem) }
+}
+@media (max-width: 700px) {
+  /* Reserve a full row for the coach as well as the timeline, including on
+     phones with a camera cutout. Shorter screens can still scroll the card. */
+  .mobile:has(.body > .coach-options):not(.preview, .silent) .board-wrap {
+    min-height: max(200px, min(100vw, 100dvh - var(--safe-t) - var(--dock) - 392px));
+  }
+  .mobile .body:has(> .coach-options) { row-gap: 4px }
+  .mobile .body:has(> .coach-options) > .tl { margin-top: 0 }
+  .mobile .card:has(.body > .coach-options) .acts .act { padding-block: 5px; min-height: 44px }
+}

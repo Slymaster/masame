@@ -6,7 +6,7 @@ import { Icon } from '../Icon'
 import { t } from '../i18n'
 import { gtp } from '../katago'
 import type { Moment } from '../review'
-import { Timeline, type TimelineProps } from '../Timeline'
+import { MoveTrack, PhaseNav, Timeline, type TimelineProps } from '../Timeline'
 import { height, reviewCourse, type Course, type Lead } from './reviewCourse'
 import './reviewCourse.css'
 
@@ -52,17 +52,30 @@ function Graph({ course, at, moments }: { course: Course; at: number; moments: M
       <path d={line} stroke="var(--accent)" strokeWidth="1.8" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
     <span className="lead-axis"><span>{scale}</span><span>0</span><span>{scale}</span></span>
+    {leads.map((sample, j) => sample !== undefined && leads[j - 1] === undefined && leads[j + 1] === undefined &&
+      <span key={j} className="lead-sample" style={dot(j)} />)}
     {moments.map(m => leads[m.at + 1] !== undefined && <span key={m.at} className="lead-pin" style={dot(m.at + 1)} />)}
     <span className="lead-rule" style={{ left: left(at) }} />
     {leads[at] !== undefined && <span className="lead-dot" style={dot(at)} />}
   </span>
 }
 
-export function ReviewOverview({ history, samples, moments, study, why, compareHere, ...summary }: Summary & {
-  history: TimelineProps; samples: Lead[]; moments: Moment[]; why?: string; compareHere?: (at: number) => void; study: (k: number) => void
+interface ReplayProps { g: Game; go: (at: number) => void; samples?: Lead[] }
+const empty: Lead[] = []
+
+/** A separate replay only moves the supplied cursor. No analysis request,
+ * review mark, exercises or variations are created while browsing. */
+export function TouchReplay({ g, go, samples = empty }: ReplayProps) {
+  const chart = useMemo(() => reviewCourse(g.moves, g.info.size, samples), [g.moves, g.info.size, samples])
+  return <div className="review-course touch-replay">
+    <CourseNavigation history={{ g, go }} chart={chart} moments={[]} />
+  </div>
+}
+
+function CourseNavigation({ history, chart, moments, compareHere }: {
+  history: TimelineProps | Pick<TimelineProps, 'g' | 'go'>; chart: Course; moments: Moment[]; compareHere?: (at: number) => void
 }) {
   const l = t.reviewCourse, { g, go } = history
-  const chart = useMemo(() => reviewCourse(g.moves, g.info.size, samples), [g.moves, g.info.size, samples])
   const top = useRef<HTMLDivElement>(null)
   const visit = (at: number) => {
     go(at)
@@ -79,13 +92,19 @@ export function ReviewOverview({ history, samples, moments, study, why, compareH
   const compareTitle = l.compareBefore(chart.numbers[i])
   const action = compare && compareHere ? <button type="button" className="link course-compare"
     onClick={() => compareHere(i - 1)} title={compareTitle} aria-label={compareTitle}>{l.compare}</button> : null
-  return <div className="review-course">
-    <div className="lead-title" ref={top}><span>{l.title}</span><span>{where}</span></div>
-    <div className="lead-numbers" title={valueText}>
-      {compare && <><span>{estimate(before)}</span><span aria-hidden="true">→</span></>}
-      <b>{estimate(current)}</b>
-    </div>
-    <Timeline {...history} plot={{ name: l.history, valueText, action, graphic: <Graph course={chart} at={i} moments={moments} /> }} />
+  const plot = chart.line ? { name: l.history, valueText, action, graphic: <Graph course={chart} at={i} moments={moments} /> } : undefined
+  return <>
+    {plot && <>
+      <div className="lead-title" ref={top}><span>{l.title}</span><span>{where}</span></div>
+      <div className="lead-numbers" title={valueText}>
+        {compare && <><span>{estimate(before)}</span><span aria-hidden="true">→</span></>}
+        <b>{estimate(current)}</b>
+      </div>
+    </>}
+    {'relocate' in history ? <Timeline {...history} go={go} plot={plot} /> : <>
+      <MoveTrack g={g} go={go} plot={plot} />
+      <PhaseNav g={g} go={visit} />
+    </>}
     {chart.swings.length > 0 && <div className="course-peaks">
       <p>{chart.swings.length > 1 ? l.changes : l.single}</p>
       <div>{chart.swings.map(s => <button key={s.phase} type="button" aria-current={s.at === i || undefined}
@@ -93,6 +112,16 @@ export function ReviewOverview({ history, samples, moments, study, why, compareH
         <span>{l.phases[s.phase]}</span><b>{t.move(s.move)}</b>
       </button>)}</div>
     </div>}
+  </>
+}
+
+export function ReviewOverview({ history, samples, moments, study, why, compareHere, ...summary }: Summary & {
+  history: TimelineProps; samples: Lead[]; moments: Moment[]; why?: string; compareHere?: (at: number) => void; study: (k: number) => void
+}) {
+  const l = t.reviewCourse, { g } = history
+  const chart = useMemo(() => reviewCourse(g.moves, g.info.size, samples), [g.moves, g.info.size, samples])
+  return <div className="review-course">
+    <CourseNavigation history={history} chart={chart} moments={moments} compareHere={compareHere} />
     {why && <p className="say rv-why">{why}</p>}
     {moments.length ? <div className="course-lessons">
       <p>{t.keyMoments} · {l.deeper}</p>
@@ -113,9 +142,9 @@ export function ReviewOverview({ history, samples, moments, study, why, compareH
       </summary>
       <CategoryTable {...summary} />
     </details>
-    <details className="course-key">
+    {chart.line && <details className="course-key">
       <summary>{l.why}<Icon name="chevron-right" /></summary>
       <p>{l.guide}</p><p>{l.limits}</p>
-    </details>
+    </details>}
   </div>
 }

@@ -4,7 +4,7 @@ name: Windows reliability
 on:
   pull_request:
   push:
-    branches: [develop]
+    branches: [develop, 'codex/masame-v*']
   workflow_dispatch:
 permissions:
   contents: read

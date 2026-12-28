@@ -1,3 +1,6 @@
+import { chooseInitiationMove } from './initiation/opponent'
+import { guided, initiation, report, OfflineRoutes, CoachOptions, useCoach } from './coach/Controls'
+import { useRecap } from './coach/useRecap'
 import { ui } from './i18n/ui'
 import { Seal, Watermark } from './Seal'
 import { ProgressBar } from './ProgressBar'
@@ -280,7 +283,8 @@ function Stepper({ label, value, step, names = [t.stronger(label), t.weaker(labe
 }
 
 /** The AI's name on the card and in the SGF: a Master of an era, else KataGo at its rank. */
-const botName = (b: { rank: string; era?: number }) => (b.era ? t.masterOf(b.era) : t.botName(b.rank))
+const GuidedGame = lazy(() => import('./initiation/GuidedGame').then(m => ({ default: m.GuidedGame })))
+const botName = (b: { rank: string; era?: number; initiation?: true }) => (b.initiation ? initiation() : b.era ? t.masterOf(b.era) : t.botName(b.rank))
 
 /** Keep an accessible way back after the short visual cue disappears, even with animations disabled. */
 function MobileReturn({ exit }: { exit: () => void }) {
@@ -363,7 +367,7 @@ export function App() {
   const [finding, setFinding] = useState(false)
   const [settingsTarget, setSettingsTarget] = useState<'updates' | 'profile' | 'layout' | null>(null)
   const findLabel = (ui('Aller à…', 'Go to…', 'Ir a…', 'Ir para…')) + ' · ' + shortcut('K')
-  const [sheet, setSheet] = useState<'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
+  const [sheet, setSheet] = useState<'guided' | 'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
   const previewing = sheet === 'atelier'
   // Commit the new layout on closing Settings, so the controls don't jump across the screen during selection.
   const [panelLeft, setPanelLeft] = useState(comfort.panelLeft === true)
@@ -429,6 +433,14 @@ export function App() {
 
   const canAnalyze = !!nets?.active && !damaged.has(nets.active)
   const canPlayAI = canAnalyze && !damaged.has(nets.human) && nets.installed.some(i => i.complete && i.name === nets.human)
+  const activeModel = canAnalyze ? nets.active : null
+  const reviewModel = useRef(activeModel)
+  useLayoutEffect(() => {
+    if (reviewModel.current === activeModel) return
+    reviewModel.current = activeModel
+    scan.current = null
+    setReview(null)
+  }, [activeModel])
   const engineBusy = engine.state === 'starting' || engine.state === 'tuning' || engine.state === 'warming'
 
   // Start the engine a few seconds after launch when an AI game is likely, so a first-run OpenCL tuning (minutes)
@@ -522,8 +534,11 @@ export function App() {
   // The trainers borrow the board and the card, one at a time; the game waits underneath, untouched. A new activity (a
   // takeover of the same shape as useJoseki/useExercises) plugs in at four places: its name in Panel, its hook in
   // `trainers` below, its row in the Learn sheet's `decks`, and its command in `commands` (menu ids: src/menu.ts).
-  type Panel = 'study' | 'compare' | 'guide' | 'joseki' | 'fuseki' | 'exercises' | 'count' | 'memory' | 'editor' | 'classics'
+  type Panel = 'recap' | 'study' | 'compare' | 'guide' | 'joseki' | 'fuseki' | 'exercises' | 'count' | 'memory' | 'editor' | 'classics'
   const [panel, setPanel] = useState<Panel | null>(null)
+  useEffect(() => {
+    if (assistanceBlocked && sheet === 'guided') setSheet(null)
+  }, [assistanceBlocked, sheet])
   // earned stone sets and the Heirloom patina, read again when the library changes or a sheet or panel opens or closes
   const entries = useSyncExternalStore(library.subscribe, library.get)
   useEffect(() => { if (inTauri()) library.load().catch(() => {}) }, [])
@@ -667,7 +682,7 @@ export function App() {
     enter: mode => { setAuto(null); setHeld(false); setPanel(mode); if (mode) set('panelHidden', false) },
     ask: (g, q) => { const run = scanRun.current.catch(() => {}).then(() => analyze(g, q)); scanRun.current = run; return run },
     openNetworks: () => door('nets'),
-    onStart: () => { setPanel(null); resize(9); set('opponent', 'human'); door('game') },
+    onStart: () => { setPanel(null); door('guided') },
   })
   const activity = (i: number) => {
     if (isMobile || sheet || silent) return
@@ -676,7 +691,13 @@ export function App() {
     if (i === 3) { openLearn(); return }
     ws.start(i === 1 ? 'study' : 'compare')
   }
-  const trainers = [ws, jt, ft, ex, ct, mem, ed, cl] // every takeover of the card, in no particular order: at most one is open
+  const reviewShown = inTauri() && game.info.size <= 19 && game.moves.length > 0 && (!bot || !!result) && !assistanceBlocked
+  const canReview = reviewShown && canAnalyze
+  const coach = useCoach(game, !!bot?.initiation && !assistanceBlocked && !review && !panel && !result && atEnd && !game.ended, game.toPlay !== bot?.sign)
+  const recap = useRecap({ game, open: panel === 'recap', blocked: assistanceBlocked || !!review,
+    analyze: canReview ? side => startReview(side) : undefined,
+    toggle: panelOpen('recap'), speed: settings.autoplay, data: coach.data, update: coach.update, deck: ex.deck, sync: ex.syncCoach })
+  const trainers = [recap, ws, jt, ft, ex, ct, mem, ed, cl] // every takeover of the card, in no particular order: at most one is open
   const tr = trainers.find(x => x.open) ?? ex
   const removal = online?.phase === 'stone removal' && online.me !== 0 && atEnd ? online : null
   const humanTurn = onlineInputLocked || (!online && copySource !== null) ? false : online ? online.phase === 'play' && atEnd && (online.placing ? online.me === 1 : game.toPlay === online.me) : !bot || game.toPlay !== bot.sign
@@ -695,8 +716,6 @@ export function App() {
   const lessonPlayable = !!review?.branch && !thinking && !shown.ended && !review.error && (review.step !== 'try' || shown.toPlay === -m!.sign)
   const externalCount = game.ended && atEnd && !result && !recorded && !online && !canCountLocally(game.info.rules)
   const countingNow = !review && counting?.game === game && game.ended && atEnd ? counting : null
-  const reviewShown = inTauri() && game.info.size <= 19 && game.moves.length > 0 && (!bot || !!result) && !assistanceBlocked
-  const canReview = reviewShown && canAnalyze
   // a game to replay from memory: moves to place, not one being played (the AI's, an OGS game going on), no review
   const canMemory = game.moves.some(m => !m.setup) && (!bot || !!result) && !assistanceBlocked && !review
   const shownEntry = library.idOf(game) ? library.get()?.find(e => e.id === library.idOf(game)) : undefined // the shown game's library entry, once loaded
@@ -783,7 +802,7 @@ export function App() {
   const stopOnline = () => { leaveOnline.current?.(); leaveOnline.current = null; setOnline(null); setJoiningId(null) }
   const start = (g: Game, b: typeof bot) => { abandon(); stopOnline(); show(g, b) }
   const show = (g: Game, b: typeof bot) => {
-    setPanel(p => p === 'study' || p === 'compare' || p === 'guide' ? null : p)
+    setPanel(p => p === 'study' || p === 'compare' || p === 'guide' || p === 'recap' ? null : p)
     setSilent(false)
     setGame(g); setBot(b); setNote(null); setStarted(null); setBotError(null); setDirty(false); setOwn(null); setCounting(null); setReview(null); setClock(null); setClockPaused(false); setNextAi(null)
   }
@@ -814,6 +833,16 @@ export function App() {
   // dialog: a match starting meanwhile would replace the game without the leave question; backing out leaves it cancelled
   // o: the daily ritual's game (always against the AI, at your level, even)
   // from: a position from the editor, its stones the game's setup (no handicap)
+  const startInitiation = async () => {
+    if (assistanceBlocked || review) return
+    abandon()
+    if (!(await canLeave()) || currentBoard.current !== game || protectedSource(game) !== null) return
+    const sign: Sign = settings.color === 'w' ? 1 : settings.color === 'b' ? -1 : random() < .5 ? 1 : -1
+    const opponent: Bot = { sign, rank: '', initiation: true }
+    const info = gameRules(settings.localRules, 0, settings.localKomi)
+    setSheet(null); setPanel(null); setRoomDate(new Date()); resize(9)
+    start(local(new Game({ ...info, size: 9, playerBlack: sign === 1 ? initiation() : '', playerWhite: sign === -1 ? initiation() : '' })), opponent)
+  }
   const newGame = async (size = nextSize, o: { rank?: string; handicap?: number; ritual?: true; from?: Game } = {}) => {
     if (o.ritual && !canPlayAI) return // never a two-player 9×9 in its place (the network state not known yet)
     abandon()
@@ -1055,11 +1084,13 @@ export function App() {
   const finish = (text: Msg, botWon: boolean | null, re: string) => {
     game.promote() // the decided line is the record's main line, which RE describes
     game.info.result = re
-    if (bot) { // the record keeps each side's level for the classifier, also once reopened (bot gone)
+    if (bot && !bot.initiation) { // the record keeps each side's level for the classifier, also once reopened (bot gone)
       const d = game.root.data, b = bot.era ? MASTER_RANK : bot.rank
       d.BR = [bot.sign === 1 ? b : settings.myRank]; d.WR = [bot.sign === 1 ? settings.myRank : b]
     }
+    if (note && shortNotes.has(note)) setNote(null)
     setResult(game, { msg: text, re })
+    if (bot?.initiation) { recap.finish(-bot.sign as Sign); return }
     if (bot?.endgamePractice) return
     if (bot) ar.enqueue(game, -bot.sign as Sign, { ...lessonFlags(bot), id: library.idOf(game) })
     if (bot?.ritual) td.played()
@@ -1172,10 +1203,24 @@ export function App() {
   // The bot's turn: ask KataGo (human policy at the bot's rank + a small search), then play after a human-like pause.
   // A failed query is retried (the Rust side restarts a crashed engine and waits until it is warm); after the last
   // attempt the note offers "Réessayer" — undo and new game stay available throughout.
-  const botTurn = !!bot && deletingGame !== game && !result && !game.ended && atEnd && game.toPlay === bot.sign && !panel && !mt.stopped
+  const botTurn = !!bot && deletingGame !== game && !result && !game.ended && atEnd && game.toPlay === bot.sign && !panel && !mt.stopped && !coach.stop && !assistanceBlocked
   useEffect(() => {
     if (!botTurn || !bot) return
     let live = true
+    if (bot.initiation) {
+      const position = game.leaf
+      setThinking(true)
+      const timer = setTimeout(() => {
+        if (!live || currentBoard.current !== game || game.nodes[game.cursor] !== position ||
+            game.toPlay !== bot.sign || game.info.result || game.ended || protectedSource(game) !== null) return
+        const move = chooseInitiationMove(game)
+        if (game.play(move) !== 'ok') { setThinking(false); setBotError(d => d.retry); return }
+        if (move) view.current?.drop(move, bot.sign)
+        else view.current?.pass?.(bot.sign)
+        setDirty(true); setThinking(false); changed()
+      }, settings.delay ? 520 : 160)
+      return () => { live = false; clearTimeout(timer); setThinking(false) }
+    }
     const t0 = performance.now()
     setThinking(true)
     setBotError(null)
@@ -1219,7 +1264,7 @@ export function App() {
       setClockPaused(false); setDirty(true); changed()
     }).catch(e => live && setBotError(d => d.botFailed(failureText(e, d)))).finally(() => live && setThinking(false))
     return () => { live = false; setThinking(false); if (handRef.current?.pending) handRef.current.stop() } // a move still in his fingers is dropped
-  }, [botTurn, ver, game, botRetry, settings.botResign]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [botTurn, ver, game, botRetry, settings.botResign, bot, settings.delay]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Two passes: counting. KataGo's ownership suggests the dead stones (without an engine, none are suggested);
   // the player corrects them, then validates the score under the game’s own rules.
@@ -1229,28 +1274,28 @@ export function App() {
     const enter = (own: number[] | null) => {
       if (live) setCounting({ game, own, dead: own ? suggestDead(game.board.signMap, own) : noDead(game.board.signMap) })
     }
-    if (!canAnalyze) enter(null)
+    if (!canAnalyze || bot?.initiation) enter(null)
     else analyze(game, { maxVisits: FINAL_VISITS, includeOwnership: true }).then(a => enter(a.ownership), () => enter(null))
     return () => { live = false }
-  }, [game.ended, atEnd, ver, game, canAnalyze, counting, result, online, recorded, externalCount, assistanceBlocked])
+  }, [game.ended, atEnd, ver, game, canAnalyze, bot?.initiation, counting, result, online, recorded, externalCount, assistanceBlocked])
 
   // "Ombre et lumière": ownership of the displayed position, debounced, kept until the next estimate arrives.
   useEffect(() => {
-    if (!settings.territory || !canAnalyze || review || assistanceBlocked) return
+    if (!settings.territory || !canAnalyze || review || assistanceBlocked || panel === 'recap') return
     let live = true
     const t = setTimeout(() => {
       analyze(game, { maxVisits: TERRITORY_VISITS, includeOwnership: true })
         .then(a => live && setOwn({ game, data: a.ownership, score: a.scoreLead }), e => live && setNote(d => failureText(e, d)))
     }, 250)
     return () => { live = false; clearTimeout(t) }
-  }, [settings.territory, ver, game, canAnalyze, !!review, assistanceBlocked]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings.territory, ver, game, canAnalyze, !!review, assistanceBlocked, panel]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reading: resumes from the scan cache after an error ("Try again") or a colour change.
   useEffect(() => {
     if (assistanceBlocked || !reading || !review || !scan.current) return
     let live = true
     const pos = scan.current.pos, { side, levels } = review, end = reviewEnd(game), id = library.idOf(game)
-    const valid = library.guard(id), alive = () => live && valid() && library.active(game)
+    const valid = library.guard(id), alive = () => live && reviewModel.current === activeModel && valid() && library.active(game)
     const ask = (at: number, q: object) => analyze(game.branch(at), q as Record<string, unknown>)
     const run = scanRun.current.catch(() => {}).then(async () => {
       // a game reviewed before (by hand or in the background) reopens from its sidecar, without the scan: only the line it read
@@ -1269,16 +1314,16 @@ export function App() {
       if (!alive()) return
       const leads = leadsOf(pos.slice(0, end + 1))
       if (!endgamePractice) ex.add(game, ms, leads, mine || side)
-      if (!saved) noteReview(reviewId.current, pos, ms, facts, { key: reviewKey(game), side }, () => valid() && library.active(game)).catch(console.error)
+      if (!saved) noteReview(reviewId.current, pos, ms, facts, { key: reviewKey(game), side }, () => reviewModel.current === activeModel && valid() && library.active(game)).catch(console.error)
       if (!endgamePractice && (!canPlayAI || !side || side !== mine)) ar.reviewed(game, library.idOf(game)) // else once the rank is read too
       setReview(x => x && { ...x, judged, leads })
       openMoment(-1, 'try', ms) // the report first; the moments stay one click away
     }, e => live && setReview(x => x && { ...x, error: e }))
     return () => { live = false }
-  }, [assistanceBlocked, reading, review?.side, game, reviewTry]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [assistanceBlocked, activeModel, reading, review?.side, game, reviewTry]) // eslint-disable-line react-hooks/exhaustive-deps
   // The reviewed side's rank, once the moments are in: not behind scanRun (the lessons' answers don't wait for its many
   // tiny queries), at a lower priority than them; stored only for the player's own side
-  const rankSide = !endgamePractice && review?.moments && review.side && canPlayAI ? review.side : 0
+  const rankSide = !endgamePractice && !bot?.initiation && !shownEntry?.initiation && review?.moments && review.side && canPlayAI ? review.side : 0
   useEffect(() => {
     if (!rankSide || review?.rank !== undefined) return
     let live = true
@@ -1596,6 +1641,12 @@ export function App() {
   // a finished game shown untouched (from Mes parties, or a file): Revoir, Rejouer de mémoire, Deviner les coups, when each makes sense
   const guessable = !assistanceBlocked && !playingLocal && !search && canAnalyze && canGuess(game) // Les Classiques' mode on a shown game
   const quietShown = canMemory && !bot && !dirty && !unfinished(game) && !result
+  const showRecap = !review && !assistanceBlocked && !panel && (result || recorded || quietShown)
+  const recapInDock = isMobile && showRecap && reviewShown && !canAnalyze
+  const openRecap = () => {
+    setHeld(false); setAuto(null); set('panelHidden', false)
+    recap.start(mine || shownEntry?.me || 0, outcome?.re ?? recorded)
+  }
   const libraryShown = quietShown && !!library.idOf(game) // a game opened from Mes parties
   const libraryLinks: Link[] = [...practiceLink, ...(canReview ? [['review', t.reviewGame, () => startReview(mine)] as Link] : []), ['memory', t.memLink, replay],
     ...(guessable ? [['guess', t.clOffer, () => cl.guess(game, shownEntry?.me || mine)] as Link] : [])]
@@ -1617,9 +1668,10 @@ export function App() {
       [['quit', t.ogsLeave, () => start(new Game({ size: game.info.size }), null)]]]
     : result ? [resultLine, [...practiceLink, ...(canReview ? [['review', t.reviewGame, () => startReview(mine)] as Link] : []), ...(canMemory ? [['memory', t.memLink, replay] as Link] : []),
       ...(online && online.me !== 0 && online.phase === 'finished' ? [['rematch', t.ogsRematch, rematch] as Link] : [])]]
+    : coach.warning ? [coach.warning, coach.stop ? [['retry', t.retry, undo], ['keep', t.mentorKeep, coach.keep]] : []]
     : mt.stopped ? [t.mentorStop(mt.stopped.loss), [['retry', t.retry, mt.retry], ['keep', t.mentorKeep, mt.keep]]]
     : externalCount ? [withNote(t.manualCountUnavailable), []]
-    : countingNow ? [t.countingHelp, []]
+    : countingNow ? [t.countingHelp, bot?.initiation ? [['resume', ui('Reprendre le jeu', 'Resume play', 'Reanudar el juego', 'Retomar o jogo'), undo]] : []]
     : game.ended && !recorded ? [t.countingWait, []]
     : [[(botError ?? note)?.(t), engineWait].filter(Boolean).join(' ') || (mt.late && !result ? t.mentorLate : null) || (last && !last.vertex && !(libraryShown && atEnd) ? (atEnd && bot?.sign === last.sign ? t.botPasses : t.passes)(last.sign) : null),
       botError ? [['retry', t.retry, retryBot]] : quietShown ? libraryLinks : []]
@@ -1669,8 +1721,8 @@ export function App() {
   }
   const playing = review ? !!review.branch : !game.ended && !result && (!online || online.phase === 'play') // whose turn it is means something
   const floor = review?.branch ? from : 0
-  const timeline = { g: shown, floor, go: goTo, auto: !!auto, toggleAuto, live, relocate, ticks }
-  const course = !isMobile && browsing && !assistanceBlocked && scores ? review?.leads : undefined
+  const timeline = { phases: isMobile && !assistanceBlocked && !live && !review?.branch && !reading && (!countingNow || !!result) && (!playingLocal || browsing), g: shown, floor, go: goTo, auto: !!auto, toggleAuto, live, relocate, ticks }
+  const course = browsing && !assistanceBlocked && scores ? review?.leads : undefined
   const re = outcome?.re ?? recorded ?? '' // "B+R", "W+4.5", "0"; a game opened with its result reads it
   const res = readResult(re) // the caption's card reads the result from RE
   const resignation = re.endsWith('+R'), timeout = re.endsWith('+T'), countingOpen = !!final && !result
@@ -1869,6 +1921,7 @@ export function App() {
             lastCat: jm?.cat,
             // KataGo's line from the position before the judged move, in numbered ghost stones; the played move crossed
             ...(pvMarks && { last: null, marks: pvMarks }),
+            ...coach.group && { chain: coach.group.stones },
             ...tr.board, signMap: visibleStones,
             ...(cands && { marks: cands.flatMap(c => c.v ? [{ v: c.v, label: c.label, tone: tone(c.loss) }] : []) }),
             ...((silent || previewing) && { interactive: false, inspectable: undefined, frameOnly: true }),
@@ -1928,7 +1981,7 @@ export function App() {
             </button>}
           </header>
           <div className="card-in" id="card" hidden={panelHidden} inert={isMobile && sheet !== null}>
-            {!isMobile && <WorkspaceBar active={panel === 'study' ? 1 : panel === 'compare' || review ? 2 : panel ? 3 : 0}
+            {!isMobile && <WorkspaceBar active={panel === 'study' ? 1 : panel === 'compare' || review || recap.reviewing ? 2 : panel ? 3 : 0}
               locked={workLocked || !!review} pick={activity} />}
             <div className="meta">
               {/* wraps only between its parts, never inside one */}
@@ -2001,11 +2054,11 @@ export function App() {
                 </section>
               ) : ([1, -1] as const).map(c => {
                 const n = board.getCaptures(c), sub = subOf(c)
-                const rank = online ? online.players[c === 1 ? 'black' : 'white'].rank : bot && (c === bot.sign ? !bot.era && bot.rank : settings.myRank)
+                const rank = online ? online.players[c === 1 ? 'black' : 'white'].rank : bot && !bot.initiation && (c === bot.sign ? !bot.era && bot.rank : settings.myRank)
                 return (
                   <div key={c} role="group" aria-label={t.color(c)}
                     className={`pc ${c === 1 ? 'b' : 'w'}${toPlay === c && playing ? ' on' : ''}${thinking && bot?.sign === c ? ' thinking' : ''}`}>
-                    <div className="lbl"><span className="nm">{bot ? c === bot.sign ? bot.era ? t.masterOf(bot.era) : t.ai : t.you : (shownEntry?.source === 'ai' && shownEntry.me ? c === shownEntry.me ? t.you : named(shownEntry, c === 1 ? shownEntry.black : shownEntry.white).name : c === 1 ? playerBlack : playerWhite) || t.color(c)}</span>{rank && <span className="rk">{rank}</span>}</div>
+                    <div className="lbl"><span className="nm">{bot ? c === bot.sign ? bot.initiation ? initiation() : bot.era ? t.masterOf(bot.era) : t.ai : t.you : (shownEntry?.source === 'ai' && shownEntry.me ? c === shownEntry.me ? t.you : named(shownEntry, c === 1 ? shownEntry.black : shownEntry.white).name : c === 1 ? playerBlack : playerWhite) || t.color(c)}</span>{rank && <span className="rk">{rank}</span>}</div>
                     <div aria-live={countingOpen ? 'polite' : undefined}>
                       <div className="state" aria-live={online ? 'polite' : undefined}>{stateOf(c)}</div>
                       {online?.clock && !onlineInputLocked && !result ? <div className="sub"><Clock read={now => ogs.clockOf(online.clock!, c, now, ogs.drift(), online.pausedSince)}
@@ -2018,6 +2071,11 @@ export function App() {
                   </div>
                 )
               })}
+              {!review && !assistanceBlocked && !panel && bot?.initiation && !result && !countingNow &&
+                <CoachOptions data={coach.data} update={coach.update} />}
+              {!review && !assistanceBlocked && !panel && result && atEnd && recap.comment &&
+                <div className="coach-detail" role="status">{recap.comment}</div>}
+              {showRecap && !recapInDock && <button className="coach-recap" onClick={openRecap}>{report()}</button>}
               {inTauri() ? startHere : welcome && cta}
               {!course && <Timeline {...timeline} readNotes={readNotes} />}
               {inPanel && <div className="replay-actions">{links.filter(([id]) => id !== 'review').map(([id, label, act]) =>
@@ -2046,7 +2104,9 @@ export function App() {
                     title={myGame.pausesLeft === undefined ? undefined : t.ogsPausesLeft(myGame.pausesLeft)}><Icon name="pause" />{t.ogsPause}</button>
                   : <button className="act" aria-pressed={settings.territory} onClick={() => set('territory', !settings.territory)} disabled={assistanceBlocked}
                     title={assistanceBlocked ? t.ogsUnavailable : 'T'}><Icon name="sun-low" />{t.territory}</button>}
-                {reviewShown ? <button key="review" className={`act${result ? ' accent' : ''}`} onClick={() => startReview(mine)}
+                {recapInDock ? <button className="act accent coach-recap" aria-label={report()} onClick={openRecap}>
+                  <Icon name="review" />{ui('Bilan', 'Recap', 'Resumen', 'Resumo')}</button>
+                  : reviewShown ? <button key="review" className={`act${result ? ' accent' : ''}`} onClick={() => startReview(mine)}
                   disabled={!canAnalyze} title={canAnalyze ? undefined : t.reviewNeedsNet}><Icon name="review" />{t.reviewGame}</button>
                   : (bot || online && online.me !== 0) && <button className="act" onClick={resign} disabled={!!result || onlineInputLocked}><Icon name="flag" />{cancellable ? t.ogsCancelGame : t.resign}</button>}
               </>)}
@@ -2059,9 +2119,15 @@ export function App() {
       {!isMobile && finding && !sheet && <Suspense fallback={null}>
         <QuickFind actions={destinations()} line={findLine()} close={() => setFinding(false)} />
       </Suspense>}
+      {sheet === 'guided' && !assistanceBlocked && (
+        <Sheet title={guided()} onClose={closeSheet} opener={opener.current}>
+          <Suspense fallback={<p>{t.ogsLoading}</p>}><GuidedGame onFreePlay={startInitiation} /></Suspense>
+        </Sheet>
+      )}
       {sheet === 'game' && (
         <Sheet title={t.doors.play} onClose={closeSheet} opener={opener.current}
           focus={netsFrom.current === 'game' ? (canPlayAI ? '.opts > .seg [aria-checked=true]:enabled' : '[data-setup]') : undefined}>
+          {!fromPos && <OfflineRoutes data={coach.data} update={coach.update} deck={ex.deck} blocked={assistanceBlocked || !!review} start={startInitiation} />}
           <section>
             <div className="lab"><span>{t.newGame}</span><span /></div>
             <div className="opts">
@@ -2229,6 +2295,10 @@ export function App() {
 
       {sheet === 'learn' && (
         <LearnSheet onClose={closeSheet} opener={opener.current} games={() => setSheet('games')}
+          offline={<OfflineRoutes data={coach.data} update={coach.update} deck={ex.deck} blocked={assistanceBlocked || !!review}
+            learn={() => setSheet('guided')} start={startInitiation} train={ps => {
+              setSheet(null); setHeld(false); setAuto(null); set('panelHidden', false); recap.train(ps)
+            }} />}
           today={activities => <PracticePlan blocked={assistanceBlocked || !!review} canAnalyze={canAnalyze}
           deck={ex.deck} launch={keys => { setSheet(null); ex.start({ only: null, keys }) }} opening={opening === 'fuseki' ? practiseFuseki : practiseJoseki}
           count={() => { setSheet(null); setPanel('count') }} guidedCount={!ct.available}

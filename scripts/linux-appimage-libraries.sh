@@ -18,6 +18,18 @@ trap 'rm -rf "$tmp"' EXIT
 root="$tmp/squashfs-root"
 [ -d "$root" ] || die "extraction failed"
 
+# AppImage bundling can patch binaries' runtime search paths. Check that both
+# engines survived packaging and still start in the extracted filesystem.
+resources="$root/usr/lib/Masame/resources"
+for resource in katago/analysis.cfg licenses/THIRD_PARTY_LICENSES.txt; do
+  [ -s "$resources/$resource" ] || die "missing or empty $resource"
+done
+for variant in opencl eigenavx2; do
+  engine="$resources/katago-linux/$variant/katago"
+  [ -x "$engine" ] || die "missing executable for $variant"
+  "$engine" version >/dev/null || die "packaged $variant cannot start"
+done
+
 # Shared libraries, plus helper executables shipped under usr/lib (WebKit's web and network processes).
 declare -A pkg_files=()
 unowned=()

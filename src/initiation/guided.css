@@ -1,0 +1,51 @@
+.guided-nine {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; flex: none;
+  font: 500 14px/1.5 var(--f-ui); font-variant-numeric: tabular-nums;
+}
+.guided-head, .guided-nav, .guided-actions, .guided-score > div {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+}
+.guided-head { color: var(--muted); font-size: 13px }
+.guided-head b { color: var(--accent); font-weight: 650 }
+.guided-board {
+  position: relative; width: min(100%, max(242px, calc(47svh / var(--ui-scale, 1))));
+  aspect-ratio: 1; justify-self: center;
+}
+.guided-board > .lib-diagram {
+  display: block; width: 100%; height: 100%; border-radius: 5px;
+  background: linear-gradient(115deg, #e8c897, #d5a76b);
+  box-shadow: 0 1px 0 #936031, 0 2px 5px #26180426;
+}
+/* StoneDiagram has a .85 cell margin around the 8 intervals. The first
+ * button starts half a cell before its centre. */
+.guided-points { position: absolute; inset: calc(100% * .35 / 9.7); display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr) }
+.guided-points button {
+  border: none; padding: 0; background: transparent; cursor: pointer; border-radius: 50%; min-width: 0; min-height: 0;
+}
+.guided-points button:focus-visible { outline: 2px solid #932f1e; outline-offset: -1px; box-shadow: inset 0 0 0 4px #fff7eb }
+@media (hover: hover) { .guided-points button:hover { background: #932f1e30 } }
+.guided-instructions { display: grid; gap: 5px; text-wrap: pretty }
+.guided-instructions small { color: var(--muted); font-size: 12.5px }
+.guided-instructions p, .guided-score p { margin: 0 }
+.guided-feedback { color: var(--accent) }
+.guided-actions, .guided-nav { flex-wrap: wrap }
+.guided-actions button { flex: 1 1 auto; min-height: 44px; white-space: normal }
+.guided-actions button[aria-pressed=true] { color: var(--accent); border-color: var(--accent) }
+.guided-actions button.guided-main { background: var(--accent); color: var(--sheet); border-color: var(--accent) }
+.guided-actions button.guided-main:hover:not(:disabled) { background: var(--accent-hover) }
+.guided-nav { padding-top: 2px; border-top: 1px solid var(--rule) }
+.guided-nav .link { min-height: 44px; margin: 0; font-size: 13px }
+.guided-nav .link:last-child { margin-left: auto }
+.guided-score { display: grid; gap: 6px; font-size: 13px }
+.guided-score strong { color: var(--accent); font: italic 600 25px/1.15 var(--f-title) }
+.guided-score p { color: var(--muted) }
+@media (max-height: 680px) {
+  .guided-nine { gap: 8px; line-height: 1.4 }
+  .guided-board { width: min(100%, max(242px, 43svh)) }
+}
+@media (max-width: 430px) and (max-height: 620px) {
+  .sheet:has(.guided-nine) { padding-top: calc(var(--safe-t) + 10px); gap: 8px; padding-bottom: 4px }
+  .sheet:has(.guided-nine) .title { font-size: 29px; padding-right: 30px }
+  .guided-nine { gap: 5px }
+  .guided-nav { padding-top: 0 }
+}

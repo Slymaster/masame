@@ -25,8 +25,9 @@ const TAB_KEY = 'masame.learn.tab'
 export const storedTab = (): Tab => { try { return localStorage.getItem(TAB_KEY) === 'progress' ? 'progress' : 'today' } catch { return 'today' } }
 export const storeTab = (v: Tab) => { try { localStorage.setItem(TAB_KEY, v) } catch { /* private mode: not remembered */ } }
 
-export function LearnSheet({ onClose, opener, today, decks, blocked, progress, games }: {
+export function LearnSheet({ onClose, opener, today, decks, blocked, progress, games, offline }: {
   onClose: () => void; opener: HTMLElement | null
+  offline?: ReactNode
   today: (activities: ReactNode) => ReactNode
   decks: DeckRow[]; blocked: boolean // an ongoing OGS game or a review: no trainer opens
   progress: ProgressSection[]; games: () => void
@@ -45,7 +46,7 @@ export function LearnSheet({ onClose, opener, today, decks, blocked, progress, g
   const rest = decks.filter(d => d !== intro)
   const pick = (v: Tab) => { setTab(v); storeTab(v) }
   const tabs = <Seg label={t.learnTabsLabel} value={tab} options={(['today', 'progress'] as const).map(v => [v, t.learnTabs[v]])} set={pick} />
-  const activityList = <Activities shelf={shelf} decks={rest} blocked={blocked} />
+  const activityList = <Activities shelf={shelf} offline={isMobile ? offline : undefined} decks={rest} blocked={blocked} />
   const section = (s: ProgressSection) => <section key={s.key} className="progress">
     <div className="lab"><span>{s.title}</span><span>{s.side ?? ''}</span></div>
     {s.body}
@@ -61,6 +62,7 @@ export function LearnSheet({ onClose, opener, today, decks, blocked, progress, g
           <span><b>{intro.name}</b><small>{intro.phrase}</small></span>
           <small>{intro.off}</small><Icon name="chevron-right" />
         </button>}
+        {!isMobile && offline}
         {today(activityList)}
       </> : <>
         <PracticeLog empty={empty.length > 0 && <section className="progress journal-start">

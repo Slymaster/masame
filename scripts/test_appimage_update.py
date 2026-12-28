@@ -1,4 +1,4 @@
-"""Linux PR smoke test. Two throwaway builds, an isolated home, no release credentials."""
+"""Linux PR and release-branch smoke test. Two throwaway builds, an isolated home, no release credentials."""
 import filecmp
 import http.server
 import json
@@ -96,7 +96,7 @@ def exercise(temp, server, original, report):
             raise RuntimeError(f"no relaunch, app status {app.poll()}, steps {server.steps}")
         if not filecmp.cmp(original, server.payload, shallow=False) or not os.access(original, os.X_OK):
             raise RuntimeError("installed image differs or is not executable")
-        print("AppImage: progress, cancellation, retry, signed replacement, relaunch and annotated study on the second branch passed")
+        print("AppImage: progress, cancellation, retry, signed replacement, relaunch and both annotated study and offline initiation record passed")
     finally:
         server.finished.set()
         server.shutdown()
@@ -113,7 +113,7 @@ def smoke(temp, report):
     html = dist / "index.html"
     tag = '<script type="module" src="/check-appimage.js"></script>'
     html.write_text(html.read_text().replace("<title>", tag + "<title>", 1))
-    checks = ["check-installed-study.js", "check-appimage.js"]
+    checks = ["check-installed-study.js", "check-installed-initiation.js", "check-appimage.js"]
     (dist / "check-appimage.js").write_text("\n".join(
         (ROOT / "scripts" / name).read_text(encoding="utf-8") for name in checks), encoding="utf-8")
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Request) as server:
@@ -136,9 +136,11 @@ def smoke(temp, report):
 
 
 if __name__ == "__main__":
-    if (sys.platform != "linux" or os.geteuid() == 0 or os.environ.get("GITHUB_EVENT_NAME") != "pull_request"
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    allow = event == "pull_request" or (event == "push" and os.environ.get("GITHUB_REF", "").startswith("refs/heads/codex/masame-v"))
+    if (sys.platform != "linux" or os.geteuid() == 0 or not allow
             or any(name.startswith("TAURI_SIGNING_") for name in os.environ)):
-        raise SystemExit("Requires an unprivileged Linux PR runner without signing credentials")
+        raise SystemExit("Requires an unprivileged Linux PR or release-branch runner without signing credentials")
     output = Path(os.environ["RUNNER_TEMP"]) / "masame-appimage-test"
     output.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory() as directory:

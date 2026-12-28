@@ -13,7 +13,7 @@ import { saveWarning, subscribeSave, warnSave } from './profileSave'
 
 const copy = {
   fr: {
-    title: 'Profil et sauvegardes', export: 'Exporter mon profil', import: 'Ouvrir une sauvegarde', daily: 'Copie du jour',
+    beforeCoach: 'Avant la 1.2', title: 'Profil et sauvegardes', export: 'Exporter mon profil', import: 'Ouvrir une sauvegarde', daily: 'Copie du jour',
     previous: 'Profil précédent', restore: 'Restaurer', work: 'Vérification du profil…', ok: 'Profil exporté.',
     info: 'Parties, analyses, exercices, progression et réglages. Le fichier est lisible en clair. Identifiants OGS et réseaux KataGo exclus.',
     detail: 'Une copie locale est créée au démarrage, au plus une fois par 24 heures.',
@@ -38,7 +38,7 @@ const copy = {
     backup: 'La copie automatique du profil a échoué.', close: 'Fermer',
   },
   en: {
-    title: 'Profile and backups', export: 'Export profile', import: 'Open a backup', daily: 'Daily backup',
+    beforeCoach: 'Before 1.2', title: 'Profile and backups', export: 'Export profile', import: 'Open a backup', daily: 'Daily backup',
     previous: 'Previous profile', restore: 'Restore', work: 'Checking your profile…', ok: 'Profile exported.',
     info: 'Games, analyses, exercises, progress and settings. The file is unencrypted. OGS credentials and KataGo networks are excluded.',
     detail: 'Masame makes a local copy on launch, at most once every 24 hours.',
@@ -63,7 +63,7 @@ const copy = {
     backup: 'The automatic profile backup failed.', close: 'Close',
   },
   es: {
-    title: 'Perfil y copias de seguridad', export: 'Exportar mi perfil', import: 'Abrir una copia', daily: 'Copia diaria',
+    beforeCoach: 'Antes de la 1.2', title: 'Perfil y copias de seguridad', export: 'Exportar mi perfil', import: 'Abrir una copia', daily: 'Copia diaria',
     previous: 'Perfil anterior', restore: 'Restaurar', work: 'Verificando tu perfil…', ok: 'Perfil exportado.',
     info: 'Partidas, análisis, ejercicios, progreso y ajustes. El archivo no está cifrado. Se excluyen los datos de acceso a OGS y las redes de KataGo.',
     detail: 'Al iniciar, Masame guarda una copia local como máximo una vez cada 24 horas.',
@@ -88,7 +88,7 @@ const copy = {
     backup: 'Falló la copia de seguridad automática del perfil.', close: 'Cerrar',
   },
   pt: {
-    title: 'Perfil e backups', export: 'Exportar meu perfil', import: 'Abrir um backup', daily: 'Backup diário',
+    beforeCoach: 'Antes da 1.2', title: 'Perfil e backups', export: 'Exportar meu perfil', import: 'Abrir um backup', daily: 'Backup diário',
     previous: 'Perfil anterior', restore: 'Restaurar', work: 'Verificando seu perfil…', ok: 'Perfil exportado.',
     info: 'Partidas, análises, exercícios, progresso e configurações. O arquivo não é criptografado. As credenciais do OGS e as redes do KataGo ficam de fora.',
     detail: 'Ao iniciar, o Masame cria uma cópia local no máximo uma vez a cada 24 horas.',
@@ -231,6 +231,8 @@ export function ProfilePanel({ blockedBy, unsaved, saveGame, expanded = false }:
       <button className="btn" disabled={busy} onClick={e => run('export', e.currentTarget)}>{d.export}</button>
       <button className="btn" ref={openFile} disabled={busy || disabled} onClick={e => run('file', e.currentTarget)}>{d.import}</button>
       {backups.daily && <button className="btn" disabled={busy || disabled} onClick={e => run('daily', e.currentTarget)}>{d.daily}</button>}
+      {backups.beforeCoach && <button className="btn" disabled={busy || disabled} onClick={e => run('beforeCoach', e.currentTarget)}>
+        {d.beforeCoach}</button>}
       {backups.previous && <button className="btn" disabled={busy || disabled} onClick={e => run('previous', e.currentTarget)}>{d.previous}</button>}
     </div>
     <p className="quiet">{disabled ? reason : d.detail}</p>

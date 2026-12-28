@@ -18,6 +18,7 @@ import { LibraryPreview } from './workspace/LibraryPreview'
 import { canPreview } from './workspace/preview'
 import { askFirst } from './files'
 import './workspace/library.css'
+import './touch/library.css'
 
 const H = 3600_000, D = 24 * H
 
@@ -37,9 +38,9 @@ export const FILTERS: Filter[] = ['all', 'ai', 'ogs', 'two', 'file']
 const SOURCES: Record<Exclude<Filter, 'all'>, Source[]> = { ai: ['ai'], ogs: ['ogs'], two: ['two'], file: ['file', 'position'] }
 /** Who the player faced: the other side, or both sides when the player's colour is unknown. */
 // the AI is named in the language shown, not the one its game was saved in
-export const named = (e: Entry, p: Entry['black']) => e.source !== 'ai' ? p : { ...p, name: e.era ? t.masterOf(e.era) : p.rank ? t.botName(p.rank) : p.name }
+export const named = (e: Entry, p: Entry['black']) => e.source !== 'ai' ? p : { ...p, name: e.initiation ? ui('Initiation', 'Starter', 'Iniciación', 'Iniciação') : e.era ? t.masterOf(e.era) : p.rank ? t.botName(p.rank) : p.name }
 export const opponents = (e: Entry) => (e.me === 1 ? [named(e, e.white)] : e.me === -1 ? [named(e, e.black)] : [e.black, e.white])
-interface Criteria { favorite?: boolean; size?: number; status?: 'reviewed' | 'unfinished' }
+interface Criteria { favorite?: boolean; size?: number; status?: 'reviewed' | 'unfinished' | 'finished' }
 /** Use just the local index. A review with zero key moments still counts as a review. */
 export function filtered(xs: Entry[], f: Filter, q: string, by: Criteria = {}): Entry[] {
   const s = searchText(q)
@@ -48,8 +49,9 @@ export function filtered(xs: Entry[], f: Filter, q: string, by: Criteria = {}): 
     && (!by.size || e.size === by.size)
     && (by.status !== 'reviewed' || !!e.review)
     && (by.status !== 'unfinished' || !e.result)
+    && (by.status !== 'finished' || !!e.result)
     && (!s || opponents(e).some(p => searchText(p.name).includes(s))
-      || !isMobile && searchText(library.displayTitle(e) ?? '').includes(s)))
+      || searchText(library.displayTitle(e) ?? '').includes(s)))
 }
 // Imported SGFs may have non-standard sizes. Keep a chosen size visible even if its last game was deleted.
 export function boardSizes(xs: Entry[], size?: number) {
@@ -111,10 +113,10 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
   const [peek, setPeek] = useState<string | null>(null)
   const previewButton = useRef<HTMLButtonElement>(null)
   const collapse = () => { setPeek(null); previewButton.current?.focus() }
-  const searchLabel = isMobile ? t.gamesSearch : t.libraryPreview.search
+  const searchLabel = t.libraryPreview.search
   const [saving, setSaving] = useState<string | null>(null)
   const favoriteFilter = useRef<HTMLButtonElement>(null), search = useRef<HTMLInputElement>(null)
-  const sizes = useMemo(() => isMobile ? [] : boardSizes(entries ?? [], by.size), [entries, by.size])
+  const sizes = useMemo(() => boardSizes(entries ?? [], by.size), [entries, by.size])
   const isFiltered = filter !== 'all' || q !== '' || !!(by.favorite || by.status || by.size)
   const refine = (criteria: Criteria) => { setPeek(null); setBy({ ...by, ...criteria }); setPages(1) }
   const reset = () => {
@@ -197,12 +199,11 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
         ))}
       </section>}
 
-      <section className={isMobile ? undefined : 'lib-panel'}>
-        {isMobile ? <div className="lab"><span>{t.gamesAll}</span><span>{list?.length || ''}</span></div>
-          : <div className="lab lib-summary">
-            <span aria-live="polite" aria-atomic="true">{ui('Bibliothèque', 'Library', 'Biblioteca', 'Biblioteca')} {list && <b>{list.length}{isFiltered && ` / ${entries?.length}`}</b>}</span>
-            {isFiltered && <button className="link" onClick={reset}>{ui('Réinitialiser', 'Reset filters', 'Restablecer filtros', 'Limpar filtros')}</button>}
-          </div>}
+      <section className="lib-panel">
+        <div className="lab lib-summary">
+          <span aria-live="polite" aria-atomic="true">{ui('Bibliothèque', 'Library', 'Biblioteca', 'Biblioteca')} {list && <b>{list.length}{isFiltered && ` / ${entries?.length}`}</b>}</span>
+          {isFiltered && <button className="link" onClick={reset}>{ui('Réinitialiser', 'Reset filters', 'Restablecer filtros', 'Limpar filtros')}</button>}
+        </div>
         {!inTauri() ? <p className="say">{t.gamesInAppOnly}</p> : <>
           {entries && (file || keeping || pin) && <div className="lib-current">
             <span role="status">{keeping ? ui('Enregistrement…', 'Saving…', 'Guardando…', 'Salvando…') : pin
@@ -215,24 +216,26 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
           </div>}
           {(isMobile || !!entries?.length || isFiltered || !!ogs.me) && <>
             <Seg label={t.gamesFilterLabel} value={filter} options={FILTERS.filter(f => !isMobile || f !== 'ogs').map(f => [f, t.gamesFilters[f]])} set={f => { setPeek(null); setFilter(f); setPages(1) }} />
-            <input ref={search} className="ogs-input" type="search" value={q} onChange={e => { setPeek(null); setQ(e.target.value); setPages(1) }} placeholder={searchLabel} aria-label={searchLabel}
+            <input ref={search} className="ogs-input" type="search" value={q} onChange={e => { setPeek(null); setQ(e.target.value); setPages(1) }} placeholder={isMobile ? ui('Titre ou adversaire', 'Title or opponent', 'Título o rival', 'Título ou adversário') : searchLabel}
+              aria-label={searchLabel}
               autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
-            {!isMobile && <div className="lib-options">
-              <button ref={favoriteFilter} aria-pressed={!!by.favorite} onClick={() => refine({ favorite: !by.favorite })}>
-                {bookmark}{ui('Favoris', 'Favorites', 'Favoritos', 'Favoritos')}
+            <div className="lib-options">
+              <button ref={favoriteFilter} aria-label={ui('Favoris', 'Favorites', 'Favoritos', 'Favoritos')} aria-pressed={!!by.favorite} onClick={() => refine({ favorite: !by.favorite })}>
+                {bookmark}{!isMobile && ui('Favoris', 'Favorites', 'Favoritos', 'Favoritos')}
               </button>
               <select aria-label={ui('Taille du goban', 'Board size', 'Tamaño del tablero', 'Tamanho do tabuleiro')} value={by.size ?? ''}
                 onChange={e => refine({ size: Number(e.target.value) || undefined })}>
-                <option value="">{ui('Toutes tailles', 'All sizes', 'Todos los tamaños', 'Todos os tamanhos')}</option>
+                <option value="">{isMobile ? ui('Taille', 'Size', 'Tamaño', 'Tamanho') : ui('Toutes tailles', 'All sizes', 'Todos los tamaños', 'Todos os tamanhos')}</option>
                 {sizes.map(n => <option key={n} value={n}>{n}×{n}</option>)}
               </select>
               <select aria-label={ui('État de la partie', 'Game status', 'Estado de la partida', 'Estado da partida')} value={by.status ?? ''}
                 onChange={e => refine({ status: (e.target.value || undefined) as Criteria['status'] })}>
-                <option value="">{ui('Tous états', 'All statuses', 'Todos los estados', 'Todos os estados')}</option>
+                <option value="">{isMobile ? ui('État', 'Status', 'Estado', 'Estado') : ui('Tous états', 'All statuses', 'Todos los estados', 'Todos os estados')}</option>
                 <option value="reviewed">{ui('Analysées', 'Reviewed', 'Analizada', 'Analisada')}</option>
+                <option value="finished">{ui('Terminées', 'Finished', 'Terminada', 'Concluída')}</option>
                 <option value="unfinished">{ui('Inachevées', 'Unfinished', 'Sin terminar', 'Em andamento')}</option>
               </select>
-            </div>}
+            </div>
           </>}
           {!!writeError && <p className="say err" role="alert">{failureText(writeError)}</p>}
           {error ? <p className="say err" role="alert">{failureText(error)}</p>
@@ -241,7 +244,8 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
             : <ul className="lib" inert={keeping}>
               {page.rows.map(e => {
                 const bs = badges(e), names = opponents(e).map((p, i) => p.name || t.color(e.me === 1 || i === 1 ? -1 : 1)).join(' / ')
-                const title = !isMobile && library.displayTitle(e)
+                const title = library.displayTitle(e)
+                const resume = isMobile && !e.result && (e.source === 'ai' || e.source === 'two')
                 const label = [title, names, t.date(e.date)].filter(Boolean).join(' · ')
                 const shown = expanded === e, previewLabel = shown ? t.libraryPreview.hide : t.libraryPreview.show
                 const mark = e.favorite ? (ui('Retirer des favoris', 'Remove from favorites', 'Quitar de favoritos', 'Remover dos favoritos')) : (ui('Ajouter aux favoris', 'Add to favorites', 'Añadir a favoritos', 'Adicionar aos favoritos'))
@@ -249,7 +253,7 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
                   {title && <bdi className="lib-title" title={title}>{title}</bdi>}
                   <span className="lib-top">
                     <span className="lib-who" title={names}>{e.me ? who(opponents(e)[0], e.me === 1 ? -1 : 1) : <>{who(e.black, 1)}<span className="vs">·</span>{who(e.white, -1)}</>}</span>
-                    <span className="lib-res">{outcome(e)}</span>
+                    <span className="lib-res" data-resume={resume || undefined}>{resume ? t.libraryPreview.open : outcome(e)}</span>
                   </span>
                   <span className="lib-sub">{[t.date(e.date), `${e.size}×${e.size}`, e.rankRead && t.lbPlayedLike(rankName(e.rankRead.all))].filter(Boolean).join(' · ')}</span>
                   {bs.length > 0 && <span className="lib-badges">{bs.map(b => <i key={b}>{b}</i>)}</span>}
@@ -259,11 +263,11 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
                   onClick={ev => { ev.currentTarget.focus({ preventScroll: true }); setPeek(shown ? null : e.id) }}>
                   <Icon name={shown ? 'eye-off' : 'eye'} />
                 </button>}
-                {!isMobile && <button className="lib-favorite" title={mark} aria-label={`${mark} · ${label}`} aria-pressed={!!e.favorite}
-                  aria-disabled={!!saving || deleting === e.id} onClick={ev => void toggleFavorite(e, ev.currentTarget)}>{bookmark}</button>}
+                <button className="lib-favorite" title={mark} aria-label={`${mark} · ${label}`} aria-pressed={!!e.favorite}
+                  aria-disabled={!!saving || deleting === e.id} onClick={ev => void toggleFavorite(e, ev.currentTarget)}>{bookmark}</button>
                 <button className="link lib-delete" disabled={!!deleting || saving === e.id} onClick={() => void erase(e)}
                   title={deleting === e.id ? t.gamesDeleting : t.gamesDelete} aria-label={t.gamesDeleteLabel(label)}>
-                  {isMobile ? (deleting === e.id ? t.gamesDeleting : t.gamesDelete) : trash}
+                  {trash}
                 </button>
                 {shown && <LibraryPreview entry={e} onOpen={cursor => onOpen(e, cursor)} disabled={deleting === e.id} />}
                 </li>
