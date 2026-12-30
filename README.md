@@ -12,7 +12,7 @@
   &nbsp; · &nbsp; <a href="README.fr.md" lang="fr">Français</a>
 </p>
 
-**Masame is a free, open-source Go board for macOS, Windows, Linux, iPhone and Android.** Play a friend, study an SGF or try a 9×9 lesson offline. Download a model to review your own games with [KataGo](https://github.com/lightvector/KataGo) on your computer. No Masame account required.
+**Masame is a free, open-source Go board for macOS, Windows, Linux, iPhone and Android.** Play a friend, study an SGF or try a 9×9 lesson offline. Download a model to review your own games with [KataGo](https://github.com/lightvector/KataGo) on your computer.[^remote] No Masame account required.
 
 | Your device | File to choose in [the latest release](https://github.com/Slymaster/masame/releases/latest) |
 | --- | --- |
@@ -61,3 +61,5 @@ Open the file with <kbd>⌘</kbd> + <kbd>O</kbd> or <kbd>Ctrl</kbd> + <kbd>O</kb
 [Build from source](docs/build.md) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/Slymaster/masame/issues/new) · [Privacy](PRIVACY.md)
 
 [MIT licence](LICENSE) · [Credits](docs/guide.md#credits) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Game sources](public/assets/classics/SOURCES.md)
+
+[^remote]: You can also send positions to a [remote engine you configure yourself](PRIVACY.md#remote-engine).

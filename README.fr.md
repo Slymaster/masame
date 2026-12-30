@@ -12,7 +12,7 @@
   &nbsp; · &nbsp; <a href="README.md" lang="en">English</a>
 </p>
 
-**Masame est un jeu de go libre et gratuit pour macOS, Windows, Linux, iPhone et Android.** Joue à deux, étudie un SGF ou découvre les règles sur un 9×9 hors ligne. Télécharge un modèle pour revoir tes parties avec [KataGo](https://github.com/lightvector/KataGo) sur ton ordinateur. Aucun compte Masame à créer.
+**Masame est un jeu de go libre et gratuit pour macOS, Windows, Linux, iPhone et Android.** Joue à deux, étudie un SGF ou découvre les règles sur un 9×9 hors ligne. Télécharge un modèle pour revoir tes parties avec [KataGo](https://github.com/lightvector/KataGo) sur ton ordinateur.[^remote] Aucun compte Masame à créer.
 
 | Ton appareil | Fichier à choisir dans [la dernière version](https://github.com/Slymaster/masame/releases/latest) |
 | --- | --- |
@@ -61,3 +61,5 @@ Ouvre le fichier avec <kbd>⌘</kbd> + <kbd>O</kbd> ou <kbd>Ctrl</kbd> + <kbd>O<
 [Compiler depuis les sources](docs/build.md#français) · [Contribuer](CONTRIBUTING.md#français) · [Signaler un problème](https://github.com/Slymaster/masame/issues/new) · [Vie privée](PRIVACY.md)
 
 [Licence MIT](LICENSE) · [Remerciements](docs/guide.fr.md#remerciements) · [Composants tiers](THIRD_PARTY_NOTICES.md) · [Sources des parties](public/assets/classics/SOURCES.md)
+
+[^remote]: Tu peux aussi envoyer des positions à un [moteur distant que tu configures toi-même](PRIVACY.md#moteur-distant).

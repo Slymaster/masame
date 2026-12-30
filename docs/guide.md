@@ -92,7 +92,7 @@ After a game, drag along the lead chart. Click an opening, middle game or endgam
 
 Masame includes the engine. **Play against AI** lists the missing models and download size, about 193 MB for a fresh two-model setup. For analysis alone, choose one analysis model. For an opponent that imitates a human rank from 20 kyu to 9 dan, add the human model. Its rank is an estimate and can differ from a server rating.
 
-The recommended list works offline. **Settings → Engine and profile → Networks** checks the current catalogue on request and can verify or repair a model. Downloads come from `media.katagotraining.org`. Masame checks their SHA-256 before use. The [network licence](https://katagotraining.org/network_license/) is separate from the app licence. After setup, play and review run locally.
+The recommended list works offline. **Settings → Engine and profile → Settings…** checks the current catalogue on request and can verify or repair a model. Downloads come from `media.katagotraining.org`. Masame checks their SHA-256 before use. The [network licence](https://katagotraining.org/network_license/) is separate from the app licence. After setup, play and review run locally. You can also set up a [remote KataGo engine](../PRIVACY.md#remote-engine) in the same sheet.
 
 ### Against the computer
 

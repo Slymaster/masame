@@ -5,6 +5,12 @@
 
 import type { Sign, SignMap, Vertex } from '@sabaki/go-board'
 
+/** How to start counting after two passes, given the engines available for this position. */
+export function countingMethod(canAnalyze: boolean, waitingForRemote: boolean) {
+  if (!canAnalyze) return 'manual'
+  return waitingForRemote ? 'wait' : 'estimate'
+}
+
 /** dead[y][x]: the stone at that point is counted as captured. */
 export type Dead = boolean[][]
 

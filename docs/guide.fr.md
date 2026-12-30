@@ -92,7 +92,7 @@ Après une partie, déplace-toi sur la courbe d’avance. Clique sur une phase, 
 
 Masame inclut le moteur. **Jouer contre l’IA** indique les modèles manquants et leur taille, environ 193 Mo pour les deux modèles d’une première installation. Pour l’analyse, un modèle suffit. Pour un adversaire qui s’inspire du jeu humain de 20 kyu à 9 dan, ajoute le modèle humain. Son niveau reste une estimation qui peut différer d’un classement en ligne.
 
-La liste recommandée fonctionne hors ligne. **Réglages → Moteur et profil → Réseaux** permet de consulter le catalogue à la demande et de vérifier ou réparer un modèle. Masame télécharge les réseaux depuis `media.katagotraining.org` et vérifie leur SHA-256. Ils ont leur propre [licence](https://katagotraining.org/network_license/). Après installation, le jeu et l’analyse fonctionnent en local.
+La liste recommandée fonctionne hors ligne. **Réglages → Moteur et profil → Réglages…** permet de consulter le catalogue à la demande et de vérifier ou réparer un modèle. Masame télécharge les réseaux depuis `media.katagotraining.org` et vérifie leur SHA-256. Ils ont leur propre [licence](https://katagotraining.org/network_license/). Après installation, le jeu et l’analyse fonctionnent en local. Tu peux aussi configurer un [moteur KataGo distant](../PRIVACY.md#moteur-distant) dans ce panneau.
 
 ### Face à l’ordinateur
 
