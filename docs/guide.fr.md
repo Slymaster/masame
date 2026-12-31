@@ -1,12 +1,16 @@
-# Masame 1.2 · Guide du joueur
+# Masame 1.3 · Guide du joueur
 
 [Masame](../README.fr.md) · [Télécharger](https://github.com/Slymaster/masame/releases/latest) · [English](guide.md)
 
 [Installation](#installation) · [Premiers gestes](#premiers-gestes) · [Étudier](#étudier) · [Analyser](#analyser) · [Entraînement](#entraînement) · [Goban et caméra](#goban-et-caméra) · [OGS](#ogs) · [Sauvegardes](#sauvegardes)
 
+**Au premier lancement**, pose une pierre pour jouer à deux sur le goban 2D. Aucun compte, téléchargement de modèle ou serveur de jeu n’est nécessaire. Sur téléphone, touche deux fois la même intersection pour confirmer ton coup. Sur ordinateur, le panneau se trouve à droite par défaut.
+
+[Découvrir les outils de la 1.3](1.3.fr.md) · [Comparer les six thèmes](gallery.fr.md) · [Observer sur Pandanet ou essayer KGS](1.3.fr.md#jouer-et-observer-en-ligne) · [Téléchargements et empreintes](../README.fr.md#télécharger)
+
 ## Installation
 
-Choisis le fichier adapté à ton ordinateur dans les pièces jointes de la [dernière version publiée](https://github.com/Slymaster/masame/releases/latest), sous **Assets**. Vérifie le numéro de version. Ce guide décrit l’interface de Masame 1.2 · Guide du joueur. Les archives du code source, les signatures `.sig` et les paquets de mise à jour `.app.tar.gz` ont d’autres usages.
+Choisis le fichier adapté à ton ordinateur dans les pièces jointes de la [dernière version publiée](https://github.com/Slymaster/masame/releases/latest), sous **Assets**. Vérifie le numéro de version. Les archives du code source, les signatures `.sig` et les paquets de mise à jour `.app.tar.gz` ont d’autres usages.
 
 ### macOS
 
@@ -29,9 +33,15 @@ Les paquets x86_64 nécessitent glibc 2.35 ou plus récent. Choisis le `.deb` po
 - Pour le son des pierres, installe les greffons « good » de GStreamer (`gstreamer1.0-plugins-good` sur Debian et Ubuntu).
 - KataGo utilise OpenCL ou le processeur. Si WebGL 2 est indisponible, Masame affiche son goban 2D.
 
+### Android et iPhone
+
+Sur Android 7 ou plus récent, choisis l’APK signé pour ARM64. **Masame GitHub** a sa propre bibliothèque. Pour transférer des parties depuis une autre installation, [exporte ton profil](#sauvegardes) et vérifie la sauvegarde avant toute modification. L’[empreinte du certificat](release-notes/v1.3.0.md#downloads) est distincte du SHA-256 du fichier APK.
+
+Sur iPhone, l’IPA ARM64 vise iOS 16.4 ou plus récent. Il est fourni sans signature pour le développement. Il faut le signer et disposer d’un profil de provisionnement compatible. Les téléchargements GitHub sont indépendants des boutiques.
+
 ### Mises à jour
 
-Sauvegarde les parties importantes avant de changer de version. Dans la 1.0, ouvre **Réglages → Général → Mises à jour**. Tu peux désactiver la vérification quotidienne. **Installer et redémarrer** télécharge et vérifie le paquet adapté. Tu peux annuler le transfert ou le relancer après un échec. Seul le lien de téléchargement manuel ouvre GitHub.
+Sauvegarde les parties importantes avant de changer de version. Ouvre **Réglages → Général → Mises à jour**. Tu peux désactiver la vérification quotidienne. **Installer et redémarrer** télécharge et vérifie le paquet adapté. Tu peux annuler le transfert ou le relancer après un échec. Seul le lien de téléchargement manuel ouvre GitHub.
 
 **Tu utilises le DEB ou le RPM de la 0.9.0 ?** Installe une première fois le paquet 1.0 du même format à la main. Les mises à jour suivantes passent par le gestionnaire de paquets du système. Il faut une installation standard dans `/usr/bin/masame`, `pkexec` et un agent graphique d’authentification. C’est le système qui demande l’autorisation. Masame ne te demande jamais le mot de passe administrateur.
 
@@ -39,7 +49,7 @@ Sauvegarde les parties importantes avant de changer de version. Dans la 1.0, ouv
 
 Ouvre **Apprendre → Premiers gestes**. Pose une pierre noire en D4. Les quatre intersections vides numérotées sont ses libertés. Découvre ensuite la capture, la fuite, le ko et le comptage avant d’essayer une partie guidée sur 9×9. Tu peux revenir aux leçons précédentes sans modifier tes résultats.
 
-Dans la [version 1.1](release-notes/v1.1.0.md#français), choisis **Apprendre → Première capture**. Tu joues Noir sur un petit goban 5×5. Blanc répond à chaque coup. Pour gagner, ferme la dernière liberté d’une pierre ou d’un groupe adverse. **Voir un indice** marque une intersection et t’explique pourquoi y jouer. **Annuler** te ramène avant ton dernier coup, même après une défaite.
+Choisis **Apprendre → Première capture**. Tu joues Noir sur un petit goban 5×5. Blanc répond à chaque coup. Pour gagner, ferme la dernière liberté d’une pierre ou d’un groupe adverse. **Voir un indice** marque une intersection et t’explique pourquoi y jouer. **Annuler** te ramène avant ton dernier coup, même après une défaite.
 
 Dans **Apprendre → Aujourd’hui**, ouvre **Partie guidée 9×9**. Pars d’un goban vide et vérifie le score après deux passes. Pour choisir librement chaque coup, lance **Jeu libre · Initiation** depuis **Jouer** ou **Apprendre**. L’adversaire local joue sans modèle, sans pendule et sans classement. Au comptage, touche un groupe pour corriger son statut. Tu peux reprendre le jeu avant de valider.
 
@@ -130,7 +140,7 @@ Explore les [matières et les décors](stones-and-scenes.md), du jade aux pierre
 
 ## OGS
 
-Choisis OGS dans Jouer et connecte-toi dans ton navigateur. Cherche une partie en direct ou par correspondance, défie un joueur, observe une partie ou ouvre un résultat. Les notifications fonctionnent pendant que Masame est ouvert. À la première connexion, Masame recherche les parties terminées au cours des dernières 24 heures.
+Sur ordinateur, choisis OGS dans Jouer et connecte-toi dans ton navigateur. Cherche une partie en direct ou par correspondance, défie un joueur, observe une partie ou ouvre un résultat. Les notifications fonctionnent pendant que Masame est ouvert. À la première connexion, Masame recherche les parties terminées au cours des dernières 24 heures.
 
 Masame suspend l’assistance pendant le jeu en ligne et sur les copies identifiées comme actives. Cette protection s’applique aussi pendant l’observation d’une partie OGS en cours. N’analyse jamais une partie en cours avec une copie externe. En cas de coupure, attends de retrouver la position du serveur avant de décider si tu dois rejouer.
 

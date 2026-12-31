@@ -35,7 +35,7 @@ export const PORTABLE = [
   'masame.firstLesson.joseki', 'masame.firstLesson.fuseki', 'masame.learn.tab', 'masame.workspace',
   'masame.coach', 'masame.practicePlan', 'masame.firstSteps', 'masame.studyDraft', 'masame.studio',
 ]
-const settings = new Set(('lang opponent ogsSpeed color myRank aiRank autoAdjust botResign delay territory renderer camera light sunMinute hemisphere highContrast ' +
+const settings = new Set(('theme themeBoard lang opponent ogsSpeed color myRank aiRank autoAdjust botResign delay territory renderer camera light sunMinute hemisphere highContrast ' +
   'decor stones ambientSound depthOfField opponentHand goban wood langChosen panelHidden coords autoUpdate updateChecked autoplay ' +
   'botResignMigrated localRules localKomi handicap clock style era mentor').split(' '))
 const record = (x: unknown): x is Record<string, unknown> => !!x && !Array.isArray(x) && typeof x === 'object'

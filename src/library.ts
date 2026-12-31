@@ -10,7 +10,10 @@ import type { Reading } from './rank'
 import type { Moment } from './review'
 import { loadSgf, saveSgf } from './sgf'
 import { pendingSave, retrySaves } from './profileSave'
-import { LocalizedError } from './i18n'
+import { LocalizedError, type Msg } from './i18n'
+import { ui } from './i18n/ui'
+import { protectedSource } from './ogsSafety'
+import { fileMetadata, mainLineKey, originOf, servers, validOrigin, type Origin } from './archives/provenance'
 
 export type Source = 'ai' | 'two' | 'ogs' | 'file' | 'position'
 export interface Side { name: string; rank: string }
@@ -18,6 +21,8 @@ export interface Entry {
   id: string // [A-Za-z0-9_-]{1,64}: the file name too (see newId)
   date: number // when the game began (ms since the epoch)
   source: Source
+  fileServer?: Origin // descriptive provenance only, independent of native OGS session fields
+  fileLine?: string // possible repetition, never used to replace an SGF
   favorite?: boolean
   title?: string // SGF game name (GN), or its event (EV). Legacy indexes need no migration.
   size: number; komi: number; handicap: number
@@ -262,6 +267,60 @@ export function rememberTitle(id: string, g: Game) {
   set([...entries])
 }
 
+// Read missing pre-1.3 file metadata only when the file filter or the import
+// panel needs it. Leave disk, recent order and optimistic write identities intact.
+const legacyFile = new WeakMap<Entry, ReturnType<typeof fileMetadata>>()
+export function fileOrigin(e: Entry): Origin | undefined {
+  if (e.source !== 'file' || e.ogsId !== undefined) return
+  return validOrigin(e.fileServer) ? e.fileServer : legacyFile.get(e)?.fileServer ?? 'unknown'
+}
+
+export const needsFileOrigin = (e: Entry) =>
+  e.source === 'file' && e.ogsId === undefined && !validOrigin(e.fileServer) && !legacyFile.has(e)
+export async function learnFileOrigins(live: () => boolean) {
+  let changed = false, skipped = 0
+  for (const e of entries ?? []) {
+    if (!live()) return
+    if (!needsFileOrigin(e)) continue
+    const valid = guard(e.id)
+    try {
+      const text = await readQueued(e.id)
+      if (!live()) return
+      if (!valid()) continue
+      const g = loadSgf(text)
+      if (protectedSource(g) !== null) continue
+      legacyFile.set(e, fileMetadata(g))
+      changed = true
+    } catch { skipped++ }
+  }
+  if (live() && changed && entries) set([...entries])
+  return skipped
+}
+
+export function inspectFile(g: Game, xs: Entry[] | null = entries) {
+  if (protectedSource(g) !== null) return
+  const id = newId('file', { hash: hash64(saveSgf(g)) })
+  const exact = xs?.find(e => e.source === 'file' && e.ogsId === undefined && e.id === id)
+  const line = !exact && mainLineKey(g)
+  const similar = line ? xs?.find(e => e.source === 'file' && e.ogsId === undefined &&
+    (e.fileLine ?? legacyFile.get(e)?.fileLine) === line) : undefined
+  return { exact, similar, origin: exact && fileOrigin(exact) !== 'unknown' ? fileOrigin(exact)! : originOf(g) }
+}
+
+/** A short non-blocking note for the existing Open command. Nothing is kept until requested. */
+export function importHint(g: Game): Msg | undefined {
+  const info = inspectFile(g)
+  if (!info) return
+  return d => [
+    info.origin === 'unknown' ? 'SGF' : servers[info.origin],
+    g.info.result && d.resultShort(g.info.result),
+    info.exact ? ui('Déjà dans Mes parties', 'Already in My games', 'Ya en Mis partidas', 'Já está em Minhas partidas', '我的棋局中已存在')
+      : info.similar ? ui('Même ligne dans Mes parties', 'Same line in My games', 'Misma línea en Mis partidas',
+        'Mesma linha em Minhas partidas', '我的棋局中有相同手顺')
+        : ui('Conserver dans Mes parties', 'Keep via My games', 'Guardar desde Mis partidas', 'Salvar em Minhas partidas', '可在我的棋局中保存'),
+  ].filter(Boolean).join(' · ')
+}
+
 /** An entry for a game, from its info and its SGF root properties (BR/WR ranks, HA, DT); `o` sets or overrides the rest. */
 export function entryOf(g: Game, o: { id: string; source: Source; me: Sign | 0 } & Partial<Entry>): Entry {
   const d = g.root.data, first = (k: string) => d[k]?.[0] ?? ''
@@ -306,9 +365,9 @@ export async function keep(g: Game, source: Source, me: Sign | 0, extra: Partial
   else blocked.delete(id) // a new Game object is an explicit import; an already bound board never gets here
   const importedRules = source === 'ogs' && reimport ? g.info.rules : undefined
   try {
-    // A failed index read cannot establish that an annotated OGS copy is absent.
-    const xs = importedRules?.trim() ? await load() : await load().catch(() => null)
-    if (live() && !xs?.some(e => e.id === id)) await write(id, sgf, entryOf(g, { id, source, me, ...source === 'file' && { added: Date.now() }, ...extra }))
+    // A failed index read cannot establish that an annotated copy is absent.
+    const xs = source === 'file' || importedRules?.trim() ? await load() : await load().catch(() => null)
+    if (live() && !xs?.some(e => e.id === id)) await write(id, sgf, entryOf(g, { id, source, me, ...source === 'file' && { added: Date.now(), ...fileMetadata(g) }, ...extra }))
     else if (live() && source === 'file') rememberTitle(id, g)
     else if (live() && importedRules?.trim()) {
       // A live game kept by an older version may be missing RU. Change only the stored root's

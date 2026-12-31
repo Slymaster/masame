@@ -1,4 +1,4 @@
-import type { Lang } from '../i18n'
+import { dicts, type Lang } from '../i18n'
 import { ui } from '../i18n/ui'
 import type { Game } from '../game'
 import type { IconName } from '../Icon'
@@ -60,23 +60,23 @@ export interface Match {
 }
 
 function findMoves(q: string, { game, go }: Line, locale: Lang): Match[] | null {
-  const number = q.match(/^(?:#|n°|coup|move|jugada|jogada)?\s*(\d+)$/u)
+  const number = q.match(/^(?:#|n°|coup|move|jugada|jogada|zug|mossa|手|수)?\s*(\d+)$/u)
   const coordinate = q.match(/^([a-z])\s*([0-9]{1,2})$/u)
-  const captures = /^(?:prises?|captures?|capturas?)$/.test(q)
-  const passes = /^(?:pass(?:es|e)?|pases?)$/.test(q)
-  const notes = /^(?:notes?|notas?|comentarios?|commentaires?|comments?)$/.test(q)
-  const ink = /^(?:reperes?|marcas?|annotations?|marques?|marks?|markup)$/.test(q)
+  const captures = /^(?:prises?|captures?|capturas?|catture|cattura|gefangene|잡은 돌|따낸 돌|アゲハマ|取り)$/.test(q)
+  const passes = /^(?:pass(?:es|e|en|i|a)?|pases?|패스|한 수 쉼|パス)$/.test(q)
+  const notes = /^(?:notes?|notas?|notizen|notiz|주석|메모|注釈|コメント|comentarios?|commentaires?|comments?)$/.test(q)
+  const ink = /^(?:reperes?|marcas?|annotations?|marques?|marks?|markup|markierungen?|segni|표시|印)$/.test(q)
   if (!number && !coordinate && !captures && !passes && !notes && !ink) return null
   const rows: Match[] = []
   const { moves, info: { size } } = game
   const add = (n: number, at: number, taken = 0) => {
     const move = moves[at - 1]?.setup ? null : moves[at - 1]
-    const title = n === 0 ? ui('Position initiale', 'Starting position', 'Posición inicial', 'Posição inicial', '初始局面', locale) : (ui('Coup ', 'Move ', 'Jugada ', 'Jogada ', '第 ', locale)) + n + (locale === 'zh' ? ' 手' : '')
+    const title = n === 0 ? ui('Position initiale', 'Starting position', 'Posición inicial', 'Posição inicial', '初始局面', locale) : dicts[locale].move(n)
     const color = move?.sign === 1 ? ui('Noir', 'Black', 'Negro', 'Preto', '黑', locale) : ui('Blanc', 'White', 'Blanco', 'Branco', '白', locale)
     const point = move?.vertex ? gtp(move.vertex, size) : ui('passe', 'pass', 'pase', 'passe', '停一手', locale)
     let section = move ? color + ' · ' + point : ui('Position', 'Position', 'Posición', 'Posição', '局面', locale)
     if (ink) section += ui(' · Repères', ' · Markup', ' · Marcas', ' · Marcas', ' · 标记', locale)
-    if (taken) section += ' · ' + taken + (ui(' prise', ' capture', ' captura', ' captura', ' 提子', locale)) + (locale !== 'zh' && taken > 1 ? 's' : '')
+    if (taken) section += ' · ' + dicts[locale].captures(taken)
     rows.push({ id: 'at-' + at, title, section, icon: 'target', at, stone: move?.sign || undefined, run: () => go(at) })
   }
   if (number) {
@@ -116,9 +116,10 @@ export function findDestinations(query: string, actions: Actions, line: Line | n
     if (!run) continue
     const [es, pt, zh, more] = translated[id]
     const title = ui(french, english, es, pt, zh, locale)
-    const section = sections[group][{ fr: 0, en: 1, es: 2, pt: 3, zh: 4 }[locale]]
+    const [frSection, enSection, esSection, ptSection, zhSection] = sections[group]
+    const section = ui(frSection, enSection, esSection, ptSection, zhSection, locale)
     const label = searchText(title)
-    const haystack = searchText([french, english, es, pt, zh, more, tags, section].join(' '))
+    const haystack = searchText([french, english, es, pt, zh, more, tags, section, title].join(' '))
     if (!words.every(word => haystack.includes(word))) continue
     const rank = !q || label === q ? 0 : label.startsWith(q) ? 1 : words.every(word => label.includes(word)) ? 2 : 3
     rows.push({ rank, item: { id, title, section, icon, hotkey, run } })

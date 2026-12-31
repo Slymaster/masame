@@ -15,6 +15,8 @@ mod library;
 mod menu;
 mod networks;
 mod ogs;
+mod pandanet;
+mod kgs;
 
 use engine::{Engine, Spec, Status};
 use failure::{Failure, Res};
@@ -718,6 +720,8 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_opener::init());
     let builder = builder
+        .manage(kgs::Kgs::default())
+        .manage(pandanet::Pandanet::default())
         .manage(library::Library::default())
         .manage(library::Preview::default())
         .manage(FlushState::default())
@@ -778,6 +782,8 @@ pub fn run() {
             networks_presets, networks_catalog, networks_state, network_verify, network_download, network_cancel, network_delete, network_set_active,
             engine_status, engine_start, engine_stop, engine_analyze, engine_log_tail, open_link, set_language, set_menu_enabled, take_opened,
             #[cfg(desktop)] update_check, #[cfg(desktop)] update_install, #[cfg(desktop)] update_cancel, #[cfg(desktop)] print_page,
+            kgs::kgs_login, kgs::kgs_poll, kgs::kgs_play, kgs::kgs_close,
+            pandanet::pandanet_list, pandanet::pandanet_watch, pandanet::pandanet_next, pandanet::pandanet_close,
             ogs::ogs_login, ogs::ogs_login_cancel, ogs::ogs_token, ogs::ogs_logout, ogs::ogs_rating_history, ogs::ogs_assistance,
             library::library_list, library::library_read, library::library_write, library::library_delete,
             #[cfg(desktop)] hand::hand_bytes,

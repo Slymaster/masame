@@ -61,3 +61,44 @@ describe('the opponent’s hand setting', () => {
     saved({ opponentHand: true }); expect(loadSettings().opponentHand).toBe(true)
   })
 })
+
+describe('themes and the studio', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  it.each([null, {}])('opens the original 2D kaya board for two local players on first launch (%j)', empty => {
+    saved(empty)
+    expect(loadSettings()).toMatchObject({
+      theme: 'auto', themeBoard: false, renderer: '2d', wood: 'kaya', stones: 'japonaise',
+      opponent: 'human', clock: 'off', panelHidden: false, coords: true,
+    })
+  })
+
+  it('preserves the original scene selection for older profiles', () => {
+    saved({ renderer: '3d', lang: 'fr' })
+    expect(loadSettings()).toMatchObject({ theme: 'auto', themeBoard: false, renderer: '3d' })
+  })
+
+  it.each(['human', 'ai', 'ogs'])('keeps the saved opponent %s, board and language', opponent => {
+    const old = { opponent, theme: 'celadon', themeBoard: true, renderer: '3d', lang: 'fr', langChosen: true, coords: false }
+    saved(old)
+    expect(loadSettings()).toMatchObject(old)
+  })
+
+  it.each(['celadon', 'indigo', 'washi', 'laque', 'brume', 'prune'])('round-trips %s through a portable profile', async theme => {
+    const { portableStores } = await import('./profile')
+    for (const themeBoard of [true, false]) {
+      const prefs = { theme, themeBoard, renderer: '3d', coords: false }
+      const backup = portableStores({ getItem: key => key === 'baduk.settings' ? JSON.stringify(prefs) : null })
+      saved(JSON.parse(backup['baduk.settings']))
+      expect(loadSettings()).toMatchObject(prefs)
+    }
+  })
+
+  it('avoids forcing a board when a theme or a flag is invalid', () => {
+    for (const theme of ['auto', 'invalid', 42, ['indigo'], {}]) {
+      saved({ theme, themeBoard: true })
+      expect(loadSettings()).toMatchObject({ theme: 'auto', themeBoard: false })
+    }
+    saved({ theme: 'prune', themeBoard: 'false' })
+    expect(loadSettings()).toMatchObject({ theme: 'prune', themeBoard: false })
+  })
+})

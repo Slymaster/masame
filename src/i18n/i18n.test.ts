@@ -60,7 +60,8 @@ describe('language setting', () => {
     expect(storedLang({ lang: 'fr', langChosen: true })).toBe('fr')
     expect(storedLang({ lang: 'en', langChosen: true })).toBe('en')
     expect(storedLang({ lang: 'zh', langChosen: true })).toBe('zh')
-    expect(storedLang({ lang: 'de', langChosen: true })).toBe('en')
+    expect(storedLang({ lang: 'de', langChosen: true })).toBe('de')
+    expect(storedLang({ lang: 'xx', langChosen: true })).toBe('en')
   })
 })
 

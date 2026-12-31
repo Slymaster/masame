@@ -135,13 +135,21 @@ The `goban-engine` package ships no licence file: `THIRD_PARTY_LICENSES.txt` giv
 - Copyright (c) 2022 Open Spaced Repetition
 - `src/joseki/fsrs.ts` reimplements the FSRS-4.5 formulas and copies its 17 default weights for the joseki trainer's spaced repetition. No package is bundled.
 
-### Fonts (bundled via Fontsource)
+### Fonts
 | Font | Licence | Copyright |
 |---|---|---|
 | Cormorant Garamond (@fontsource/cormorant-garamond) | SIL Open Font License 1.1 | Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant) |
 | Manrope (@fontsource/manrope) | SIL Open Font License 1.1 | Copyright 2019 The Manrope Project Authors (github.com/sharanda/manrope) |
+| Archivo | SIL Open Font License 1.1 | Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) |
+| Barlow Condensed | SIL Open Font License 1.1 | Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) |
+| Bricolage Grotesque | SIL Open Font License 1.1 | Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage) |
+| EB Garamond | SIL Open Font License 1.1 | Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12) |
+| IBM Plex Mono | SIL Open Font License 1.1 | Copyright © 2017 IBM Corp. with Reserved Font Name "Plex" |
+| Marcellus | SIL Open Font License 1.1 | Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names "Marcellus" |
+| Nunito Sans | SIL Open Font License 1.1 | Copyright 2016 The Nunito Sans Project Authors (https://github.com/Fonthausen/NunitoSans) |
+| Source Sans 3 | SIL Open Font License 1.1 | Copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries. |
 
-The OFL requires that the copyright notice and licence travel with the fonts when they are redistributed; the fonts may not be sold on their own. The licence text is in each package's `LICENSE` file.
+The OFL requires that the copyright notice and licence travel with the fonts when they are redistributed; the fonts may not be sold on their own. The licence text is included in each package’s `LICENSE` file or in `public/assets/themes/polices`, and in the bundled third-party notices.
 
 ---
 

@@ -1,0 +1,60 @@
+.igs-panel {
+  max-width: 760px;
+  width: 100%;
+  margin-inline: auto;
+  padding: clamp(12px, 3vmin, 36px) clamp(12px, 3vw, 34px);
+  display: grid;
+  gap: 16px;
+  color: var(--ink);
+  font-family: var(--f-ui);
+}
+.igs-panel h2 { font: 600 clamp(24px, 3.6vmin, 34px)/1.12 var(--f-title); margin: 0; outline: none }
+.igs-panel p { margin: 0 }
+.igs-panel .btn { white-space: normal; min-height: 44px }
+.igs-panel .link { min-height: 40px }
+.igs-panel[data-stage="home"] { max-width: 580px; gap: 0; padding-block: clamp(18px, 7vh, 85px) }
+.igs-intro { display: grid; gap: 17px; justify-items: start }
+.igs-intro p { max-width: 55ch; font-size: 14px }
+.igs-toolbar, .igs-filter { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0 }
+.igs-filter input { min-width: 0; flex: 1; min-height: 44px; font-size: 16px }
+.igs-list { min-width: 0 }
+.igs-table {
+  display: grid; grid-template-columns: 1fr 1fr .7fr 1fr; min-height: 52px; width: 100%;
+  align-items: center; border: 0; border-bottom: 1px solid var(--rule); background: transparent;
+  font-variant-numeric: tabular-nums; color: var(--muted); cursor: pointer;
+  gap: 8px; font-size: 13px; text-align: left; padding: 3px 6px;
+}
+.igs-table:hover { background: var(--hover) }
+.igs-table > :first-child { color: var(--ink); font-weight: 600 }
+.igs-table > :last-child { text-align: right }
+.igs-ranks { display: inline-grid; grid-template-columns: 12px 1fr 12px 1fr; align-items: center; gap: 5px; max-width: 120px }
+.igs-b, .igs-w { display: inline-block; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px var(--rule-2); background: var(--stone-b) }
+.igs-w { background: var(--stone-w) }
+.igs-board { width: min(100%, max(210px, 100dvh - 255px)); aspect-ratio: 1; place-self: center }
+.igs-board canvas { pointer-events: none; max-width: 100%; height: auto }
+.igs-panel :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+@media (max-width: 520px) {
+  .igs-table { grid-template-columns: 1fr 1fr; row-gap: 4px; padding-block: 8px }
+  .igs-ranks { justify-self: end; column-gap: 7px }
+  .igs-board { width: 100% }
+  .igs-panel h2 { font-size: 25px }
+  .igs-toolbar { flex-wrap: wrap }
+}
+/* Match the playing board's panel preference, including when a table closes. */
+@media (min-width: 860px) and (min-height: 520px) {
+  .igs-panel:has(.igs-board) {
+    max-width: 1400px; min-height: 100%; align-content: center;
+    grid-template-columns: minmax(0, 1fr) clamp(235px, 25vw, 320px);
+    grid-template-areas: "board table" "board status"; grid-template-rows: 1fr 1fr;
+    gap: 20px clamp(20px, 4vw, 68px);
+  }
+  .online-room[data-panel-left] .igs-panel:has(.igs-board) {
+    grid-template-columns: clamp(235px, 25vw, 320px) minmax(0, 1fr);
+    grid-template-areas: "table board" "status board";
+  }
+  .igs-panel:has(.igs-board) .igs-toolbar { grid-area: table; flex-wrap: wrap; align-self: end }
+  .igs-panel:has(.igs-board) .igs-toolbar:last-child {
+    grid-area: status; align-self: start; border-top: 1px solid var(--rule); padding-top: 18px;
+  }
+  .igs-panel .igs-board { grid-area: board; width: min(100%, 100dvh - 160px) }
+}

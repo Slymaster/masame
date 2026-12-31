@@ -9,7 +9,7 @@ export function preferences(): Comfort {
   try {
     const v = JSON.parse(readPortable(localStorage, KEY) ?? 'null')
     if (v?.v === 1) return { v: 1, zoom: [100, 110, 125, 150].includes(v.zoom) ? v.zoom : 100, contrast: v.contrast === true, still: v.still === true,
-      ...(v.panelLeft === true && { panelLeft: true }),
+      ...(typeof v.panelLeft === 'boolean' && { panelLeft: v.panelLeft }),
       ...(validPresets(v.presets) && { presets: v.presets }) }
   } catch { /* optional preferences */ }
   return defaults

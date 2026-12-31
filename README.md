@@ -1,28 +1,72 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop/masame-dusk.jpg">
-    <img width="100%" src="docs/images/desktop/masame-day.jpg" alt="Masame. Shusaku’s 127th move against Gennan Inseki on a kaya board.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/1.3/night.jpg">
+    <img width="100%" src="docs/images/1.3/day.jpg" alt="Masame 1.3 · A Go board for play and study. Shūsaku’s move 127, K11.">
   </picture>
 </h1>
 
 <p align="center">
-  <strong><a href="https://github.com/Slymaster/masame/releases/latest">Download Masame</a></strong>
-  &nbsp; · &nbsp; <a href="docs/release-notes/v1.2.2.md">What’s new in 1.2</a>
+  <strong><a href="#download">Download 1.3.0</a></strong>
+  &nbsp; · &nbsp; <a href="docs/gallery.md">Six themes</a>
+  &nbsp; · &nbsp; <a href="docs/1.3.md">Try move 127</a>
   &nbsp; · &nbsp; <a href="docs/guide.md">Player’s guide</a>
-  &nbsp; · &nbsp; <a href="README.fr.md" lang="fr">Français</a>
+  &nbsp; · &nbsp; <a href="README.fr.md">Français</a>
 </p>
 
-**Masame is a free, open-source Go board for macOS, Windows, Linux, iPhone and Android.** Learn the rules, play a full 9×9 game against a local opponent and replay turning points offline. Download a model to review your own games with [KataGo](https://github.com/lightvector/KataGo) on your computer. No Masame account required.
+**Masame is a free, open-source Go board for desktop and phone.** Put down the first stone, pass the board to a friend or learn by playing a guided 9×9 game. Open a record from your club and follow one fight across the board. All of this works offline, without an account or a model download.
 
-| Your device | File to choose in [the latest release](https://github.com/Slymaster/masame/releases/latest) |
+## Download
+
+| Platform | Install Masame 1.3.0 |
 | --- | --- |
-| Mac · macOS 13+ | `aarch64.dmg` for Apple Silicon or `x64.dmg` for Intel |
-| Windows · x64 | `x64-setup.exe` · [unsigned installer](docs/guide.md#windows) |
-| Linux · x86_64 | `.AppImage`, `.deb` or `.rpm` · [requirements](docs/guide.md#linux) |
-| Android · ARM64 | Signed **Masame GitHub** APK with separate app data |
-| iPhone · iOS 16.4+ | Unsigned developer IPA, requires Apple signing and provisioning |
+| macOS 13+ | [Apple Silicon](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_aarch64.dmg) · [Intel](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_x64.dmg) · signed and notarized |
+| Windows x64 | [Setup](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_x64-setup.exe) · no Authenticode signature |
+| Linux x86_64 | [AppImage](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_amd64.AppImage) · [DEB](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_amd64.deb) · [RPM](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame-1.3.0-1.x86_64.rpm) |
+| Android 7+ · ARM64 | [Signed APK](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_android_arm64.apk) · installs separately as Masame GitHub |
+| iPhone · iOS 16.4+ | [Unsigned developer IPA](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_iphone_arm64_unsigned.ipa) · requires Apple signing and provisioning |
 
-The examples below use **Masame 1.0**. Check the version on the download page. [Upgrading from 0.9?](docs/guide.md#updates)
+[SHA-256 checksums](https://github.com/Slymaster/masame/releases/download/v1.3.0/SHA256SUMS.txt) · [Installation](docs/guide.md#installation) · [Release notes in nine languages](https://github.com/Slymaster/masame/releases/tag/v1.3.0)
+
+## The first stone
+
+A new installation opens on a 19×19 kaya board with Japanese stones, a linen background and the controls on the right. Place a stone anywhere. On a phone, tap once to preview and again to confirm. The controls sit below the board.
+
+[![Masame on first launch. The local board is ready alongside First steps, Play together and Play against AI.](docs/images/1.3/first.jpg)](docs/1.3.md)
+
+- **New to Go?** Open [First steps](docs/guide.md#first-steps). Learn how to capture a stone, practise on 5×5 and count your first 9×9 game.
+- **At the club?** Play both colours, open an SGF or print a [short lesson on liberties](docs/examples/Masame-D4-EN.pdf). Save and compare variations.
+- **Reviewing a game?** Try your own reply before asking [KataGo](docs/guide.md#katago-models). Its optional models run locally after download.
+
+## Six ways to read the same game
+
+The position below is from [Shūsaku versus Gennan Inseki, 1846](public/assets/classics/ear-reddening-1846.sgf). Black has just played K11. Open **Settings → Themes** or press <kbd>Shift</kbd> + <kbd>T</kbd> on desktop. Select a theme to see both screen sizes.
+
+| [Céladon](docs/gallery.md#céladon) | [Indigo](docs/gallery.md#indigo) | [Washi](docs/gallery.md#washi) |
+| :---: | :---: | :---: |
+| [![Céladon · Pale green page and kaya](docs/images/1.3/celadon.jpg)](docs/gallery.md#céladon) | [![Indigo · Six moves in the margin](docs/images/1.3/indigo.jpg)](docs/gallery.md#indigo) | [![Washi · Ink on ivory paper](docs/images/1.3/washi.jpg)](docs/gallery.md#washi) |
+| Pale green page and kaya | Six moves in the margin | Ink on ivory paper |
+
+| [Laque](docs/gallery.md#laque) | [Brume](docs/gallery.md#brume) | [Prune](docs/gallery.md#prune) |
+| :---: | :---: | :---: |
+| [![Laque · Katsura and two bowls](docs/images/1.3/laque.jpg)](docs/gallery.md#laque) | [![Brume · A timeline below the grid](docs/images/1.3/brume.jpg)](docs/gallery.md#brume) | [![Prune · A star on the last move](docs/images/1.3/prune.jpg)](docs/gallery.md#prune) |
+| Katsura and two bowls | A timeline below the grid | A star on the last move |
+
+[Compare all six on desktop and phone](docs/gallery.md) · Each changes the lettering, board, stones and reading layout. **Automatic** restores the original look. Switching to 3D and back keeps your 2D board. Choose the left or right side under **Settings → Reading comfort**.
+
+## What happens after K11?
+
+Choose **Indigo** and open **The Classics → The ear-reddening game** in the theme gallery. At move 127, turn on **Local moves**. Advance one step with the 5×5 square in the centre.
+
+<details>
+<summary><strong>Where does Masame take you?</strong></summary>
+
+The next change in the square is move **136**. Return to 127 and replay the eight intervening moves. Then use **Overlay** to pin the original position and follow the differences.
+
+[![Indigo shows move 127 and a selectable list of recent moves.](docs/images/1.3/indigo.jpg)](docs/1.3.md#try-it-in-a-minute)
+
+</details>
+
+Try [Find a shape and Two voices](docs/1.3.md#study-a-record-offline) to match a corner across games or compare two teachers’ comments on the same sequence. In **My games**, filter by SGF origin and check possible duplicates before saving.
 
 ## Two moves, one escape
 
@@ -39,25 +83,28 @@ Black plays D6 on the left and C5 on the right. White extends at D5 on both boar
 
 </details>
 
-[Download Crossroads at D4](https://github.com/Slymaster/masame/raw/fd0e285bf8d25301dc59927a815c4fefbaf2b9a7/docs/examples/crossroads-d4.sgf) · [Read the SGF](docs/examples/crossroads-d4.sgf) · [Printable lesson (PDF)](docs/examples/Masame-D4-EN.pdf)
+[Download Crossroads at D4](https://github.com/Slymaster/masame/raw/v1.3.0/docs/examples/crossroads-d4.sgf) · [Read the SGF](docs/examples/crossroads-d4.sgf) · [Printable lesson (PDF)](docs/examples/Masame-D4-EN.pdf)
 
 Open the file with <kbd>⌘</kbd> + <kbd>O</kbd> or <kbd>Ctrl</kbd> + <kbd>O</kbd>. Choose **Study** and click the eye beside the variation count. Use the numbers above the boards to select **4** and **5**. Step through both lines with <kbd>←</kbd> and <kbd>→</kbd>. You can do this without KataGo.
 
-## At the board
+## Online play is optional
 
-![Masame in free camera mode with the 1846 game open and the four desktop activities beside the goban.](docs/images/desktop/seat-en.jpg)
+| Service | Access in Masame | Availability |
+| --- | --- | --- |
+| [OGS](docs/guide.md#ogs) | Live and correspondence games, observation and records | Desktop |
+| [KGS](docs/1.3.md#kgs--experimental) | Experimental unranked play over HTTPS on Masame’s goban | Desktop and phone. Simulated game flow tested. A complete live game remains unverified. |
+| [Pandanet / IGS](docs/1.3.md#pandanet--guest-observation) | Live public games, guest observation only | Desktop and phone. Unencrypted guest connection, no personal credentials. |
 
-*Masame* (柾目) means the straight grain of quartersawn wood. The board above shows [Shusaku’s game against Gennan Inseki](public/assets/classics/ear-reddening-1846.sgf) at move 127. Press <kbd>V</kbd> to move the 3D camera, <kbd>R</kbd> to recenter it or <kbd>Q</kbd> to hide the interface. The 2D board works without WebGL. [See the workshop and lessons](docs/gallery.md).
+Local games and the library stay on your device. Desktop update checks can be disabled. See [network access and privacy](PRIVACY.md#english) and [how to back up a profile](docs/guide.md#backups).
 
-- **Play** on 9×9, 13×13 or 19×19. Choose a KataGo opponent or [play on OGS](docs/guide.md#ogs). Engine assistance is disabled during online games.
-- **Study** a position. Follow a group’s liberties, annotate a branch or export a diagram without revealing the next move.
-- **Analyze** a finished game. Try a different move before looking at KataGo’s reply and score estimate.
-- **Practice** with [First steps](docs/guide.md#first-steps), then revisit positions from your games with spaced repetition.
+## Around the board
 
-[Explore version 1.2.2](docs/release-notes/v1.2.2.md#english) · Simplified Chinese, guided 9×9 games, an offline opponent, adjustable coaching and interactive recaps.
+*Masame* (柾目) refers to the straight grain of quartersawn wood. In the [3D workshop](docs/guide.md#board-and-camera), change the light, stones and camera. Press <kbd>V</kbd> for free camera, <kbd>R</kbd> to recenter and <kbd>Q</kbd> to hide the controls.
 
-## Project
+[![The 3D board in free camera mode, from the workshop archive.](docs/images/desktop/seat-en.jpg)](docs/gallery.md#archive)
 
-[Build from source](docs/build.md) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/Slymaster/masame/issues/new) · [Privacy](PRIVACY.md)
+**Interface languages** &nbsp; English · Français · Español · Português do Brasil · 简体中文 · 日本語 · 한국어 · Italiano · Deutsch. Some historical notes fall back to English.
 
-[MIT licence](LICENSE) · [Credits](docs/guide.md#credits) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Game sources](public/assets/classics/SOURCES.md)
+[Build from source](docs/build.md) · [Contribute or help translate](CONTRIBUTING.md) · [Report a problem](https://github.com/Slymaster/masame/issues/new) · [Release history](https://github.com/Slymaster/masame/releases)
+
+[MIT licence](LICENSE) · [Credits](docs/guide.md#credits) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Sources for the classic games](public/assets/classics/SOURCES.md)

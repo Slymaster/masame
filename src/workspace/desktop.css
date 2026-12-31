@@ -93,7 +93,7 @@
   .camera-line .seg button { flex: 1 0 auto; font-weight: 600; font-size: 12px; padding: 6px 4px }
   .camera-tools .open-atelier { cursor: pointer; font-size: 12.5px; padding: 8px 4px; font-weight: 600; display: flex; align-items: center; gap: 6px; border: none; background: none; border-radius: 6px }
   .camera-tools .open-atelier:hover { color: var(--accent); background: var(--hover) }
-  :is(.open-atelier, .recall-look, .studio-entry) svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+  :is(.open-atelier, .recall-look, .studio-entry, .theme-entry) svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
   .camera-hint { display: flex; align-items: center; gap: 12px; padding: 9px 3px 1px; color: var(--muted); font-size: 12px; line-height: 1.5 }
   .camera-hint span { flex: 1 }
   .camera-hint .link { color: var(--accent); font-size: 12px; font-weight: 600; padding: 6px 0 }
@@ -146,12 +146,12 @@
   .shortcut-list dd::first-letter { text-transform: uppercase }
   .shortcut-list kbd { font-size: 12px; padding: 3px 6px }
   .shortcut-list details + details, .workspace-help details + details { border-top: 1px solid var(--rule) }
-  .studio-entry, .recall-look { display: flex; align-items: center; width: 100%; text-align: left; gap: 14px; border: none; background: none; border-radius: 7px; cursor: pointer }
-  :is(.studio-entry, .recall-look) img { object-fit: cover; width: 24%; max-width: 96px; aspect-ratio: 1.52; border-radius: 7px }
-  :is(.studio-entry, .recall-look) span { flex: 1; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere }
-  :is(.studio-entry, .recall-look) b { font: italic 500 25px/1.1 var(--f-title) }
-  :is(.studio-entry, .recall-look):hover { color: var(--accent) }
-  :is(.studio-entry, .recall-look) small { color: var(--muted); line-height: 1.45; font-size: 12.5px }
+  .studio-entry, .theme-entry, .recall-look { display: flex; align-items: center; width: 100%; text-align: left; gap: 14px; border: none; background: none; border-radius: 7px; cursor: pointer }
+  :is(.studio-entry, .theme-entry, .recall-look) img { object-fit: cover; width: 24%; max-width: 96px; aspect-ratio: 1.52; border-radius: 7px }
+  :is(.studio-entry, .theme-entry, .recall-look) span { flex: 1; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere }
+  :is(.studio-entry, .theme-entry, .recall-look) b { font: italic 500 25px/1.1 var(--f-title) }
+  :is(.studio-entry, .theme-entry, .recall-look):hover { color: var(--accent) }
+  :is(.studio-entry, .theme-entry, .recall-look) small { color: var(--muted); line-height: 1.45; font-size: 12.5px }
   .desktop ~ .sheet-back .sheet :is(header, .atelier) > .seg { flex: none; padding: 0; background: none; box-shadow: none; border-radius: 0; gap: 6px; border-bottom: 1px solid var(--rule) }
   .desktop ~ .sheet-back .sheet :is(header, .atelier) > .seg > button {
     border-radius: 0; border-bottom: 2px solid transparent; font-size: 13px;

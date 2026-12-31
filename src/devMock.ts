@@ -26,7 +26,7 @@ const listeners: { event: string; id: number }[] = []
 let nextId = 1, fullscreen = false
 
 async function invoke(cmd: string, args: Record<string, unknown> = {}): Promise<unknown> {
-  calls.push({ cmd, args })
+  calls.push({ cmd, args: cmd === 'kgs_login' ? {} : args })
   if (cmd === 'plugin:event|listen') {
     listeners.push({ event: args.event as string, id: args.handler as number })
     return args.handler

@@ -691,8 +691,8 @@ section > .seg + .ogs-input { display: block; width: 100% }
   .board-wrap > .note > .res .link { height: 44px; padding-block: 0; margin-block: 0 }
 }
 
-/* Chinese UI: avoid faux italics on upright CJK glyphs */
-html:lang(zh) :is(.brand h1, .rk, .state, .mv, .note, .cta p, .estimate, .engine, .sheet .title, .net-name, .gallery .name, .game-row .who, .ogs-item .who, .ogs-rank-now) {
+/* East Asian UI: avoid faux italics on upright CJK glyphs */
+html:is(:lang(zh), :lang(ko), :lang(ja)) :is(.brand h1, .rk, .state, .mv, .note, .cta p, .estimate, .engine, .sheet .title, .net-name, .gallery .name, .game-row .who, .ogs-item .who, .ogs-rank-now) {
   font-style: normal;
 }
 .language-picker .seg > :last-child:nth-child(odd) { grid-column: 1 / -1 }

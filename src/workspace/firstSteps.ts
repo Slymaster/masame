@@ -1,5 +1,5 @@
 import type { Lang } from '../i18n'
-import { ui } from '../i18n/ui'
+import { localizeInline, ui } from '../i18n/ui'
 import { readPortable, writePortable } from '../profileSave'
 import { Game, type Vertex } from '../game'
 import type { Mark } from '../board/BoardView'
@@ -113,6 +113,10 @@ export class FirstSteps {
 const titles = {
   fr: ['La première pierre', 'Les libertés', 'Capturer', 'Sortir de l’atari', 'Le ko', 'Passer et compter', 'Une partie guidée'],
   en: ['Your first stone', 'Liberties', 'Capture', 'Escape atari', 'Ko', 'Pass and count', 'A guided game'],
+  ko: ['첫 돌', '활로', '돌 따내기', '단수에서 벗어나기', '패', '한 수 쉬고 계가하기', '안내 대국'],
+  ja: ['初めての一手', '呼吸点', '石を取る', 'アタリから逃げる', 'コウ', 'パスと目数の計算', 'ガイド対局'],
+  de: ['Dein erster Stein', 'Freiheiten', 'Steine fangen', 'Atari entkommen', 'Ko', 'Passen und zählen', 'Geführte Partie'],
+  it: ['La tua prima pietra', 'Libertà', 'Catturare', 'Sfuggi all’atari', 'Ko', 'Passa e conta', 'Partita guidata'],
   es: ['Tu primera piedra', 'Libertades', 'Capturar', 'Escapar del atari', 'Ko', 'Pasar y contar', 'Una partida guiada'],
   pt: ['Sua primeira pedra', 'Liberdades', 'Capturar', 'Escapar do atari', 'Ko', 'Passar e contar', 'Uma partida guiada'],
   zh: ['第一颗棋子', '气', '提子', '逃出打吃', '打劫', '停一手与点数', '引导对局'],
@@ -230,5 +234,5 @@ export function instructions(locale: Lang, g: FirstSteps) {
     ['Assume both walls are alive. Pass. White will pass too.', 'Each side surrounds 18 points. The middle 27 points are neutral. White wins thanks to the 6.5 points of compensation called komi.'],
     ['Play Black at A. White will reply at D4. Watch its liberties change.', 'D5 captures D4. You can now start a small-board game of your own.'],
   ])[g.step]
-  return { title, text: lines[g.done ? 1 : 0] }
+  return { title, text: localizeInline(lines[g.done ? 1 : 0], locale) }
 }

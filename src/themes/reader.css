@@ -1,0 +1,186 @@
+/* One grid on the existing board. At small widths and large text sizes the
+   reading column scrolls independently of the canvas. */
+.stage.reading13 {
+  display:grid; --side:clamp(350px,33vw,510px); --edge:clamp(22px,3vw,50px);
+  --top:80px; --margin:clamp(12px,2.2vmin,30px); padding:0; gap:0; height:100%;
+  grid-template-columns:minmax(0,1fr) var(--side); grid-template-rows:var(--top) minmax(0,1fr);
+  grid-template-areas:"head head" "board page"; color:var(--ink);
+}
+.titlebar ~ .reading13 { --top:104px }
+.titlebar ~ .reading13 .reader-head { padding-top:36px }
+.stage.reading13[data-panel-left] { grid-template-columns:var(--side) minmax(0,1fr); grid-template-areas:"head head" "page board" }
+.stage.reading13 .board-wrap { grid-area:board; min-height:0; min-width:0; margin:var(--margin) var(--edge) calc(2 * var(--margin)); border:none }
+.stage.reading13 .board-wrap .note:empty { display:none }
+.stage.reading13 .board-wrap .note > span { font:500 14px/1.32 var(--f-ui); padding-top:0 }
+.reader-head { grid-area:head; display:flex; gap:18px; align-items:center; padding-inline:var(--edge); border-bottom:1px solid var(--rule) }
+.reading-logo { display:flex; align-items:center; gap:4px; font:italic 500 30px var(--f-title) }
+.reader-links, .reader-links button, .reader-books, .read-again { display:flex; align-items:center; gap:8px }
+.reader-links { flex:1; min-width:0 }
+.reader-links button, .reader-books select, .read-again {
+  background:none; color:var(--ink); border:none; font:600 14px/1.2 var(--f-ui); padding:8px; min-height:40px; cursor:pointer;
+}
+.reader-links button:hover, .read-again:hover { background:var(--hover) }
+.reader-links .theme-open { margin-left:auto; color:var(--accent) }
+.reader-links .reader-full,.read-again { border:1px solid var(--rule-2); padding:9px 14px; border-radius:6px; justify-content:center }
+.reader-books { min-width:0 }
+.reader-books select { min-width:0; max-width:150px; text-overflow:ellipsis; color:var(--ink) }
+.sheet .reader-books select { max-width:100%; width:100% }
+.reader-books option { background:var(--sheet) }
+.reader-books svg,.reader-links button svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.6; flex:none; stroke-linecap:round; stroke-linejoin:round }
+@media (min-width:701px) {
+  .reader-head .doors { display:flex; gap:4px; padding-left:14px; border-left:1px solid var(--rule-2) }
+  .reader-head .door { border:none; justify-content:center; min-width:40px; height:42px; padding:6px }
+  .reader-head .door span { display:none }
+  .reader-head .door svg { width:21px; height:21px }
+}
+.reader-page {
+  grid-area:page; min-width:0; min-height:0; display:flex; flex-direction:column; overflow:auto;
+  padding:clamp(18px,4vh,60px) var(--edge); gap:clamp(15px,3vh,38px); scrollbar-width:thin; scrollbar-color:var(--rule-2) transparent;
+  background:var(--card); zoom:var(--desk-scale,1);
+}
+.reader-page > * { min-width:0; flex:none }
+.reader-intro { margin-top:auto }
+.reader-intro h1 { font:500 clamp(38px,4.4vw,74px)/.99 var(--f-title); letter-spacing:-.04em; text-wrap:balance; overflow-wrap:anywhere }
+.reader-intro p { color:var(--muted); margin-top:16px; font:500 14px/1.4 var(--f-ui); overflow-wrap:anywhere }
+.reader-players { display:grid; gap:9px; padding-block:20px; border-block:1px solid var(--rule) }
+.reader-player { display:flex; align-items:center; gap:8px; min-width:0 }
+.reader-player i { width:15px; height:15px; flex:none; border-radius:50%; background:var(--stone-b); border:1px solid var(--rule-2) }
+.reader-player.white i { background:var(--stone-w) }
+.reader-player strong { font:600 15px/1.4 var(--f-ui); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.reader-player small { margin-left:auto; color:var(--muted); font-size:13px; white-space:nowrap }
+.reader-player canvas { display:none }
+.reader-nav .theme-move { border-bottom:none }
+.reader-nav .tl { display:grid; grid-template-columns:1fr 1fr 1fr; gap:9px; margin-top:4px }
+.reader-nav .tl .track { grid-area:1 / 1 / auto / 4; width:100% }
+.reader-nav .tl .chev { width:46px; height:46px; justify-self:center; color:var(--ink) }
+.reader-nav .tl .chev svg { width:21px; height:21px }
+.reader-nav .tl .chev:first-child { grid-area:2 / 2; background:var(--accent); color:var(--sheet) }
+.reader-nav .tl .chev:nth-child(2) { grid-area:2 / 1; justify-self:end }
+.reader-nav .tl .chev:nth-child(4) { grid-area:2 / 3; justify-self:start }
+.reader-nav .tl .mv { grid-area:3 / 1 / auto / 4; justify-self:center; font:500 13px var(--f-ui); text-align:center }
+.reader-nav .tl .jump-field { grid-area:3 / 1 / auto / 4; justify-self:center }
+.reader-study { margin-bottom:auto }
+.reader-page .s13-modes button { min-height:44px; font-size:14px; padding-inline:6px; background:transparent; border:1px solid var(--rule-2) }
+.reader-page .s13-modes button:hover { background:var(--hover) }
+.reader-page .s13-modes button[aria-pressed=true] { background:var(--accent); color:var(--sheet) }
+.reader-page .reader-comment { font-size:15px; line-height:1.6; margin-top:18px; white-space:pre-wrap; overflow-wrap:anywhere }
+[data-theme=washi] .reading13 { background:linear-gradient(90deg,#efe6d1,#f7f1df 60%,#efe6d1) }
+[data-theme=washi] .reader-page { background:transparent; box-shadow:inset -24px 0 38px -38px #644327 }
+[data-theme=washi] .reading13:not([data-panel-left]) .reader-page { box-shadow:inset 24px 0 38px -38px #644327 }
+[data-theme=washi] .reader-intro { text-align:center }
+[data-theme=washi] .reader-intro h1 { font-style:italic; font-weight:400 }
+[data-theme=washi] .reader-intro::before { content:'◆  ◆  ◆'; display:block; font-size:10px; letter-spacing:3px; margin:0 0 18px; color:var(--accent) }
+[data-theme=washi] :is(.reader-page .s13-modes button,.reader-player strong,.reader-intro p,.reader-links button,.reader-books select) { font-size:17px }
+[data-theme=washi] .reader-players { border-block:3px double var(--rule-2) }
+[data-theme=washi] .reader-nav .tl .chev:first-child { background:none; border:1px solid var(--accent); color:var(--accent); transform:rotate(45deg); width:34px; height:34px }
+[data-theme=washi] .reader-nav .tl .chev:first-child svg { transform:rotate(-45deg) }
+html:is([data-theme=indigo],[data-theme=prune],[data-theme=brume],[data-theme=laque]) .reading-logo { font-style:normal; font-size:24px }
+[data-theme=indigo] :is(.reading-logo,.reader-intro h1) { text-transform:uppercase; letter-spacing:.02em; font-weight:600 }
+[data-theme=indigo] .reader-intro p { color:var(--accent); font-size:13px }
+[data-theme=indigo] .reader-player { display:grid; grid-template-columns:auto 1fr; gap:4px 10px }
+[data-theme=indigo] .reader-player small { grid-column:2; margin:0 }
+[data-theme=indigo] .reader-nav .tl .chev { border-radius:2px }
+[data-theme=indigo] .theme-ledger { margin-block:8px 16px }
+[data-theme=prune] .reader-intro h1 { font-size:clamp(42px,4.6vw,78px); font-weight:800 }
+[data-theme=prune] .reading13 { background:radial-gradient(ellipse 72% 119% at 85% 81%,#66305a 67%,#43223f 67.2%) }
+[data-theme=prune] .reader-page,[data-theme=laque] .reader-page { background:none }
+[data-theme=prune] .reader-player { padding:11px 16px; border-radius:24px; background:var(--pw); color:var(--pw-ink); box-shadow:0 4px #31192d }
+[data-theme=prune] .reader-player small { color:var(--pw-muted) }
+[data-theme=prune] .reader-players { border:0; padding:0 }
+[data-theme=prune] .reader-nav .tl .chev:not(:first-child) { color:var(--accent); background:#351932 }
+[data-theme=prune] .reader-page .s13-modes button { border-radius:24px }
+[data-theme=brume] :is(.reader-intro h1,.reading-logo) { font-weight:850; letter-spacing:-.04em }
+[data-theme=brume] .reader-nav .theme-move { font-size:clamp(78px,9vw,152px) }
+[data-theme=brume] .reader-intro h1 { font-size:clamp(34px,3.3vw,60px) }
+[data-theme=brume] .reader-page { background:none }
+[data-theme=laque] .reader-intro h1 { font-weight:400; font-size:clamp(30px,3.2vw,56px); line-height:1.1 }
+[data-theme=laque] .reader-nav .tl .chev:first-child { color:#25180e }
+@media (min-width:1100px) and (min-height:710px) {
+  [data-theme=indigo] .desktop.reading13:not(.large-print) {
+    --edge:clamp(16px,2vw,48px);
+    grid-template-columns:minmax(215px,19vw) minmax(0,1fr) minmax(270px,23vw);
+    grid-template-rows:var(--top) minmax(0,1fr) minmax(178px,32vh);
+    grid-template-areas:"head head head" "intro board nav" "players board study";
+  }
+  [data-theme=indigo] .desktop.reading13[data-panel-left]:not(.large-print) {
+    grid-template-columns:minmax(270px,23vw) minmax(0,1fr) minmax(215px,19vw);
+    grid-template-areas:"head head head" "nav board intro" "study board players";
+  }
+  [data-theme=indigo] .desktop:not(.large-print) .reader-page { display:contents }
+  [data-theme=indigo] .desktop:not(.large-print) .reader-page > * { margin:0; padding:14px var(--edge); min-height:0; overflow:auto; scrollbar-width:thin }
+  [data-theme=indigo] .desktop:not(.large-print) .reader-intro { grid-area:intro; align-self:end }
+  [data-theme=indigo] .desktop:not(.large-print) .reader-intro h1 { font-size:clamp(32px,3.35vw,72px); line-height:1.04 }
+  [data-theme=indigo] .desktop:not(.large-print) .reader-players { grid-area:players; align-self:start; gap:20px }
+  [data-theme=indigo] .desktop:not(.large-print) .reader-nav { grid-area:nav; display:flex; flex-direction:column; justify-content:safe end }
+  [data-theme=indigo] .desktop:not(.large-print) .reader-nav > * { flex:none }
+  [data-theme=indigo] .desktop:not(.large-print) .reader-study { grid-area:study }
+  [data-theme=indigo] .desktop:not(.large-print) .theme-ledger { order:-1; grid-template-columns:1fr }
+  [data-theme=indigo] .desktop:not(.large-print) .theme-ledger button { display:grid; grid-template-columns:1fr 1fr 1fr; justify-items:center; background:transparent; min-height:29px }
+  [data-theme=indigo] .desktop:not(.large-print) .theme-ledger button[aria-current] { background:var(--hover) }
+  /* The bowls travel with the study controls when the panel moves. */
+  [data-theme=laque] .desktop.reading13 { --side:clamp(385px,35vw,530px) }
+  [data-theme=laque] .desktop .reader-page {
+    background:linear-gradient(#190b0522,#190b0555); text-align:center; gap:clamp(12px,2vh,28px);
+    box-shadow:0 0 50px #1c0e0538; padding:clamp(16px,3vh,40px) clamp(22px,2.4vw,40px)
+  }
+  [data-theme=laque] .desktop .reader-intro h1 { font-size:clamp(28px,2.6vw,48px); letter-spacing:-.02em }
+  [data-theme=laque] .desktop .reader-intro p { margin-top:8px }
+  [data-theme=laque] .desktop .reader-players { grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px 0 18px }
+  [data-theme=laque] .desktop .reader-player { flex-direction:column; gap:4px }
+  [data-theme=laque] .desktop .reader-player canvas { display:block; width:min(16vh,95%,172px) }
+  [data-theme=laque] .desktop .reader-player i { display:none }
+  [data-theme=laque] .desktop .reader-player strong { font:400 17px/1.25 var(--f-title); max-width:100%; white-space:normal; overflow-wrap:anywhere }
+  [data-theme=laque] .desktop .reader-player small { margin:0 }
+  [data-theme=brume] .desktop.reading13:not(.large-print) { grid-template-rows:var(--top) minmax(0,1fr) 128px; grid-template-areas:"head head" "board page" "track page" }
+  [data-theme=brume] .desktop.reading13:not(.large-print)[data-panel-left] { grid-template-areas:"head head" "page board" "page track" }
+  [data-theme=brume] .desktop:not(.large-print) .reader-nav .tl { position:absolute; bottom:20px; left:var(--edge); width:calc(100% - var(--side) - var(--edge) * 2); gap:4px; border:0 }
+  [data-theme=brume] .desktop:not(.large-print)[data-panel-left] .reader-nav .tl { left:auto; right:var(--edge) }
+  [data-theme=brume] .desktop:not(.large-print) .reader-nav .tl .chev { width:100%; border-radius:0 }
+  [data-theme=brume] .desktop:not(.large-print) .reader-players { order:1 }
+  [data-theme=brume] .desktop:not(.large-print) .reader-study { order:2 }
+}
+@media(max-width:1099px) {
+  .reader-head { gap:10px; padding-inline:14px }
+  .reader-links { gap:4px }
+  .reader-head .reader-books { display:none }
+  .reader-head .reader-full { font-size:13px; padding-inline:8px }
+  .reader-head .doors { padding-left:4px }
+  .reader-head .door { min-width:34px }
+  .reader-intro h1 { font-size:38px }
+}
+@media(max-width:700px) {
+  .stage.reading13 {
+    display:flex; gap:0; padding:var(--safe-t) 0 calc(var(--dock) + 8px);
+    background:var(--bg); flex-direction:column;
+  }
+  .stage.reading13 .reader-head { order:-1; padding:0 10px; min-height:50px }
+  .stage.reading13 .reading-logo { font-size:0; gap:0 }
+  .stage.reading13 .reading-logo .seal { display:grid; width:26px; height:26px; margin:0 }
+  .reader-links { justify-content:space-between }
+  .reader-head .reader-links button { padding-inline:6px; min-height:44px; gap:4px; font-size:13px; margin:0 }
+  .reader-links .theme-open svg { display:none }
+  .reader-head .doors { gap:0; padding-inline:5px }
+  .stage.reading13 .board-wrap { width:100%; aspect-ratio:1; margin:0; flex:none; max-height:calc(100dvh - 290px - var(--safe-t) - var(--safe-b)) }
+  .stage.reading13 .board-wrap .note { display:none }
+  .stage.reading13 .reader-page { display:flex; flex-direction:column; background:none; width:100%; gap:12px; flex:1; padding:10px 18px 24px; box-shadow:none }
+  .reader-nav { order:-3 }
+  .reader-study { order:-2; margin:0 }
+  .reader-intro { margin:0; display:flex; align-items:center; justify-content:space-between; gap:8px }
+  .stage.reading13 .reader-intro h1 { font-size:24px; line-height:1.08 }
+  .stage.reading13 .reader-intro p { display:none }
+  .reader-intro::before { display:none !important }
+  .reader-players { padding-block:10px }
+  .reader-nav .tl { display:flex; margin:0; gap:3px }
+  .reader-nav .tl .chev { width:44px; height:44px }
+  .reader-nav .tl .mv { min-width:0; max-width:36%; font-size:12px; white-space:normal }
+  .reader-nav .theme-move { font-size:24px }
+  [data-theme=brume] .reader-nav .theme-move { font-size:48px }
+  [data-theme=washi] .reader-nav .tl .chev:first-child { margin:0 7px; width:30px; height:30px }
+  [data-theme=indigo] .theme-ledger { display:flex; overflow:auto; margin:4px 0 8px; gap:5px }
+  [data-theme=indigo] .theme-ledger button { flex:none; gap:7px; padding:0 6px }
+  [data-theme=indigo] .reader-nav { display:flex; flex-direction:column }
+  [data-theme=indigo] .reader-nav .tl { order:-1 }
+  .reader-page .s13-modes button { min-height:46px; font-size:13px }
+  .reader-links .reader-full { max-width:38% }
+}
+@media(max-width:365px) { .reading13 .reading-logo { display:none } .reader-head .reader-links button { font-size:12px } }

@@ -6,10 +6,14 @@ import { es } from './es'
 import { pt } from './pt'
 import { fr } from './fr'
 import { zh } from './zh'
+import { ko } from './ko'
+import { ja } from './ja'
+import { de } from './de'
+import { it } from './it'
 
-export type Lang = 'fr' | 'en' | 'es' | 'pt' | 'zh'
+export type Lang = 'fr' | 'en' | 'es' | 'pt' | 'zh' | 'ko' | 'ja' | 'de' | 'it'
 export type { Dict }
-export const dicts: Record<Lang, Dict> = { fr, en, es, pt, zh }
+export const dicts: Record<Lang, Dict> = { fr, en, es, pt, zh, ko, ja, de, it }
 export const isLang = (x: unknown): x is Lang => typeof x === 'string' && Object.hasOwn(dicts, x)
 /** English unless the user picked a language in the UI. Older settings stored the OS language without `langChosen`:
  *  those reset to English once. */

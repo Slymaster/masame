@@ -1,7 +1,7 @@
 import { ui } from './i18n/ui'
 // The "Mes parties" door: the OGS games going on (my turn first), then every game kept in the library, filtered by
 // source and searched by opponent or SGF title, 50 at a time; a row opens the game on the board. Importing an SGF lives here too.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { failureText, t } from './i18n'
 import { inTauri } from './katago'
 import * as library from './library'
@@ -19,6 +19,9 @@ import { canPreview } from './workspace/preview'
 import { askFirst } from './files'
 import './workspace/library.css'
 import './touch/library.css'
+import { origins, servers, type Origin } from './archives/provenance'
+import { protectedSource } from './ogsSafety'
+import './archives/archives.css'
 
 const H = 3600_000, D = 24 * H
 
@@ -40,11 +43,15 @@ const SOURCES: Record<Exclude<Filter, 'all'>, Source[]> = { ai: ['ai'], ogs: ['o
 // the AI is named in the language shown, not the one its game was saved in
 export const named = (e: Entry, p: Entry['black']) => e.source !== 'ai' ? p : { ...p, name: e.initiation ? ui('Initiation', 'Starter', 'Iniciación', 'Iniciação', '入门对手') : e.era ? t.masterOf(e.era) : p.rank ? t.botName(p.rank) : p.name }
 export const opponents = (e: Entry) => (e.me === 1 ? [named(e, e.white)] : e.me === -1 ? [named(e, e.black)] : [e.black, e.white])
-interface Criteria { favorite?: boolean; size?: number; status?: 'reviewed' | 'unfinished' | 'finished' }
+const serverName = (origin: Origin) => origin === 'unknown' ? ui('Non précisée', 'Unspecified', 'Sin especificar', 'Não informada', '未指定') : servers[origin]
+const provenance = () => ui('Provenance du SGF', 'SGF origin', 'Origen del SGF', 'Origem do SGF', 'SGF 来源')
+const originOptions = () => origins.map(key => <option key={key} value={key}>{serverName(key)}</option>)
+interface Criteria { server?: Origin; favorite?: boolean; size?: number; status?: 'reviewed' | 'unfinished' | 'finished' }
 /** Use just the local index. A review with zero key moments still counts as a review. */
 export function filtered(xs: Entry[], f: Filter, q: string, by: Criteria = {}): Entry[] {
   const s = searchText(q)
   return xs.filter(e => (f === 'all' || SOURCES[f].includes(e.source))
+    && (!by.server || library.fileOrigin(e) === by.server)
     && (!by.favorite || e.favorite === true)
     && (!by.size || e.size === by.size)
     && (by.status !== 'reviewed' || !!e.review)
@@ -117,20 +124,46 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
   const [saving, setSaving] = useState<string | null>(null)
   const favoriteFilter = useRef<HTMLButtonElement>(null), search = useRef<HTMLInputElement>(null)
   const sizes = useMemo(() => boardSizes(entries ?? [], by.size), [entries, by.size])
-  const isFiltered = filter !== 'all' || q !== '' || !!(by.favorite || by.status || by.size)
+  const isFiltered = filter !== 'all' || q !== '' || !!(by.favorite || by.status || by.size || by.server)
+  const localFile = !previewBlocked && file && protectedSource(file.game) === null ? file.game : undefined
+  const inspection = useMemo(() => localFile ? library.inspectFile(localFile, entries) : undefined, [localFile, entries])
+  const [origin, setOrigin] = useState<Origin>()
+  const [indexing, setIndexing] = useState(false), [skipped, setSkipped] = useState(0)
+  const inspecting = useRef(0)
+  const [checked, setChecked] = useState(false)
+  const older = !checked && !previewBlocked && entries?.some(library.needsFileOrigin)
+  useLayoutEffect(() => {
+    setIndexing(false); setChecked(false); setOrigin(undefined); setSkipped(0)
+    return () => { inspecting.current++ }
+  }, [localFile, previewBlocked])
+  // Browsing the index (including hovering, searching or bookmarking) never opens SGFs.
+  // Only a provenance filter, an explicit check or a request to keep a file needs old records.
+  const scan = async () => {
+    const id = ++inspecting.current
+    setIndexing(true)
+    const count = await library.learnFileOrigins(() => id === inspecting.current)
+    if (id !== inspecting.current) return false
+    setIndexing(false); setChecked(true); setSkipped(count ?? 0)
+    return true
+  }
+  useEffect(() => { if (by.server && older && !indexing) void scan() }, [by.server, older, indexing])
   const refine = (criteria: Criteria) => { setPeek(null); setBy({ ...by, ...criteria }); setPages(1) }
   const reset = () => {
     setPeek(null); setBy({}); setFilter('all'); setQ(''); setPages(1)
     search.current?.focus()
   }
   const [keeping, setKeeping] = useState(false), [kept, setKept] = useState<string | null>(null)
+  const [located, setLocated] = useState<string | null>(null)
   const keptRow = useRef<HTMLButtonElement>(null)
-  useEffect(() => { if (kept) keptRow.current?.focus() }, [kept])
+  useEffect(() => { if (kept || located) keptRow.current?.focus() }, [kept, located])
   const keepFile = async () => {
-    if (!file || !entries || keeping || deleting || saving) return
+    if (!file || !localFile || !inspection || !entries || keeping || deleting || saving || indexing) return
+    if (older && !inspection.similar) {
+      if (!await scan() || library.inspectFile(localFile)?.similar) return
+    }
     setKeeping(true); setWriteError(null)
     try {
-      const id = await library.keep(file.game, 'file', file.me)
+      const id = await library.keep(file.game, 'file', file.me, { fileServer: origin ?? inspection.origin })
       if (library.active(file.game) && library.get()?.some(e => e.id === id)) {
         reset(); setKept(id)
       }
@@ -170,12 +203,16 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
   ].filter(Boolean).join(' · ')
   const list = entries && filtered(entries, filter, q, by)
   // A historical file can be many pages down. Bring just this row forward for this visit.
-  const pin = kept ? list?.find(e => e.id === kept) : undefined
+  const pin = kept || located ? list?.find(e => e.id === (kept ?? located)) : undefined
+  const stored = !!kept && !!pin
   const page = list && paged(pin ? [pin, ...list.filter(e => e !== pin)] : list, pages)
 
   const expanded = !isMobile && !previewBlocked && peek && page?.rows.find(e => e.id === peek && canPreview(e, active))
   useEffect(() => { if (peek && !expanded) setPeek(null) }, [peek, expanded])
-  const currentTitle = file && !pin && library.gameTitle(file.game)
+  const currentTitle = localFile && !stored && library.gameTitle(localFile)
+  const duplicate = inspection?.exact ?? inspection?.similar
+  const duplicateLabel = duplicate && (library.displayTitle(duplicate) || [duplicate.black.name, duplicate.white.name].filter(Boolean).join(' / ') || t.date(duplicate.date))
+  const hasFiles = entries?.some(e => e.source === 'file' && e.ogsId === undefined)
 
   return (
     <Sheet title={t.doors.games} onEscape={expanded ? collapse : undefined} onClose={onClose} opener={opener} heading={!isMobile &&
@@ -205,17 +242,39 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
           {isFiltered && <button className="link" onClick={reset}>{ui('Réinitialiser', 'Reset filters', 'Restablecer filtros', 'Limpar filtros', '重置筛选')}</button>}
         </div>
         {!inTauri() ? <p className="say">{t.gamesInAppOnly}</p> : <>
-          {entries && (file || keeping || pin) && <div className="lib-current">
-            <span role="status">{keeping ? ui('Enregistrement…', 'Saving…', 'Guardando…', 'Salvando…', '正在保存…') : pin
+          {entries && (localFile || keeping || stored) && <div className="lib-current">
+            <span role="status">{keeping ? ui('Enregistrement…', 'Saving…', 'Guardando…', 'Salvando…', '正在保存…') : stored
               ? ui('SGF dans la bibliothèque', 'SGF in your library', 'SGF en tu biblioteca', 'SGF na sua biblioteca', 'SGF 已在棋谱库中')
               : ui('SGF ouvert sur le goban', 'SGF open on the board', 'SGF abierto en el tablero', 'SGF aberto no tabuleiro', '当前棋盘打开的 SGF')}
               {currentTitle && <bdi className="lib-title" title={currentTitle}>{currentTitle}</bdi>}</span>
-            {file && !pin && <button className="link" disabled={keeping || !!deleting || !!saving} onClick={keepFile}>
-              {ui('Garder ce SGF', 'Keep this SGF', 'Guardar este SGF', 'Salvar este SGF', '保存此 SGF')}
-            </button>}
+            {localFile && inspection && !stored && <div className="lib-archive">
+              <span>{localFile.info.size}×{localFile.info.size} · {localFile.info.result ? t.resultShort(localFile.info.result) : t.lbUnfinished}</span>
+              <label>{provenance()}
+                <select value={origin ?? inspection.origin} disabled={keeping || !!inspection.exact}
+                  onChange={event => setOrigin(event.target.value as Origin)}>{originOptions()}</select>
+              </label>
+              {duplicate && <p role="status">{inspection.exact
+                ? ui('Déjà dans la bibliothèque.', 'Already in your library.', 'Ya está en tu biblioteca.', 'Já está na biblioteca.', '棋谱库中已存在。')
+                : ui('Mêmes coups. Les annotations restent séparées.', 'Same moves. Notes will stay separate.',
+                  'Mismas jugadas. Las anotaciones se guardan por separado.', 'Mesmas jogadas. As anotações ficam separadas.', '手顺相同。注释会分开保留。')}
+                {' '}<bdi>{duplicateLabel}</bdi></p>}
+              <div className="lib-archive-actions">
+                {!duplicate && older && <button type="button" className="link" disabled={indexing || keeping} onClick={() => void scan()}>
+                  {ui('Vérifier les anciens SGF', 'Check older SGFs', 'Comprobar SGF anteriores', 'Verificar SGFs anteriores', '检查旧棋谱')}
+                </button>}
+                {duplicate && <button type="button" className="link" disabled={keeping || !!deleting || !!saving}
+                  onClick={() => { reset(); setLocated(duplicate.id); keptRow.current?.focus() }}>
+                  {ui('Retrouver la partie', 'Find existing game', 'Ver partida guardada', 'Localizar partida salva', '定位已有棋局')}
+                </button>}
+                {!inspection.exact && <button className="link" disabled={keeping || indexing || !!deleting || !!saving} onClick={keepFile}>
+                  {inspection.similar ? ui('Garder les deux', 'Keep both', 'Guardar ambas', 'Salvar ambas', '两份都保留')
+                    : ui('Garder ce SGF', 'Keep this SGF', 'Guardar este SGF', 'Salvar este SGF', '保存此 SGF')}
+                </button>}
+              </div>
+            </div>}
           </div>}
           {(isMobile || !!entries?.length || isFiltered || !!ogs.me) && <>
-            <Seg label={t.gamesFilterLabel} value={filter} options={FILTERS.filter(f => !isMobile || f !== 'ogs').map(f => [f, t.gamesFilters[f]])} set={f => { setPeek(null); setFilter(f); setPages(1) }} />
+            <Seg label={t.gamesFilterLabel} value={filter} options={FILTERS.filter(f => !isMobile || f !== 'ogs').map(f => [f, t.gamesFilters[f]])} set={f => { setPeek(null); setFilter(f); if (f !== 'file' && f !== 'all') setBy({ ...by, server: undefined }); setPages(1) }} />
             <input ref={search} className="ogs-input" type="search" value={q} onChange={e => { setPeek(null); setQ(e.target.value); setPages(1) }} placeholder={isMobile ? ui('Titre ou adversaire', 'Title or opponent', 'Título o rival', 'Título ou adversário', '标题或对手') : searchLabel}
               aria-label={searchLabel}
               autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
@@ -235,8 +294,15 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
                 <option value="finished">{ui('Terminées', 'Finished', 'Terminada', 'Concluída', '已结束')}</option>
                 <option value="unfinished">{ui('Inachevées', 'Unfinished', 'Sin terminar', 'Em andamento', '未结束')}</option>
               </select>
+              {(hasFiles || by.server) && (filter === 'all' || filter === 'file') && <select className="lib-origin" aria-label={provenance()} value={by.server ?? ''}
+                onChange={e => refine({ server: (e.target.value || undefined) as Origin | undefined })}>
+                <option value="">{ui('Toutes provenances', 'All origins', 'Todos los orígenes', 'Todas as origens', '全部来源')}</option>
+                {originOptions()}
+              </select>}
             </div>
           </>}
+          {indexing && <p className="say" role="status">{ui('Lecture des anciens SGF…', 'Reading older SGFs…', 'Leyendo los SGF anteriores…', 'Lendo SGFs anteriores…', '正在读取旧棋谱…')}</p>}
+          {!indexing && skipped > 0 && <p className="say" role="status">{ui('SGF illisibles', 'Unreadable SGFs', 'SGF ilegibles', 'SGFs ilegíveis', '无法读取的 SGF')} · {skipped}</p>}
           {!!writeError && <p className="say err" role="alert">{failureText(writeError)}</p>}
           {error ? <p className="say err" role="alert">{failureText(error)}</p>
             : !page ? <p className="say">{t.gamesLoading}</p>
@@ -244,7 +310,7 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
             : <ul className="lib" inert={keeping}>
               {page.rows.map(e => {
                 const bs = badges(e), names = opponents(e).map((p, i) => p.name || t.color(e.me === 1 || i === 1 ? -1 : 1)).join(' / ')
-                const title = library.displayTitle(e)
+                const title = library.displayTitle(e), server = library.fileOrigin(e)
                 const resume = isMobile && !e.result && (e.source === 'ai' || e.source === 'two')
                 const label = [title, names, t.date(e.date)].filter(Boolean).join(' · ')
                 const shown = expanded === e, previewLabel = shown ? t.libraryPreview.hide : t.libraryPreview.show
@@ -255,7 +321,7 @@ export function GamesSheet({ onClose, opener, onResume, onOpen, onImport, onImpo
                     <span className="lib-who" title={names}>{e.me ? who(opponents(e)[0], e.me === 1 ? -1 : 1) : <>{who(e.black, 1)}<span className="vs">·</span>{who(e.white, -1)}</>}</span>
                     <span className="lib-res" data-resume={resume || undefined}>{resume ? t.libraryPreview.open : outcome(e)}</span>
                   </span>
-                  <span className="lib-sub">{[t.date(e.date), `${e.size}×${e.size}`, e.rankRead && t.lbPlayedLike(rankName(e.rankRead.all))].filter(Boolean).join(' · ')}</span>
+                  <span className="lib-sub">{[t.date(e.date), `${e.size}×${e.size}`, server && server !== 'unknown' && servers[server], e.rankRead && t.lbPlayedLike(rankName(e.rankRead.all))].filter(Boolean).join(' · ')}</span>
                   {bs.length > 0 && <span className="lib-badges">{bs.map(b => <i key={b}>{b}</i>)}</span>}
                 </button>
                 {!isMobile && !previewBlocked && canPreview(e, active) && <button className="lib-peek" ref={shown ? previewButton : undefined}

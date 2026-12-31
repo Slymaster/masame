@@ -7,7 +7,9 @@ import { chainAt } from './trackedGroup'
 import { chainHistory, nearbyChanges, selectStone } from './chainHistory'
 import './studyChain.css'
 
-const count = (n: number) => ui(`${n} liberté${n > 1 ? 's' : ''}`,
+const count = (n: number) => lang === 'ko' ? `${n}활로` : lang === 'ja' ? `呼吸点 ${n}`
+  : lang === 'it' ? `${n} libertà` : lang === 'de' ? `${n} ${n === 1 ? 'Freiheit' : 'Freiheiten'}`
+  : ui(`${n} liberté${n > 1 ? 's' : ''}`,
   `${n} ${n === 1 ? 'liberty' : 'liberties'}`,
   `${n} ${n === 1 ? 'libertad' : 'libertades'}`,
   `${n} liberdade${n === 1 ? '' : 's'}`, `${n} 口气`)
@@ -41,7 +43,7 @@ export function useStudyChain(game: Game | undefined, go: (index: number) => voi
   }
   const stop = ui('Arrêter le suivi du groupe', 'Stop following this group', 'Dejar de seguir este grupo', 'Parar de acompanhar este grupo', '停止跟踪此棋块')
   const title = t.color(pin.sign) + ' · ' + gtp(pin.point, info.size)
-  const stones = group?.stones.length, left = group?.liberties.length
+  const left = group?.liberties.length
   const missing = before ? (ui('Avant la pose', 'Before placement', 'Antes de colocar', 'Antes de colocar', '落子前'))
     : end?.taken ? (ui(`Prise au coup ${end.number}`, `Captured on move ${end.number}`, `Captura en la jugada ${end.number}`, `Captura na jogada ${end.number}`, `第 ${end.number} 手被提`))
     : (ui('Pierre retirée ou remplacée', 'Stone removed or replaced', 'Piedra retirada o reemplazada', 'Pedra retirada ou substituída', '棋子已被移除或替换'))
@@ -50,8 +52,8 @@ export function useStudyChain(game: Game | undefined, go: (index: number) => voi
   const panel = <section ref={box} className="study-chain" aria-label={ui('Suivi du groupe', 'Following a group', 'Seguimiento de un grupo', 'Acompanhando um grupo', '跟踪棋块')}>
     <div className="sc-reading" role="status" aria-atomic="true">
       <div className="sc-title"><b>{title}</b>
-        {left === 1 && <strong>Atari</strong>}
-        {group && <span>{stones} {ui('pierre', 'stone', 'piedra', 'pedra', '子')}{lang !== 'zh' && stones !== 1 && 's'}</span>}
+        {left === 1 && <strong>{ui("Atari", "Atari", "Atari", "Atari", "打吃")}</strong>}
+        {group && <span>{t.stones(group.stones.length)}</span>}
       </div>
       {left === undefined ? <p>{missing}</p> : <p><b>{count(left)}</b>{coords && <span>{coords}</span>}</p>}
     </div>

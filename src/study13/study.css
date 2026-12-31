@@ -1,0 +1,94 @@
+/* The reading tools share the host's type and colours. The board remains the
+   only drawing surface. A compact two-column picker fits the narrow side panel. */
+.study13 {
+  container-type: inline-size;
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  flex: none;
+  font: 500 13px/1.45 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.study13 button {
+  appearance: none;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 36px;
+  min-width: 0;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--well);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.3;
+  cursor: pointer;
+  text-wrap: pretty;
+  white-space: normal;
+}
+.study13 button:enabled:hover { color: var(--accent); background: var(--hover); border-color: var(--rule-2) }
+.study13 button[aria-pressed=true], .study13 button[aria-pressed=true]:enabled:hover {
+  color: var(--sheet); background: var(--accent); border-color: transparent;
+}
+.study13 button:disabled { cursor: default; opacity: .55 }
+.study13 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.study13 button svg:not(.s13-map) {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.study13 p { color: var(--muted); margin: 0; font: inherit; line-height: 1.5; text-wrap: pretty }
+.study13 p[role=alert] { color: var(--accent) }
+.s13-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px }
+.s13-modes button { padding-inline: 7px; text-align: start; justify-content: start; gap: 7px }
+.s13-modes button svg { color: var(--accent) }
+.s13-modes button[aria-pressed=true] svg { color: inherit }
+.s13-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 10px 4px; border-bottom: 1px solid var(--rule) }
+.s13-line, .s13-key { display: flex; gap: 5px; flex-wrap: wrap; align-items: center }
+.s13-line > button { flex: 1 1 auto }
+.s13-size > span { margin-inline-end: auto; font-weight: 700 }
+.s13-size > button { padding-inline: 6px; min-width: 38px }
+.s13-corners button { font: 500 21px/1 system-ui, sans-serif }
+.s13-steps { display: grid; grid-template-columns: 1fr minmax(0, 1.7fr) 1fr; align-items: center; gap: 5px }
+.s13-steps > span { font-weight: 700; text-align: center }
+.s13-steps > button { padding-inline: 5px; gap: 1px }
+.s13-detail .s13-detour { color: var(--accent) }
+.s13-detail .s13-done { justify-self: end; color: var(--accent); background: transparent }
+.s13-key { justify-content: space-evenly }
+.s13-key > span { display: flex; gap: 5px; align-items: center }
+.s13-key i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent) }
+.s13-key span + span i { border-style: dashed }
+.s13-pair { display: grid; gap: 8px }
+.s13-voice { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); gap: 5px; align-items: start }
+.s13-voice > b { color: var(--accent); font-weight: 800 }
+.s13-voice p { color: inherit; white-space: pre-wrap; user-select: text }
+.s13-voice p + p { margin-top: 5px }
+.s13-voice em { color: var(--muted) }
+.s13-results { list-style: none; margin: 0; padding: 0 }
+.s13-results > li { border-top: 1px solid var(--rule); padding-block: 4px }
+.s13-results .s13-hit { width: 100%; background: transparent; gap: 10px; text-align: start; padding: 5px; justify-content: start }
+.s13-map { flex: none; width: 62px; height: 62px; background: var(--seg-on); color: var(--ink); border-radius: 4px; stroke: none }
+.s13-hit > span { display: grid; gap: 3px; min-width: 0 }
+.s13-hit small { color: var(--muted); font-weight: 500; font-size: .95em }
+.s13-hit > span > span { color: var(--accent) }
+.s13-reveal { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 5px 8px }
+.s13-reveal b { color: var(--accent) }
+.mobile .study13 button { min-height: 44px }
+@media (pointer: coarse) { .study13 button { min-height: 44px } }
+@container (max-width: 265px) {
+  .s13-modes button { justify-content: center; text-align: center; padding-inline: 3px }
+  .s13-modes button svg { display: none }
+  .s13-size > span { flex: 0 0 100% }
+}

@@ -21,6 +21,8 @@ def prepare(page, online):
     page.add_init_script("""(([online, game]) => {
       const settings = {renderer:'2d', opponent:'human', autoUpdate:false, lang:'en', langChosen:true}
       localStorage.setItem('baduk.settings', JSON.stringify(settings))
+      // Both cases represent a returning OGS installation, with or without a still-valid session.
+      localStorage.setItem('masame.ogs.device', 'test-device')
       const qa = window.checks = {calls:[], sockets:0, received:false, commands:[], rest:0}
       window.__TAURI_INTERNALS__ = {
         metadata:{currentWindow:{label:'main'}, currentWebview:{label:'main'}},

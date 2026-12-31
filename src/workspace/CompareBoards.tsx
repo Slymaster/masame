@@ -16,7 +16,9 @@ export type Surface = Pick<Appearance, 'stones' | 'wood'>
 type Step = 0 | 1 | 2
 const names = ['A', 'B']
 const same = (a: Vertex | null, b: Vertex | null) => a?.[0] === b?.[0] && a?.[1] === b?.[1]
-const count = (n: number) => ui(`${n} liberté${n > 1 ? 's' : ''}`,
+const count = (n: number) => lang === 'ko' ? `${n}활로` : lang === 'ja' ? `呼吸点 ${n}`
+  : lang === 'it' ? `${n} libertà` : lang === 'de' ? `${n} ${n === 1 ? 'Freiheit' : 'Freiheiten'}`
+  : ui(`${n} liberté${n > 1 ? 's' : ''}`,
   `${n} ${n === 1 ? 'liberty' : 'liberties'}`,
   `${n} ${n === 1 ? 'libertad' : 'libertades'}`,
   `${n} liberdade${n === 1 ? '' : 's'}`, `${n} 气`)
@@ -30,7 +32,7 @@ function GroupReading({ reading }: { reading: ReturnType<typeof followGroup> }) 
   if (!current) return <span className="chain-reading">{ui('Intersection vide', 'Empty intersection', 'Intersección vacía', 'Interseção vazia', '空交叉点')}</span>
   const stones = current.stones.length, left = current.liberties.length
   return <span className="chain-reading">
-    <span className="chain-stones">{t.color(current.sign)} · {stones} {ui('pierre', 'stone', 'piedra', 'pedra', '子')}{lang !== 'zh' && stones > 1 ? 's' : ''}</span>
+    <span className="chain-stones">{t.color(current.sign)} · {t.stones(stones)}</span>
     <span className="chain-liberties">{count(left)}{change ? <strong title={ui('Écart avec le nombre initial de libertés',
       'Change from the initial liberty count',
       'Cambio en la cantidad inicial de libertades',

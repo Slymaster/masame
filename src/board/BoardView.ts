@@ -18,7 +18,10 @@ import { drawBlurred } from './canvasBlur'
 import { woodOf, type Wood, type WoodData } from '../board3d/gobans'
 import { STONE_DATA, type Mark2D, type Mark2DParams, type Skin2D, type StoneSet } from '../board3d/stoneSets'
 
+import { lines, paper, piece, lastPoint, type Surface } from '../themes/surfaces'
+
 export interface BoardState {
+  surface?: Surface
   signMap: SignMap
   last: Vertex | null
   toPlay: Sign
@@ -54,7 +57,7 @@ export interface BoardState {
 /** best / ok / mistake: lettered markers; black / white: a ghost stone of that colour numbered `label` (a suggested line). */
 export interface Mark { v: Vertex; label: string; tone: 'best' | 'ok' | 'mistake' | 'black' | 'white' }
 
-interface Geom { N: number; bx: number; by: number; bw: number; cell: number; P: number[]; r: number; font: number; labelOff: number }
+export interface Geom { N: number; bx: number; by: number; bw: number; cell: number; P: number[]; r: number; font: number; labelOff: number }
 
 export const HOSHI: Record<number, number[][]> = {
   9: [[2, 2], [6, 2], [4, 4], [2, 6], [6, 6]],
@@ -605,7 +608,7 @@ export class BoardView {
   /** A stone's drawn centre (the grid point when nothing is there). */
   private at: At = (X, Y) => {
     const g = this.g!, s = this.placed.get(Y * g.N + X), k = g.cell / J_MM
-    return s ? [g.P[X] + (s.tx - X * J_MM) * k, g.P[Y] + (s.tz - Y * J_MM) * k] : [g.P[X], g.P[Y]]
+    return s && !this.state?.surface ? [g.P[X] + (s.tx - X * J_MM) * k, g.P[Y] + (s.tz - Y * J_MM) * k] : [g.P[X], g.P[Y]]
   }
 
   update(state: BoardState) {
@@ -695,13 +698,15 @@ export class BoardView {
     if (!s || !this.S) return
     const { S, dpr } = this, N = s.signMap.length, W = this.canvas.width
 
-    const woodKey = `${S}|${dpr}|${N}|${s.coords}|${this.woodId}`
+    const surface = s.surface
+    const woodKey = `${S}|${dpr}|${N}|${s.coords}|${this.woodId}|${surface ?? ''}`
     if (woodKey !== this.woodKey) {
       this.syncGeom()
       this.wood = mk(W, W)
       const x = this.wood.getContext('2d')!
       x.setTransform(dpr, 0, 0, dpr, 0, 0)
-      drawBoard(x, this.g!, S, dpr, woodOf(this.woodId).skin2d)
+      if (surface) paper(x, this.g!, surface)
+      else drawBoard(x, this.g!, S, dpr, woodOf(this.woodId).skin2d)
       this.woodKey = woodKey; this.baseKey = ''
     }
     const g = this.g!
@@ -714,7 +719,8 @@ export class BoardView {
       x.drawImage(this.wood!, 0, 0)
       x.setTransform(dpr, 0, 0, dpr, 0, 0)
       if (own) drawTerritory(x, g, own, s.signMap, dpr)
-      drawGrid(x, g, s.coords)
+      if (surface) lines(x, g, surface, s.coords, HOSHI[N] ?? [])
+      else drawGrid(x, g, s.coords)
       this.baseKey = baseKey
     }
 
@@ -731,8 +737,11 @@ export class BoardView {
       x.setTransform(dpr, 0, 0, dpr, 0, 0)
       const list: [number, number, Sign][] = []
       s.signMap.forEach((row, Y) => row.forEach((c, X) => { if (c && Y * N + X !== ex) list.push([X, Y, c]) }))
-      for (const [X, Y] of list) stoneShadow(x, g, ...this.at(X, Y), 1) // all shadows first so none overlaps a stone
-      for (const [X, Y, c] of list) stone(x, g, X, Y, c, 1, this.at(X, Y), sk)
+      if (!surface) for (const [X, Y] of list) stoneShadow(x, g, ...this.at(X, Y), 1) // all shadows first so none overlaps a stone
+      for (const [X, Y, c] of list) {
+        if (surface) piece(x, surface, this.at(X, Y), g.cell, c)
+        else stone(x, g, X, Y, c, 1, this.at(X, Y), sk)
+      }
       this.stonesKey = stonesKey
     }
 
@@ -742,6 +751,13 @@ export class BoardView {
     c.drawImage(this.base!, 0, 0)
     c.drawImage(this.stones!, 0, 0)
     c.setTransform(dpr, 0, 0, dpr, 0, 0)
+    const place = (i: number, j: number, sign: Sign, progress = 1, p?: [number, number]) => {
+      if (surface) piece(c, surface, p ?? [g.P[i], g.P[j]], g.cell * (.84 + .16 * progress), sign)
+      else {
+        if (p) stoneShadow(c, g, ...p, progress)
+        stone(c, g, i, j, sign, progress, p, sk)
+      }
+    }
     if (own) deadHint(c, g, own, s.signMap, this.at)
     if (s.counting) countMarks(c, g, s.signMap, s.counting, this.at)
     if (s.differences?.length) {
@@ -763,27 +779,28 @@ export class BoardView {
     if (position && (s.chain?.length || s.liberties?.length)) paintGroup(c, position, s.chain, s.liberties)
     if (s.focus || s.frame || s.marks?.length) {
       c.globalAlpha = 0.55 // the suggested line's stones, half-toned like the pending one; their numbers stay solid
-      for (const m of s.marks ?? []) if (m.tone === 'black' || m.tone === 'white') stone(c, g, m.v[0], m.v[1], m.tone === 'black' ? 1 : -1, 1, undefined, sk)
+      for (const m of s.marks ?? []) if (m.tone === 'black' || m.tone === 'white') place(m.v[0], m.v[1], m.tone === 'black' ? 1 : -1)
       c.globalAlpha = 1
       paintMarks(c, i => g.P[i], i => g.P[i], g.cell, s.marks, s.focus, S, S, undefined, s.frame, undefined, false)
     }
-    if (a) { const ap = this.at(a.x, a.y); stoneShadow(c, g, ...ap, t); stone(c, g, a.x, a.y, a.c, t, ap, sk) }
+    if (a) place(a.x, a.y, a.c, t, this.at(a.x, a.y))
     const w = this.shook, wk = w ? (now - w.start) / SHAKE_MS : 1
     if (w && wk < 1 && !s.signMap[w.y]?.[w.x]) {
       const dx = reducedMotion(this.reducedMotion) ? 0 : Math.sin(wk * TAU * 4) * g.cell * 0.12 * (1 - wk), p: [number, number] = [g.P[w.x] + dx, g.P[w.y]]
-      c.globalAlpha = 1 - sstep(0.45, 1, wk); stoneShadow(c, g, ...p, 1); stone(c, g, w.x, w.y, w.c, 1, p, sk); c.globalAlpha = 1
+      c.globalAlpha = 1 - sstep(0.45, 1, wk); place(w.x, w.y, w.c, 1, p); c.globalAlpha = 1
     } else this.shook = null
     const l = s.last
     if (l && s.signMap[l[1]]?.[l[0]] && (!a || t > 0.6)) {
       const [x, y] = this.at(l[0], l[1]), d = g.cell * 0.36
-      lastRing(c, g, [x, y], s.signMap[l[1]][l[0]])
+      if (surface) lastPoint(c, surface, x, y, g.cell, s.signMap[l[1]][l[0]])
+      else lastRing(c, g, [x, y], s.signMap[l[1]][l[0]])
       // ≥ 7 px radius: a phone's 19×19 (cell ≈ 18 px) still reads the symbol; it only grazes the neighbours' edges there
       if (s.lastCat) drawBadge(c, s.lastCat, x + d, y - d, Math.max(7, g.cell * 0.26))
     }
-    if (s.pending) { c.globalAlpha = 0.5; stone(c, g, s.pending.v[0], s.pending.v[1], s.pending.sign, 1, undefined, sk); c.globalAlpha = 1 }
+    if (s.pending) { c.globalAlpha = 0.5; place(s.pending.v[0], s.pending.v[1], s.pending.sign); c.globalAlpha = 1 }
     const h = this.hover
     if (h && s.interactive && !s.signMap[h[1]]?.[h[0]]) {
-      c.globalAlpha = 0.35; stone(c, g, h[0], h[1], s.toPlay, 1, undefined, sk); c.globalAlpha = 1
+      c.globalAlpha = 0.35; place(h[0], h[1], s.toPlay); c.globalAlpha = 1
     }
     if (s.diagram && position) paintDiagram(c, s.diagram, position)
     if (this.onPlay) recordFrame('2D', now, !!(a || this.shook))

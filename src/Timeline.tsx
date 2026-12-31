@@ -54,8 +54,8 @@ export function PhaseNav({ g, go }: Pick<TimelineProps, 'g' | 'go'>) {
   </div>
 }
 
-export function MoveTrack({ g, floor = 0, go, auto, toggleAuto, live, ticks, label = t.history, plot }: {
-  plot?: Plot
+export function MoveTrack({ g, floor = 0, go, step: browse, auto, toggleAuto, live, ticks, label = t.history, plot }: {
+  plot?: Plot; step?: (d: -1 | 1) => void
   g: Game; floor?: number; go: (i: number) => void; auto?: boolean; toggleAuto?: () => void; live?: boolean
   ticks?: { at: number; cat: Cat; label: string }[]; label?: string
 }) {
@@ -79,7 +79,7 @@ export function MoveTrack({ g, floor = 0, go, auto, toggleAuto, live, ticks, lab
     {toggleAuto && <button className="chev" aria-pressed={auto} onClick={toggleAuto} disabled={live || total === floor} aria-label={t.autoplay} title={`${t.autoplay} (${t.space})`}>
       <Icon name={auto ? 'pause' : 'play'} />
     </button>}
-    <button className="chev" onClick={() => go(g.cursor - 1)} disabled={g.cursor <= floor} aria-label={t.prev} title={`${t.prev} (←)`}><Icon name="chevron-left" /></button>
+    <button className="chev" onClick={() => browse ? browse(-1) : go(g.cursor - 1)} disabled={g.cursor <= floor} aria-label={t.prev} title={`${t.prev} (←)`}><Icon name="chevron-left" /></button>
     <span className={`track${ticks?.length ? ' ticked' : ''}`}>
       {plot?.graphic}
       <input type="range" min={floor} max={total} value={g.cursor} onChange={e => go(+e.target.value)} aria-label={plot?.name ?? label}
@@ -92,7 +92,7 @@ export function MoveTrack({ g, floor = 0, go, auto, toggleAuto, live, ticks, lab
       {forks.map(i => <i key={i} aria-hidden="true" style={{ left: at(i) }} />)}
       {cur && <span className="tick" style={{ left: at(cur.at) }}><CatIcon cat={cur.cat} size={16} title={cur.label} /></span>}
     </span>
-    <button className="chev" onClick={() => go(g.cursor + 1)} disabled={g.cursor === total} aria-label={t.next} title={`${t.next} (→)`}><Icon name="chevron-right" /></button>
+    <button className="chev" onClick={() => browse ? browse(1) : go(g.cursor + 1)} disabled={g.cursor === total} aria-label={t.next} title={`${t.next} (→)`}><Icon name="chevron-right" /></button>
     {plot?.action}
     <MoveNumber g={g} floor={floor} go={go} />
   </div>

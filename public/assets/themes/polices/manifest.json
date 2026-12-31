@@ -1,0 +1,162 @@
+[
+  {
+    "family": "IBM Plex Mono",
+    "weight": "400",
+    "style": "normal",
+    "subset": "latin",
+    "file": "ibm-plex-mono-latin-400-normal.woff2",
+    "license": "ibm-plex-mono-OFL.txt"
+  },
+  {
+    "family": "IBM Plex Mono",
+    "weight": "400",
+    "style": "normal",
+    "subset": "latin-ext",
+    "file": "ibm-plex-mono-latin-ext-400-normal.woff2",
+    "license": "ibm-plex-mono-OFL.txt"
+  },
+  {
+    "family": "IBM Plex Mono",
+    "weight": "600",
+    "style": "normal",
+    "subset": "latin",
+    "file": "ibm-plex-mono-latin-600-normal.woff2",
+    "license": "ibm-plex-mono-OFL.txt"
+  },
+  {
+    "family": "IBM Plex Mono",
+    "weight": "600",
+    "style": "normal",
+    "subset": "latin-ext",
+    "file": "ibm-plex-mono-latin-ext-600-normal.woff2",
+    "license": "ibm-plex-mono-OFL.txt"
+  },
+  {
+    "family": "Barlow Condensed",
+    "weight": "600",
+    "style": "normal",
+    "subset": "latin",
+    "file": "barlow-condensed-latin-600-normal.woff2",
+    "license": "barlow-condensed-OFL.txt"
+  },
+  {
+    "family": "Barlow Condensed",
+    "weight": "600",
+    "style": "normal",
+    "subset": "latin-ext",
+    "file": "barlow-condensed-latin-ext-600-normal.woff2",
+    "license": "barlow-condensed-OFL.txt"
+  },
+  {
+    "family": "EB Garamond",
+    "weight": "400 800",
+    "style": "normal",
+    "subset": "latin",
+    "file": "eb-garamond-latin-wght-normal.woff2",
+    "license": "eb-garamond-OFL.txt"
+  },
+  {
+    "family": "EB Garamond",
+    "weight": "400 800",
+    "style": "normal",
+    "subset": "latin-ext",
+    "file": "eb-garamond-latin-ext-wght-normal.woff2",
+    "license": "eb-garamond-OFL.txt"
+  },
+  {
+    "family": "EB Garamond",
+    "weight": "400 800",
+    "style": "italic",
+    "subset": "latin",
+    "file": "eb-garamond-latin-wght-italic.woff2",
+    "license": "eb-garamond-OFL.txt"
+  },
+  {
+    "family": "EB Garamond",
+    "weight": "400 800",
+    "style": "italic",
+    "subset": "latin-ext",
+    "file": "eb-garamond-latin-ext-wght-italic.woff2",
+    "license": "eb-garamond-OFL.txt"
+  },
+  {
+    "family": "Marcellus",
+    "weight": "400",
+    "style": "normal",
+    "subset": "latin",
+    "file": "marcellus-latin-400-normal.woff2",
+    "license": "marcellus-OFL.txt"
+  },
+  {
+    "family": "Marcellus",
+    "weight": "400",
+    "style": "normal",
+    "subset": "latin-ext",
+    "file": "marcellus-latin-ext-400-normal.woff2",
+    "license": "marcellus-OFL.txt"
+  },
+  {
+    "family": "Source Sans 3",
+    "weight": "200 900",
+    "style": "normal",
+    "subset": "latin",
+    "file": "source-sans-3-latin-wght-normal.woff2",
+    "license": "source-sans-3-OFL.txt"
+  },
+  {
+    "family": "Source Sans 3",
+    "weight": "200 900",
+    "style": "normal",
+    "subset": "latin-ext",
+    "file": "source-sans-3-latin-ext-wght-normal.woff2",
+    "license": "source-sans-3-OFL.txt"
+  },
+  {
+    "family": "Archivo",
+    "weight": "100 900",
+    "style": "normal",
+    "subset": "latin",
+    "file": "archivo-latin-wght-normal.woff2",
+    "license": "archivo-OFL.txt"
+  },
+  {
+    "family": "Archivo",
+    "weight": "100 900",
+    "style": "normal",
+    "subset": "latin-ext",
+    "file": "archivo-latin-ext-wght-normal.woff2",
+    "license": "archivo-OFL.txt"
+  },
+  {
+    "family": "Bricolage Grotesque",
+    "weight": "200 800",
+    "style": "normal",
+    "subset": "latin",
+    "file": "bricolage-grotesque-latin-wght-normal.woff2",
+    "license": "bricolage-grotesque-OFL.txt"
+  },
+  {
+    "family": "Bricolage Grotesque",
+    "weight": "200 800",
+    "style": "normal",
+    "subset": "latin-ext",
+    "file": "bricolage-grotesque-latin-ext-wght-normal.woff2",
+    "license": "bricolage-grotesque-OFL.txt"
+  },
+  {
+    "family": "Nunito Sans",
+    "weight": "200 1000",
+    "style": "normal",
+    "subset": "latin",
+    "file": "nunito-sans-latin-wght-normal.woff2",
+    "license": "nunito-sans-OFL.txt"
+  },
+  {
+    "family": "Nunito Sans",
+    "weight": "200 1000",
+    "style": "normal",
+    "subset": "latin-ext",
+    "file": "nunito-sans-latin-ext-wght-normal.woff2",
+    "license": "nunito-sans-OFL.txt"
+  }
+]

@@ -1,12 +1,16 @@
-# Masame 1.2 · Player’s guide
+# Masame 1.3 · Player’s guide
 
 [Masame](../README.md) · [Download](https://github.com/Slymaster/masame/releases/latest) · [Français](guide.fr.md)
 
 [Installation](#installation) · [First steps](#first-steps) · [Study](#study) · [Review](#review) · [Practice](#practice) · [Board and camera](#board-and-camera) · [OGS](#ogs) · [Backups](#backups)
 
+**On first launch**, place a stone to play both sides on the 2D board. No account, model download or game server is required. On a phone, tap the same point twice to confirm a move. The desktop controls start on the right.
+
+[Try the 1.3 tools](1.3.md) · [Compare the six themes](gallery.md) · [Watch Pandanet or try KGS](1.3.md#go-online) · [Packages and checksums](../README.md#download)
+
 ## Installation
 
-Select the installer for your computer under **Assets** in the [latest published release](https://github.com/Slymaster/masame/releases/latest). Check its version. This guide covers the desktop 1.0 interface. GitHub’s source archives, `.sig` files and `.app.tar.gz` update packages are for other uses.
+Select the installer for your computer under **Assets** in the [latest published release](https://github.com/Slymaster/masame/releases/latest). Check its version. GitHub’s source archives, `.sig` files and `.app.tar.gz` update packages are for other uses.
 
 ### macOS
 
@@ -29,9 +33,15 @@ The x86_64 packages target glibc 2.35 or later. Use the `.deb` for Debian or Ubu
 - For stone sounds, install GStreamer’s good plugins (`gstreamer1.0-plugins-good` on Debian and Ubuntu).
 - KataGo can use OpenCL or the CPU. If WebGL 2 is unavailable, Masame uses its 2D board.
 
+### Android and iPhone
+
+On Android 7 or later, choose the signed ARM64 APK. **Masame GitHub** has its own library. To transfer games from another installation, [export your profile](#backups) and check the backup first. The [certificate fingerprint](release-notes/v1.3.0.md#downloads) differs from the SHA-256 of the APK file.
+
+On iPhone, the unsigned ARM64 IPA targets iOS 16.4 or later. Developers need to sign it and supply a matching provisioning profile before installation. GitHub downloads are independent of the stores.
+
 ### Updates
 
-Save important records before upgrading. In 1.0 open **Settings → General → Updates**. The daily check can be switched off. Choose **Install and restart** to download and verify the matching update. You can cancel a download and retry a failed transfer. Only **Download manually on GitHub** opens the release site.
+Save important records before upgrading. Open **Settings → General → Updates**. The daily check can be switched off. Choose **Install and restart** to download and verify the matching update. You can cancel a download and retry a failed transfer. Only **Download manually on GitHub** opens the release site.
 
 **Coming from a 0.9.0 DEB or RPM?** Install the first 1.0 package in the same format manually. Subsequent updates use the system package manager. They require the standard installation at `/usr/bin/masame`, `pkexec` and a graphical authentication agent. The system handles authorization. Masame never asks for the administrator password.
 
@@ -39,7 +49,7 @@ Save important records before upgrading. In 1.0 open **Settings → General → 
 
 Open **Learn → First steps**. Place a black stone on D4. The four numbered empty intersections are its liberties. Continue through capture, escape, ko and counting, then try a guided 9×9 game. You can revisit an earlier lesson without changing your recorded results.
 
-In the [1.1 release](release-notes/v1.1.0.md#english), choose **Learn → First capture**. Play Black on a small 5×5 board. White replies automatically. To win, fill the last liberty of an opposing stone or group. **Show a hint** marks a point and explains why to play there. **Undo** takes you back to before your previous move, even after a loss.
+Choose **Learn → First capture**. Play Black on a small 5×5 board. White replies automatically. To win, fill the last liberty of an opposing stone or group. **Show a hint** marks a point and explains why to play there. **Undo** takes you back to before your previous move, even after a loss.
 
 In **Learn → Today**, choose **Guided 9×9 game** to go from an empty board to counting after two passes. Choose **Free play · Starter** from **Play** or **Learn** to make your own decisions. This opponent runs locally without a model, a clock or a rank. Tap groups to correct their status during counting. You can resume play before confirming the score.
 
@@ -130,7 +140,7 @@ Explore the [materials and rooms](stones-and-scenes.md), including jade, slate a
 
 ## OGS
 
-Choose OGS in Play and sign in through your browser. You can look for live or correspondence games, challenge a player, follow a game or open a finished record. Notifications work while Masame is running. On first connection Masame checks the last 24 hours for finished games.
+On desktop, choose OGS in Play and sign in through your browser. You can look for live or correspondence games, challenge a player, follow a game or open a finished record. Notifications work while Masame is running. On first connection Masame checks the last 24 hours for finished games.
 
 Masame suspends engine assistance during online play and on copies it recognizes as live. This protection also applies when observing a live OGS game. Never analyze an ongoing game in an external copy. If the connection drops, wait for the server position before deciding whether to play again.
 

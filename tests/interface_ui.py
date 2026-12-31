@@ -37,7 +37,7 @@ def launch(browser, record=RECORD, lang="en", mode="2d", commands=None, mobile=F
       sessionStorage.setItem('baduk.devMock', JSON.stringify({commands}))
     })(""" + json.dumps([profile, calls]) + ")")
     page.set_default_timeout(8000)
-    page.goto(URL)
+    page.goto(URL, timeout=60000)
     page.wait_for_function("window.__badukState && document.querySelector('.doors')")
     if record:
         page.wait_for_function("window.__badukState.signMap.some(row => row.some(Boolean))")

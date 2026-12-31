@@ -1,0 +1,37 @@
+.server-choices button b { display:grid; text-align:left; gap:4px; font:600 18px/1.25 var(--f-title) }
+.server-choices button small { font:500 13px/1.25 var(--f-ui); color:var(--muted) }
+.online-room header strong { font:600 25px/1.2 var(--f-title); padding-inline:8px }
+.online-room :is(select,input) { background:var(--well); color:var(--ink); border:1px solid var(--rule-2); border-radius:7px; padding:8px; min-height:44px; font:500 16px/1.25 var(--f-ui); max-width:100% }
+.online-room header select { max-width:46% }
+.online-room option { color:var(--ink); background:var(--sheet) }
+.online-room .primary { color:var(--seg-on); background:var(--accent); border-color:var(--accent) }
+.online-room button:disabled { opacity:.55; cursor:default }
+.online-room :is(button,input,select,canvas):focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.kgs-form { max-width:450px; margin:clamp(8px,8vh,90px) auto 0; display:grid; padding:20px; gap:18px }
+.kgs-form label { display:grid; gap:7px; min-width:0 }
+.kgs-form input { width:100%; min-width:0 }
+.kgs-form .seg { display:flex; gap:3px; padding:3px }
+.kgs-form .seg button { flex:1 }
+.kgs-form .seg [aria-checked=true] { background:var(--accent); color:var(--seg-on) }
+.online-room .kgs-form button,.online-room .kgs-match button { font-size:15px; min-height:46px }
+.kgs-form small, .kgs-match small { display:block; color:var(--muted); font-size:14px; line-height:1.5 }
+.kgs-form h2,.kgs-match h2 { font:600 clamp(24px,3vw,34px)/1.18 var(--f-title); margin:0; overflow-wrap:anywhere }
+.kgs-match { display:flex; align-items:center; height:100%; padding:clamp(10px,3vmin,40px); gap:clamp(15px,3vw,45px) }
+.online-room[data-panel-left] .kgs-match { flex-direction:row-reverse }
+.kgs-match aside { display:grid; gap:15px; max-height:100%; width:clamp(260px,28vw,440px); overflow:auto; padding:6px }
+.kgs-board { flex:1; display:grid; place-items:center; width:100%; height:100%; min-width:0; min-height:0; overflow:hidden }
+.kgs-board canvas { display:block; touch-action:none }
+.kgs-match p,.kgs-form p { margin:0; overflow-wrap:anywhere }
+.kgs-seats > div { border-bottom:1px solid var(--rule); display:grid; grid-template-columns:16px minmax(0,1fr) auto; gap:10px; padding-block:14px; align-items:center; overflow-wrap:anywhere }
+.kgs-seats time { font:600 18px/1.2 var(--f-ui); font-variant-numeric:tabular-nums }
+.kgs-seats i { height:16px; border-radius:100%; background:var(--stone-w); border:1px solid var(--rule-2) }
+.kgs-seats .black { background:var(--stone-b) }
+@media (max-width:760px) {
+  .online-room .kgs-match,.online-room[data-panel-left] .kgs-match { flex-direction:column; height:auto; min-height:100%; gap:12px }
+  .kgs-match aside { width:100%; gap:10px }
+  .kgs-board { flex:none; height:auto; width:min(100%, max(245px, 100dvh - 370px)); aspect-ratio:1 }
+  .kgs-seats { display:grid; grid-template-columns:1fr 1fr; gap:9px }
+  .kgs-seats > div { grid-template-columns:14px minmax(0,1fr); padding-block:5px; gap:6px }
+  .kgs-seats time { grid-column:2 }
+  .kgs-form { margin-top:2vh }
+}

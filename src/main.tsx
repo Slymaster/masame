@@ -8,6 +8,7 @@ import '@fontsource/manrope/latin-600.css'
 import './styles.css'
 import { prepareProfile } from './profile'
 import { App } from './App'
+import './themes/theme.css'
 
 // Linen grain: sparse dark specks, generated once (as in the mood board).
 {

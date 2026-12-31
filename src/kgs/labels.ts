@@ -1,0 +1,40 @@
+import { lang } from '../i18n'
+
+const order: string[] = ['fr','en','es','pt','zh','ja','ko','it','de']
+const labels = {
+  name: ['Pseudo KGS','KGS username','Usuario de KGS','Usuário KGS','KGS 用户名','KGS ユーザー名','KGS 사용자 이름','Nome utente KGS','KGS-Benutzername'],
+  password: ['Mot de passe','Password','Contraseña','Senha','密码','パスワード','비밀번호','Password','Passwort'],
+  login: ['Se connecter à KGS','Sign in to KGS','Entrar en KGS','Entrar no KGS','登录 KGS','KGS にログイン','KGS 로그인','Accedi a KGS','Bei KGS anmelden'],
+  note: ['Connexion chiffrée à www.gokgs.com. Masame ne conserve pas ton mot de passe.',
+    'Encrypted connection to www.gokgs.com. Masame does not save your password.',
+    'Conexión cifrada a www.gokgs.com. Masame no guarda tu contraseña.',
+    'Conexão criptografada com www.gokgs.com. O Masame não salva sua senha.',
+    '通过加密连接登录 www.gokgs.com。Masame 不保存密码。','www.gokgs.com に暗号化接続します。パスワードは保存しません。',
+    'www.gokgs.com에 암호화된 연결을 사용합니다. 비밀번호는 저장되지 않습니다.',
+    'Connessione cifrata a www.gokgs.com. Masame non salva la password.',
+    'Verschlüsselte Verbindung zu www.gokgs.com. Masame speichert dein Passwort nicht.'],
+  denied: ['Connexion refusée par KGS. Vérifie tes identifiants.','KGS refused the login. Check your credentials.',
+    'KGS ha rechazado el acceso. Revisa tus datos.','O KGS recusou o acesso. Confira seus dados.','KGS 拒绝登录。请检查用户名和密码。',
+    'KGS にログインできません。入力内容をご確認ください。','KGS 로그인에 실패했습니다. 입력 내용을 확인하세요.',
+    'Accesso rifiutato da KGS. Controlla i dati.','KGS hat die Anmeldung abgelehnt. Prüfe deine Zugangsdaten.'],
+  offline: ['Session interrompue. Reconnecte-toi à KGS.','Connection lost. Sign in to KGS again.','Conexión perdida. Vuelve a entrar en KGS.',
+    'Conexão perdida. Entre novamente no KGS.','连接中断。请重新登录 KGS。','接続が切れました。再度ログインしてください。','연결이 끊겼습니다. 다시 로그인하세요.',
+    'Connessione interrotta. Accedi di nuovo a KGS.','Verbindung getrennt. Melde dich erneut bei KGS an.'],
+  free: ['Partie non classée','Unranked game','Partida sin clasificación','Partida sem classificação','非排名对局','自由対局','친선 대국','Partita amichevole','Freie Partie'],
+  bot: ['Robot','Bot','Robot','Robô','机器人','ボット','봇','Bot','Bot'],
+  player: ['Joueur','Human','Jugador','Pessoa','真人','人間','사람','Giocatore','Mensch'],
+  rank: ['Niveau estimé','Estimated rank','Nivel estimado','Nível estimado','估计棋力','推定棋力','예상 기력','Livello stimato','Geschätzter Rang'],
+  wait: ['Recherche en cours…','Finding a game…','Buscando partida…','Procurando partida…','正在匹配…','対局相手を検索中…','상대 찾는 중…','Ricerca in corso…','Suche läuft…'],
+  invalid: ['KGS n’a pas confirmé la demande.','KGS did not confirm the request.','KGS no confirmó la solicitud.','O KGS não confirmou o pedido.','KGS 未确认请求。','KGS の応答を確認できません。','KGS에서 요청을 확인하지 않았습니다.','KGS non ha confermato la richiesta.','KGS hat die Anfrage nicht bestätigt.'],
+  unsupported: ['Seules les parties non classées sur 9, 13 ou 19 lignes sont prises en charge.','Only unranked games on 9, 13 or 19 lines are supported.',
+    'Solo partidas no clasificadas de 9, 13 o 19 líneas.','Apenas partidas sem classificação de 9, 13 ou 19 linhas.','仅支持 9、13 或 19 路非排名对局。',
+    '9・13・19 路の自由対局のみ対応しています。','9, 13, 19줄 친선 대국만 지원합니다.','Solo partite amichevoli su 9, 13 o 19 linee.','Nur freie Partien auf 9, 13 oder 19 Linien.'],
+  resign: ['Abandonner cette partie sur KGS ?','Resign this KGS game?','¿Abandonar esta partida de KGS?','Desistir desta partida no KGS?','要在 KGS 上认输吗？','この対局で投了しますか？','이 대국에서 기권하시겠습니까?','Abbandonare questa partita su KGS?','Diese KGS-Partie aufgeben?'],
+  mark: ['Touche les pierres mortes, puis valide le score.','Select dead stones, then confirm the score.','Marca las piedras muertas y confirma el resultado.',
+    'Marque as pedras mortas e confirme o placar.','标记死子并确认比分。','死に石を選び、結果を確認します。','사석을 표시하고 점수를 확인하세요.',
+    'Seleziona le pietre morte e conferma il risultato.','Markiere tote Steine und bestätige das Ergebnis.'],
+  pending: ['Confirmation de KGS…','Waiting for KGS…','Esperando a KGS…','Aguardando o KGS…','正在等待 KGS…','KGS の応答待ち…','KGS 응답 대기 중…','In attesa di KGS…','Warten auf KGS…'],
+  watch: ['Observer','Watch','Observar','Assistir','观战','観戦','관전','Guarda','Zuschauen'],
+}
+export function kgsText(key: keyof typeof labels) { return labels[key][order.indexOf(lang)] ?? labels[key][1] }
+export function locale() {return ['fr_FR','en_US','es_ES','pt_BR','zh_CN','ja_JP','ko_KR','it_IT','de_DE'][order.indexOf(lang)] ?? 'en_US'}

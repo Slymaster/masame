@@ -53,6 +53,12 @@ import { confirmFinished, protectGame, protectedSource, settledResult } from './
 import { ogsText } from './ogsText'
 import { recoverFinished, startRecovery } from './ogsRecovery'
 import { Sheet } from './Sheet'
+import { Reader, readingLabel, BookPicker } from './themes/Reader'
+import { loadClassic, type Classic } from './classics/classics'
+import { useStudy13 } from './study13'
+import { Servers, OnlineRoom, type Server } from './OnlineRoom'
+import { boardMaterials, changeAppearance } from './themes/appearance'
+import { readTheme, ThemeGallery, themeName, themeLabel, Readout, type Theme } from './themes/themes'
 import { Icon } from './Icon'
 import { Timeline } from './Timeline'
 import { CategoryTable, ReviewOverview } from './workspace/ReviewOverview'
@@ -61,7 +67,7 @@ import { noDead, score, suggestDead, toggleDead, type Dead } from './scoring'
 import { sgfGameCount, loadSgf, MAX_SGF, readResult, resignResult, saveSgf, scoreResult, timeResult } from './sgf'
 import { failureText, LocalizedError, pick, setLang, storedLang, t, type Lang, type Msg } from './i18n'
 import type { Decor } from './board3d/decors'
-import { readySets, type StoneSet } from './board3d/stoneSets'
+import { readySets } from './board3d/stoneSets'
 import { readyShapes, readyWoods } from './board3d/gobans'
 import { autoDecor } from './board3d/auto'
 import { validMinute } from './board3d/daylight'
@@ -119,6 +125,8 @@ const random = rng(Date.now())
 type Renderer = Appearance['renderer']
 const AUTOPLAY = [0.5, 1, 2, 4] as const // seconds per move
 interface Settings extends Appearance {
+  theme: Theme
+  themeBoard: boolean
   // A device preference only. Profile exports intentionally omit this flag.
   mobileRendererChosen?: boolean
   lang: Lang; opponent: 'human' | 'ai' | 'ogs'; ogsSpeed: ogs.Speed; color: 'b' | 'w' | 'r'; myRank: string; aiRank: string; autoAdjust: boolean; botResign: boolean; delay: boolean; territory: boolean
@@ -131,6 +139,7 @@ interface Settings extends Appearance {
 const SETTINGS_KEY = 'baduk.settings'
 export function loadSettings(): Settings {
   const d: Settings = {
+    theme: 'auto', themeBoard: false,
     localRules: 'japanese', lang: 'en', opponent: 'ai', ogsSpeed: 'rapid', color: 'b', myRank: DEFAULT_RANK, aiRank: DEFAULT_RANK, autoAdjust: true, botResign: false, botResignMigrated: true, delay: true, territory: false,
     renderer: '3d', camera: 'study', light: 'auto', highContrast: false, decor: 'atelier', stones: 'japonaise', ambientSound: false, depthOfField: true, opponentHand: true, goban: 'table', wood: 'kaya', langChosen: false, panelHidden: false,
     coords: true, autoUpdate: true, updateChecked: 0, autoplay: 1, handicap: 0, clock: 'off', style: 'level', era: 1850, mentor: false,
@@ -138,12 +147,15 @@ export function loadSettings(): Settings {
   let j: Partial<Settings> = {}
   try { j = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') ?? {} } catch { /* private mode or garbage: defaults */ }
   const s = { ...d, ...j }
+  const fresh = Object.keys(j).length === 0
+  const theme = readTheme(j.theme)
   return {
-    ...s, localRules: localRules(j.localRules), localKomi: validKomi(j.localKomi) ? j.localKomi : undefined, lang: storedLang(j), langChosen: j.langChosen === true,
-    opponent: (['human', 'ai', 'ogs'] as const).includes(s.opponent) && !(isMobile && s.opponent === 'ogs') ? s.opponent : 'ai', // OGS on phones: v1.1
+    ...s, theme, themeBoard: theme !== 'auto' && j.themeBoard === true, localRules: localRules(j.localRules), localKomi: validKomi(j.localKomi) ? j.localKomi : undefined, lang: storedLang(j), langChosen: j.langChosen === true,
+    // New players can put down the first stone immediately, without an engine or account.
+    opponent: fresh ? 'human' : (['human', 'ai', 'ogs'] as const).includes(s.opponent) && !(isMobile && s.opponent === 'ogs') ? s.opponent : 'ai',
     ogsSpeed: (['blitz', 'rapid', 'live', 'correspondence'] as const).includes(s.ogsSpeed) ? s.ogsSpeed : 'rapid', myRank: clampRank(s.myRank), aiRank: clampRank(s.aiRank),
     // Pre-1.0 phones persisted a desktop renderer even though they only displayed 2D.
-    renderer: isMobile ? j.mobileRendererChosen === true && j.renderer === '3d' ? '3d' : '2d'
+    renderer: fresh ? '2d' : isMobile ? j.mobileRendererChosen === true && j.renderer === '3d' ? '3d' : '2d'
       : j.renderer === '2d' || j.renderer === '3d' ? j.renderer : webgl2() ? '3d' : '2d',
     camera: s.camera === 'contemplation' ? 'contemplation' : 'study', highContrast: s.highContrast === true,
     light: LIGHTS.includes(s.light) || s.light === 'manual' && validMinute(s.sunMinute) ? s.light : 'auto',
@@ -347,9 +359,19 @@ export function App() {
   const [started, setStarted] = useState<{ id: number; who: string } | null>(null)
   const challengeRows = useSyncExternalStore(ogs.challenges.subscribe, ogs.challenges.get)
   const activeRows = useSyncExternalStore(ogs.active.subscribe, ogs.active.get)
-  useEffect(() => { if (!isMobile) ogs.startBackground() }, []) // OGS on phones: v1.1
+  useEffect(() => {
+    // Only a previous OGS session on this device can need background recovery.
+    // A local player never triggers a credential lookup, including on later launches.
+    if (isMobile) return
+    try { if (localStorage.getItem('masame.ogs.device')) ogs.startBackground() } catch { /* storage unavailable */ }
+  }, [])
   const [session2d, setSession2d] = useState(false) // 2D after a WebGL context loss, for this session only
   const renderer: Renderer = session2d ? '2d' : settings.renderer
+  const chooseTheme = (theme: Theme) => {
+    setExpanded(null)
+    setSettings(old => ({ ...old, theme, themeBoard: theme !== 'auto', ...(theme !== 'auto' && { renderer: '2d' as const }) }))
+    setSheet(null)
+  }
   const panelHidden = (settings.panelHidden || silent) && !isMobile // phones: the card is the only place for the game's controls
   const [fullscreen, setFullscreen] = useFullscreen()
   useEffect(() => { requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.dataset.ready = '' })) }, [])
@@ -361,17 +383,18 @@ export function App() {
   const [engine, setEngine] = useState<EngineStatus>({ state: 'stopped' })
   const [nets, setNets] = useState<NetState | null>(null)
   const [progress, setProgress] = useState<Record<string, Progress>>({})
-  const [firstPlay] = useState(settings.opponent === 'ai')
   const [settingsPage, setSettingsPage] = useState<'general' | 'data' | 'help'>('general')
   const [atelierBack, setAtelierBack] = useState(false)
   const [finding, setFinding] = useState(false)
   const [settingsTarget, setSettingsTarget] = useState<'updates' | 'profile' | 'layout' | null>(null)
   const findLabel = (ui('Aller à…', 'Go to…', 'Ir a…', 'Ir para…', '跳转至…')) + ' · ' + shortcut('K')
-  const [sheet, setSheet] = useState<'guided' | 'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
+  const [sheet, setSheet] = useState<'themes' | 'guided' | 'game' | 'learn' | 'games' | 'settings' | 'atelier' | 'share' | 'nets' | 'kifu' | null>(null)
+  const [room, enterRoom] = useState<Server | null>(null)
   const previewing = sheet === 'atelier'
   // Commit the new layout on closing Settings, so the controls don't jump across the screen during selection.
-  const [panelLeft, setPanelLeft] = useState(comfort.panelLeft === true)
-  useLayoutEffect(() => { if (sheet !== 'settings') setPanelLeft(comfort.panelLeft === true) }, [sheet, comfort.panelLeft])
+  const left = comfort.panelLeft ?? false
+  const [panelLeft, setPanelLeft] = useState(left)
+  useLayoutEffect(() => { if (sheet !== 'settings') setPanelLeft(left) }, [sheet, left])
   useEffect(() => {
     if (sheet !== 'settings') setSettingsTarget(null)
     if (sheet !== null) setFinding(false)
@@ -516,7 +539,7 @@ export function App() {
   // OGS forbids engine help in an ongoing game: no KataGo query of any kind until it is finished (nor while joining one: `joining`)
   const ongoing = !!online && (online.phase !== 'finished' || !online.result)
   const copySource = protectedSource(game)
-  const assistanceBlocked = ongoing || joining || copySource !== null
+  const assistanceBlocked = ongoing || joining || copySource !== null || room !== null
   const onlineInputLocked = joining || (!!online && (ogsStatus !== 'online' || !!online.syncing || !!online.pending))
   useLayoutEffect(() => { blockAssistance(assistanceBlocked) }, [assistanceBlocked])
   const checkCopy = async () => {
@@ -548,10 +571,12 @@ export function App() {
   const allStones = useMemo(() => unlockAll(), [])
   const toEarn = lockedSets(reached, stonesKept.said, allStones)
   // the set on the board: a saved set still to earn shows as the Japanese one until the library says it is earned
-  const stonesOn: StoneSet = toEarn.has(settings.stones) ? 'japonaise' : settings.stones
+  const physical = { stones: toEarn.has(settings.stones) ? 'japonaise' as const : settings.stones, wood: settings.wood }
+  const drawing = boardMaterials({ ...settings, ...physical })
+  const { stones: stonesOn, wood: woodOn } = renderer === '2d' ? drawing : physical
   // Scrub the light without writing the profile on every pointer move. Persist the final choice on release.
   const [sunPreview, previewSun] = useState<number | null>(null)
-  const look = appearance({ ...settings, renderer, stones: stonesOn,
+  const look = appearance({ ...settings, renderer, stones: stonesOn, wood: woodOn,
     ...previewing && sunPreview !== null && { light: 'manual', sunMinute: sunPreview } })
   const cameraPose = () => view.current?.cameraPose?.() ?? framing.current ?? { ...HOME }
   const resetCamera = () => { framing.current = null; view.current?.resetCamera?.() }
@@ -560,7 +585,7 @@ export function App() {
     if (pose && (patch.renderer ?? renderer) === '3d' && view.current?.frameCamera) view.current.frameCamera(pose)
     else if (pose || patch.renderer === '2d') framing.current = pose ?? cameraPose()
     if (patch.renderer) setSession2d(false)
-    if (Object.keys(patch).length) setSettings(s => ({ ...s, ...patch, ...(isMobile && patch.renderer && { mobileRendererChosen: true }) }))
+    if (Object.keys(patch).length) setSettings(s => changeAppearance(s, patch, renderer, isMobile))
   }
   const heirloom = patina(stoneStats.finished, stonesKept.renewedAt)
   const keepStones = (k: typeof stonesKept) => { saveStones(k); setStonesKept(k) }
@@ -579,8 +604,12 @@ export function App() {
   const autoClassic = useMemo(() => autoDecor(new Date(), undefined, { classic: true, hemisphere: settings.hemisphere }), [inClassic, settings.hemisphere])
   const decor: Decor = settings.decor !== 'auto' ? settings.decor : inClassic ? autoClassic : autoGame
   // the card's skin follows the scene's backdrop; set before paint, and crossfaded only once the first frame is shown
-  const skin = cardSkin(renderer, settings.camera, decor)
-  useLayoutEffect(() => { document.documentElement.dataset.skin = skin }, [skin])
+  const skin = settings.theme === 'auto' ? cardSkin(renderer, settings.camera, decor)
+    : settings.theme === 'indigo' || settings.theme === 'laque' || settings.theme === 'prune' ? 'laque' : 'washi'
+  useLayoutEffect(() => {
+    document.documentElement.dataset.skin = skin
+    document.documentElement.dataset.theme = settings.theme
+  }, [skin, settings.theme])
   const [ambience] = useState(() => new Ambience())
   useEffect(() => ambience.play(settings.ambientSound && sound && renderer === '3d' ? LOOKS[decor].ambient : null), [ambience, settings.ambientSound, sound, renderer, decor])
   useWindowTheme(skin)
@@ -722,9 +751,10 @@ export function App() {
   const endgamePractice = !!(bot?.endgamePractice || shownEntry?.endgamePractice)
   const resignedBot = !online && !joining && canPlayAI && !deletingGame ? resignedOpponent(game, bot, shownEntry) : null
   const live = ongoing || !!bot && !result || !!panel // a game being played (or a trainer shown): no autoplay
+  const [expanded, setExpanded] = useState<Game | null>(null)
   const locked = !!result && atEnd // a decided line: playing from an earlier move opens a variation
   const play = (v: Vertex | null) => {
-    if (onlineInputLocked || (!online && copySource !== null)) return false
+    if (room || reader || study.active || onlineInputLocked || (!online && copySource !== null)) return false
     if (tr.open) return tr.play(v)
     if (countingNow) {
       if (v && !result) setCounting({ ...countingNow, dead: toggleDead(game.board.signMap, countingNow.dead, v) })
@@ -757,7 +787,7 @@ export function App() {
     return r === 'ok'
   }
   const undo = async () => {
-    if (panel || review || bot && result || assistanceBlocked || online || game.cursor === 0) return
+    if (reader || study.active || panel || review || bot && result || assistanceBlocked || online || game.cursor === 0) return
     // what goes: the subtree from the first move taken back (against the bot, back to the player's last move)
     let to = game.cursor - 1, n = 0
     if (bot) while (to > 0 && -game.moves[to - 1].sign === bot.sign) to--
@@ -775,6 +805,18 @@ export function App() {
     shown.goTo(i) // in a lesson, an owed answer (ask) waits until the cursor is back at the branch end
     changed()
   }
+  const studyGame = workLocked || review || thinking || counting && !result && !openedFiles.current.has(game) ? undefined
+    : panel === 'study' && ws.navigable && ws.displayed === ws.document ? ws.document
+    : !panel && (openedFiles.current.has(game) || result || recorded) && game.moves.length ? game : undefined
+  const studyGo = (i: number) => {
+    if (panel === 'study' && ws.document) ws.browse(i - ws.document.cursor)
+    else goTo(i)
+  }
+  const study = useStudy13(studyGame, studyGo)
+  const readable = !!studyGame && !panel && !online && !bot && !dirty && !counting && !panelHidden &&
+    renderer === '2d' && settings.theme !== 'auto' && !previewing && !held && !silent
+  const reader = readable && expanded !== game
+  useEffect(() => { if (study.active) { setHeld(false); setAuto(null) } }, [study.active])
   /** Another line of the shown tree (↑ ↓, the variation links); not while reading or without lessons. */
   const relocate = (f: (g: Game) => void) => {
     if (review && !review.branch) return
@@ -895,6 +937,12 @@ export function App() {
       if (SIZES.includes(g.info.size)) resize(g.info.size)
       const count = sgfGameCount(g)
       if (count > 1) setNote(d => d.sgfCollection(count))
+      // On phones the short caption holds the replay actions. The full import card is in My games.
+      else if (!isMobile && !e && from.ogsId === undefined && !workLocked && inTauri() && protectedSource(g) === null) {
+        const hint = library.importHint(g)
+        if (hint) setNote(short(hint))
+      }
+      if (from.cursor !== undefined && !e && from.ogsId === undefined && protectedSource(g) === null) g.goTo(Math.max(0, Math.min(g.moves.length, from.cursor)))
       if (from.ogsId !== undefined && protectedSource(g) === null) { const id = await keepOgs(g, ogsSide(g), from.ogsId, {}, true); if (id) ar.enqueue(g, ogsSide(g), { id }) } // explicit import may restore a deleted local copy
     } catch (e) {
       setNote(d => d.openFailed(failureText(e, d)))
@@ -1512,6 +1560,21 @@ export function App() {
         }
       }
       if (blocked(e.target)) return
+      if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 't') {
+        e.preventDefault(); if (!e.repeat) door('themes'); return
+      }
+      if (study.active && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === 'Escape') { e.preventDefault(); study.close(); return }
+        if (e.shiftKey && study.shift && e.key.startsWith('Arrow')) {
+          e.preventDefault()
+          study.shift(Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft'), Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp'))
+          return
+        }
+        if (study.browse && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          e.preventDefault(); study.browse(e.key === 'ArrowLeft' ? -1 : 1); return
+        }
+        if (e.key.toLowerCase() === 'p') { e.preventDefault(); return }
+      }
       if (!isMobile && !e.altKey && !e.shiftKey && (isMac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         if (!e.repeat) openFinder()
@@ -1755,8 +1818,13 @@ export function App() {
   const alert = upd.s === 'available' ? t.updateAvailable(upd.version) : engine.state === 'error' ? failureText(engine.error) : null
   const settingsLanding = () => engine.state === 'error' && upd.s !== 'available' ? 'data' : 'general'
   const closeSheet = () => setSheet(null)
+  const readClassic = (c: Classic) => {
+    if (workLocked || review || panel) return
+    closeSheet()
+    void open(async () => saveSgf(await loadClassic(c)), false, { cursor: c.id === 'ear-reddening-1846' ? 127 : 0 })
+  }
   // Android's back gesture: what Esc does (closes the topmost sheet, leaves a trainer or a review); otherwise the default
-  const backTakes = isMobile && inTauri() && (sheet !== null || !!cl.sheet || !!panel || !!review || silent)
+  const backTakes = isMobile && inTauri() && (room !== null || study.active || sheet !== null || !!cl.sheet || !!panel || !!review || silent)
   useEffect(() => {
     if (!backTakes) return
     const l = onBackButtonPress(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))).catch(() => null) // iOS: no back button
@@ -1847,7 +1915,7 @@ export function App() {
     return available
   }
   const openedFile = openedFiles.current.has(game)
-  const readNotes = !isMobile && !review && !assistanceBlocked && !countingNow && !online && !cands
+  const readNotes = (!isMobile || reader) && !review && !assistanceBlocked && !countingNow && !online && !cands
     && (openedFile || shownEntry?.source === 'file' || shownEntry?.source === 'position')
   const recordData = readNotes && !tr.open && !silent && !bot && !shownOwn ? shown.nodes[shown.cursor].data : null
   const recordMarks = useMemo(() => recordData && hasMarkup(recordData) ? diagram(recordData, shown.info.size) : undefined, [recordData, shown.info.size])
@@ -1856,7 +1924,8 @@ export function App() {
   const setupGame = () => { netsFrom.current = 'game'; setSheet('game') }
   const desktopSetup = !isMobile && inTauri()
   const justPrepared = Object.values(progress).some(p => p.state === 'done')
-  const invitation = welcome && inTauri() && (settings.opponent === 'ai' || desktopSetup && firstPlay && settings.opponent !== 'ogs') && (!canPlayAI || justPrepared)
+  // Keep the local lesson, two-player and optional AI shortcuts on the empty board.
+  const invitation = welcome && inTauri() && settings.opponent !== 'ogs' && (!canPlayAI || justPrepared)
   const startHere = invitation && <PlaySetup nets={nets} progress={progress} ready={canPlayAI}
     first={{
       lesson: reachedStep ? lessonTitles(settings.lang)[reachedStep] : null, learn: () => ws.start('guide'),
@@ -1890,18 +1959,28 @@ export function App() {
   const dockWarning = useSyncExternalStore(subscribeSave, () => onlyPendingSave(DRAFT))
     && !isMobile && !panelHidden && !sheet && panel === 'study' && ws.open && !ws.choosing
 
+  const doors = <nav className="doors">
+                {([['game', 'play', 'plus', null], ['learn', 'learn', 'book', 'D'], ['games', 'games', 'library', 'B'], ['settings', 'settings', 'adjustments', null]] as const).map(([s, d, icon, key]) => {
+                  const hint = d === 'settings' ? alert : doorHints[d], name = key && !isMobile ? `${t.doors[d]} (${key})` : t.doors[d], label = hint ? `${name} · ${hint}` : name
+                  const on = sheet === s || s === 'settings' && sheet === 'atelier'
+                  return <button key={d} className="door" onClick={on ? closeSheet : openSheet(s)} aria-label={label} title={label} aria-current={on || undefined}>
+                    <Icon name={icon} /><span aria-hidden="true">{isMobile && settings.lang === 'pt'
+                      ? d === 'games' ? 'Partidas' : d === 'settings' ? 'Ajustes' : t.doors[d] : t.doors[d]}</span>{hint && <i className="dot" />}</button>
+                })}
+              </nav>
+
   return (
     <>
       {isMac && <div className="titlebar" data-tauri-drag-region />}
       {/* phones: the tab bar (in the card) stays live over the sheets, so only the board and the card's body go inert */}
       {!dockWarning && <SaveWarning />}
-      <main data-panel-left={!isMobile && panelLeft || undefined} className={`stage${isMobile ? ' mobile' : ' desktop'}${silent ? ' silent' : ''}${previewing ? ' preview' : ''}`}
+      <main data-panel-left={!isMobile && panelLeft || undefined} className={`stage${reader ? comfort.zoom > 100 ? ' reading13 large-print' : ' reading13' : ''}${isMobile ? ' mobile' : ' desktop'}${silent ? ' silent' : ''}${previewing ? ' preview' : ''}`}
         inert={sheet !== null && !isMobile && !previewing} aria-hidden={previewing || undefined}
         onDoubleClick={() => { if (silent) setSilent(false) }}>
         <Goban
           view={view} framing={framing} panelLeft={panelLeft}
-          mode={renderer}
-          options={{ camera: silent ? 'contemplation' : settings.camera, time: look.light, sunMinute: look.sunMinute, hemisphere: look.hemisphere, highContrast: settings.highContrast || comfort.contrast, decor, stones: stonesOn, dof: settings.depthOfField, patina: heirloom, goban: settings.goban, wood: settings.wood }}
+          mode={study.differences !== undefined && !previewing ? '2d' : renderer}
+          options={{ camera: silent ? 'contemplation' : settings.camera, time: look.light, sunMinute: look.sunMinute, hemisphere: look.hemisphere, highContrast: settings.highContrast || comfort.contrast, decor, stones: study.differences !== undefined && !previewing ? drawing.stones : stonesOn, dof: settings.depthOfField, patina: heirloom, goban: settings.goban, wood: study.differences !== undefined && !previewing ? drawing.wood : woodOn }}
           thinking={thinking || ws.busy}
           // while the engine starts (OpenCL tuning loads the GPU) a slow verdict is not the hardware's: this session only
           onFallback={r => {
@@ -1923,14 +2002,21 @@ export function App() {
             // KataGo's line from the position before the judged move, in numbered ghost stones; the played move crossed
             ...(pvMarks && { last: null, marks: pvMarks }),
             ...coach.group && { chain: coach.group.stones },
-            ...tr.board, signMap: visibleStones,
+            ...tr.board, signMap: visibleStones, surface: drawing.diagram,
+            ...(reader && { interactive: false }),
+            ...(study.active && { interactive: !!study.inspect, drawing: study.inspect ? 'SL' as const : undefined,
+              inspectable: study.inspect ? 'select' as const : undefined, frame: study.frame, differences: study.differences }),
             ...(cands && { marks: cands.flatMap(c => c.v ? [{ v: c.v, label: c.label, tone: tone(c.loss) }] : []) }),
             ...((silent || previewing) && { interactive: false, inspectable: undefined, frameOnly: true }),
             ...(silent && isMobile && { onFrameTap: () => setSilent(false) }),
             ...(silent && { coords: false, last: null, marks: null, diagram: undefined, drawing: undefined, ownership: null, counting: null, pending: null, lastCat: null }),
           }}
-          onPlay={v => !silent && !previewing && play(v)}
-          onBrowse={silent || previewing ? undefined : ws.open && panel !== 'guide' ? ws.browse : canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
+          onPlay={v => {
+            if (silent || previewing || room) return false
+            if (study.active) { study.inspect?.(v); return false }
+            return play(v)
+          }}
+          onBrowse={silent || previewing ? undefined : study.browse ? study.browse : ws.open && panel !== 'guide' ? ws.browse : canWheelBrowse ? direction => goTo(shown.cursor + direction) : undefined}
           inert={isMobile && sheet !== null && !previewing}
         >
           <p className="note" aria-live="polite" tabIndex={-1}>
@@ -1953,7 +2039,10 @@ export function App() {
           </p>
         </Goban>
         {isMobile && silent && <MobileReturn exit={() => setSilent(false)} />}
-        <aside className={`card${panelHidden ? ' off' : ''}`} inert={previewing}>
+        {reader ? <Reader theme={settings.theme} timeline={timeline} tools={study.panel} nav={doors}
+          expand={() => setExpanded(game)} gallery={openSheet('themes')} read={readClassic} open={() => void open()}
+          coords={coords} toggle={toggleCoords} active={study.active} browse={study.browse} inert={sheet !== null} />
+        : <aside className={`card${panelHidden ? ' off' : ''}`} inert={previewing}>
           <header className={isMobile ? "brand" : "brand desk-brand"}>
             {!panelHidden && <>
               <Seal />
@@ -1962,15 +2051,7 @@ export function App() {
                 aria-haspopup="dialog" aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
                 onClick={e => { e.currentTarget.focus({ preventScroll: true }); openFinder() }}><Icon name="search" /></button>}
               {/* display: contents on the desktop; the tab bar on phones, where the open sheet's door is the current tab */}
-              <nav className="doors">
-                {([['game', 'play', 'plus', null], ['learn', 'learn', 'book', 'D'], ['games', 'games', 'library', 'B'], ['settings', 'settings', 'adjustments', null]] as const).map(([s, d, icon, key]) => {
-                  const hint = d === 'settings' ? alert : doorHints[d], name = key && !isMobile ? `${t.doors[d]} (${key})` : t.doors[d], label = hint ? `${name} · ${hint}` : name
-                  const on = sheet === s || s === 'settings' && sheet === 'atelier'
-                  return <button key={d} className="door" onClick={on ? closeSheet : openSheet(s)} aria-label={label} title={label} aria-current={on || undefined}>
-                    <Icon name={icon} /><span aria-hidden="true">{isMobile && settings.lang === 'pt'
-                      ? d === 'games' ? 'Partidas' : d === 'settings' ? 'Ajustes' : t.doors[d] : t.doors[d]}</span>{hint && <i className="dot" />}</button>
-                })}
-              </nav>
+              {doors}
             </>}
             {/* hidden card: only whose turn it is (breathing while the bot thinks), next to the toggle */}
             {panelHidden && playing && (
@@ -1987,6 +2068,8 @@ export function App() {
             <div className="meta">
               {/* wraps only between its parts, never inside one */}
               <span>{boardCaption.split(' · ').map(x => x.replace(/ /g, '\u00a0')).join(' · ')}</span>
+              <button className="icon sm theme-open" onClick={openSheet('themes')}
+                aria-label={themeLabel()} title={themeLabel() + ' · ' + themeName(settings.theme)} aria-haspopup="dialog"><Icon name="view" /></button>
               {isMobile && <button className="mobile-look" onClick={openSheet('atelier')} aria-label={t.atelier + ' · ' + (ui('Vue du goban', 'Board view', 'Vista del tablero', 'Vista do tabuleiro', '棋盘视角'))} aria-haspopup="dialog">
                 <Icon name="cube" />{renderer === '2d' ? '3D' : ui('Vue', 'View', 'Vista', 'Vista', '视角')}
               </button>}
@@ -2000,6 +2083,9 @@ export function App() {
               {isMobile && !workMode && <button className="icon sm cands" aria-pressed={held} onClick={() => setHeld(v => !v)} aria-label={t.candidates} title={t.candidates}><Icon name="target" /></button>}
             </div>
             <div className={`body${!isMobile && !review && !bot && !clock && !online && !result && !countingNow && !recorded && !tr.open ? ' paired' : ''}`}>
+              {readable && <button className="read-again" onClick={() => setExpanded(null)}>{readingLabel()}</button>}
+              {studyGame && !panel && !cands && <Readout theme={settings.theme} game={studyGame} go={studyGo} />}
+              {!panel && study.panel}
               {tr.body ?? <>{cands ? ( // while A is held, the candidates in place of the players (or the review)
                 <ul className="jrows" aria-label={t.anFor(toPlay)}>
                   {cands.map((c, i) => <li key={i}><div className={`jrow an ${tone(c.loss)}`}><b>{c.v ? `${c.label} · ${gtp(c.v, size)}` : t.anPass}</b><span>{c.loss ? t.jLoss(c.loss) : t.jBest}</span><span /></div></li>)}
@@ -2086,6 +2172,7 @@ export function App() {
                   {!inTauri() || !canAnalyze ? t.territoryNeedsNet : shownOwn ? t.estimate(shownOwn.score) : t.estimating}
                 </p>
               )}</>}
+              {panel === 'study' && study.panel}
             </div>
             {dockWarning && <DraftWarning />}
             <div className="acts">
@@ -2095,10 +2182,10 @@ export function App() {
               </> : <>
                 {(final || removal) && !result
                   ? <button className="act accent" disabled={!!removal && onlineInputLocked} onClick={removal ? () => send(() => ogs.acceptRemoved(removal.id, removal.removed)) : validate}><Icon name="hand-stop" />{t.validate}</button>
-                  : <button className="act" onClick={() => play(null)} disabled={game.ended || locked || !humanTurn || !!online?.placing} title="P"><Icon name="hand-stop" />{t.pass}</button>}
+                  : <button className="act" onClick={() => play(null)} disabled={study.active || game.ended || locked || !humanTurn || !!online?.placing} title="P"><Icon name="hand-stop" />{t.pass}</button>}
                 {online ? <button className="act" onClick={() => send(() => ogs.requestUndo(online.id, ogs.moveNumber(online)))} disabled={onlineInputLocked || !atEnd || !ogs.canRequestUndo(online)}
                   title={t.ogsUndoHelp}><Icon name="arrow-back-up" />{t.undo}</button>
-                  : <button className="act" onClick={undo} disabled={assistanceBlocked || game.cursor === 0 || (!!bot && !!result)} title={shortcut('Z')}><Icon name="arrow-back-up" />{t.undo}</button>}
+                  : <button className="act" onClick={undo} disabled={study.active || assistanceBlocked || game.cursor === 0 || (!!bot && !!result)} title={shortcut('Z')}><Icon name="arrow-back-up" />{t.undo}</button>}
                 {myGame ? myGame.pause?.player
                   ? <button key="resume" className="act" onClick={() => send(() => ogs.resumeGame(myGame.id))} disabled={onlineInputLocked || !ogs.canResume(myGame)}><Icon name="play" />{t.resume}</button>
                   : <button key="pause" className="act" onClick={() => send(() => ogs.pauseGame(myGame.id))} disabled={onlineInputLocked || !ogs.canPause(myGame)}
@@ -2114,7 +2201,7 @@ export function App() {
             </div>
             {!isMobile && <Camera look={look} apply={applyLook} reset={resetCamera} open={openSheet('atelier')} />}
           </div>
-        </aside>
+        </aside>}
       </main>
 
       {!isMobile && finding && !sheet && <Suspense fallback={null}>
@@ -2125,9 +2212,16 @@ export function App() {
           <Suspense fallback={<p>{t.ogsLoading}</p>}><GuidedGame onFreePlay={startInitiation} /></Suspense>
         </Sheet>
       )}
+      {room && <OnlineRoom server={room} close={() => { enterRoom(null); setSheet('game') }} surface={drawing} theme={settings.theme} panelLeft={panelLeft} chooseTheme={chooseTheme} />}
+      {sheet === 'themes' && <Sheet title={themeLabel()} onClose={closeSheet} opener={opener.current}>
+        {!workLocked && !panel && !review && <BookPicker read={readClassic} />}
+        <ThemeGallery value={settings.theme} choose={chooseTheme} />
+      </Sheet>}
       {sheet === 'game' && (
         <Sheet title={t.doors.play} onClose={closeSheet} opener={opener.current}
           focus={netsFrom.current === 'game' ? (canPlayAI ? '.opts > .seg [aria-checked=true]:enabled' : '[data-setup]') : undefined}>
+          {!fromPos && <Servers locked={workLocked || !!review || thinking || !!panel && panel !== 'study'}
+            enter={server => { setAuto(null); setHeld(false); setSheet(null); enterRoom(server) }} />}
           {!fromPos && <OfflineRoutes data={coach.data} update={coach.update} deck={ex.deck} blocked={assistanceBlocked || !!review} start={startInitiation} />}
           <section>
             <div className="lab"><span>{t.newGame}</span><span /></div>
@@ -2221,9 +2315,14 @@ export function App() {
           heading={!isMobile && <Seg label={t.settings} value={settingsPage} set={setSettingsPage}
             options={[['general', ui('Général', 'General', 'General', 'Geral', '常规')], ['data', ui('Moteur et profil', 'Engine and profile', 'Motor y perfil', 'Motor e perfil', '引擎与档案')], ['help', ui('Aide', 'Help', 'Ayuda', 'Ajuda', '帮助')]]} />}>
           {(isMobile || settingsPage === 'general') && <>
+            <button className="theme-entry" onClick={openSheet('themes')}>
+              <img alt="" src={'/assets/themes/miniatures/' + (settings.theme === 'auto' ? skin : settings.theme) + '.jpg'} />
+              <span><b>{themeLabel()}</b><small>{themeName(settings.theme)}</small></span>
+              <Icon name="chevron-right" />
+            </button>
             <button className="studio-entry" onClick={openSheet('atelier')} data-studio>
               <img alt="" src={renderer === '3d' ? thumb('decor', decor) : thumb('stones', stonesOn)} />
-              <span><b>{t.atelier}</b><small>{[renderer === '3d' ? t.decors[decor] : '2D', t.woods[settings.wood], t.stoneSets[stonesOn]].join(' · ')}</small></span>
+              <span><b>{t.atelier}</b><small>{[renderer === '3d' ? t.decors[decor] : '2D', t.woods[woodOn], t.stoneSets[stonesOn]].join(' · ')}</small></span>
               <Icon name="chevron-right" />
             </button>
             {inTauri() && !isMobile && <UpdatePanel version={version} status={upd} check={() => checkUpdate(false)} install={installUpdate}
@@ -2244,7 +2343,7 @@ export function App() {
               <div className="lab"><span>{ui('Confort de lecture', 'Reading comfort', 'Lectura', 'Conforto de leitura', '阅读舒适度')}</span><span /></div>
               {!isMobile && <>
               <div className="row panel-position"><span>{ui('Panneau', 'Panel', 'Panel', 'Painel', '面板')}</span>
-                <Seg label={ui('Position du panneau', 'Panel position', 'Posición del panel', 'Posição do painel', '面板位置')} value={comfort.panelLeft ? 'left' : 'right'}
+                <Seg label={ui('Position du panneau', 'Panel position', 'Posición del panel', 'Posição do painel', '面板位置')} value={left ? 'left' : 'right'}
                   options={[['left', ui('À gauche', 'Left', 'Izquierda', 'Esquerda', '左侧')], ['right', ui('À droite', 'Right', 'Derecha', 'Direita', '右侧')]]}
                   icon={side => <span aria-hidden="true" className={`panel-print ${side}`} />}
                   set={side => setComfort({ ...comfort, panelLeft: side === 'left' })} />
@@ -2263,7 +2362,7 @@ export function App() {
               {!isMac && !isMobile && inTauri() && <Switch label={t.fullscreen} k="F11" on={fullscreen} toggle={() => setFullscreen(!fullscreen)} />}
               <div className="field language-picker">
                 <span>{t.language}</span>
-                <Seg label={t.language} value={settings.lang} options={[['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português'], ['zh', '简体中文']]} set={v => { setLang(v); setSettings(s => ({ ...s, lang: v, langChosen: true })) }} />
+                <Seg label={t.language} value={settings.lang} options={[['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português'], ['zh', '简体中文'], ['ko', '한국어'], ['ja', '日本語'], ['it', 'Italiano'], ['de', 'Deutsch']]} set={v => { setLang(v); setSettings(s => ({ ...s, lang: v, langChosen: true })) }} />
               </div>
             </section>
           </>}
@@ -2308,7 +2407,7 @@ export function App() {
       {sheet === 'games' && (
         <GamesSheet onClose={closeSheet} opener={opener.current} onResume={id => { closeSheet(); resume(id) }}
           onDelete={deleteGame} previewBlocked={assistanceBlocked || !!search || !!challengeWait}
-          file={!isMobile && openedFile && !workLocked && !review && !panel && !dirty && !online && !shownEntry
+          file={openedFile && !workLocked && !review && !panel && !dirty && !online && !shownEntry
             ? { game, me: mine } : undefined}
           onOpen={(e, cursor) => {
             closeSheet()
