@@ -1600,7 +1600,13 @@ export function App() {
             ' ': e.target instanceof HTMLButtonElement ? undefined : toggleAuto,
             home: () => goTo(0), end: () => goTo(shown.moves.length),
             ...(fullscreen && !isMac && { escape: () => setFullscreen(false) }), // after a sheet's Esc and before a review's
-            ...(review && { escape: review.branch ? toReport : leaveReview }), // a lesson goes back to the report first
+            ...(review && {
+              escape: review.branch
+                ? toReport
+                : review.pv
+                  ? () => setReview(x => x && { ...x, pv: false })
+                  : leaveReview,
+            }), // exit lesson -> KataGo line -> review
             j: jt.toggle, e: ex.toggle, d: openLearn, b: () => door('games'),
             p: () => play(null), c: toggleCoords, m: () => setSound(v => !v),
             t: assistanceBlocked ? undefined : () => set('territory', !settings.territory), h: togglePanel,

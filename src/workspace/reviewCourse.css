@@ -5,7 +5,7 @@
 .lead-title span:last-child { color: var(--ink) }
 .lead-numbers { justify-content: flex-end; color: var(--muted); font-size: 15px; gap: 3px 10px; margin-bottom: 6px }
 .lead-numbers b { color: var(--ink); font: italic 500 26px/1.17 var(--f-title) }
-.review-course .tl.with-plot { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; gap: 2px 6px; align-items: center; margin: 0 }
+.review-course .tl.with-plot { display: grid; grid-template-columns: auto auto auto auto auto minmax(0, 1fr); gap: 2px 3px; align-items: center; margin: 0 }
 .with-plot { --plot-h: 88px }
 .with-plot .track { grid-area: 1 / 1 / 2 / -1; height: calc(var(--plot-h) + 21px); margin: 0 0 2px 35px; padding: 0 }
 .with-plot .track input[type=range] { position: absolute; inset: 0 0 auto; width: 100%; height: var(--plot-h); margin: 0; opacity: 0; cursor: ew-resize }
@@ -15,7 +15,7 @@
 .with-plot .track i { top: calc(var(--plot-h) + 6px) }
 .with-plot .track .band { top: calc(var(--plot-h) + 7px) }
 .with-plot .track .tick { top: calc(var(--plot-h) + 1px); z-index: 1; transform: none }
-.with-plot .mv, .with-plot .jump-field { grid-column: 5; justify-self: end }
+.with-plot .mv, .with-plot .jump-field { grid-column: 6; justify-self: end }
 .with-plot .course-compare { justify-self: start; min-height: 24px; font-size: 12.5px }
 .with-plot .tl-actions { grid-row: 3; grid-column: 1 / -1; justify-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 24px }
 .with-plot .tl-actions > .mv-num-toggle:only-child { margin-left: auto }

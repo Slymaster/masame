@@ -75,11 +75,14 @@ export function MoveTrack({ g, floor = 0, go, step: browse, auto, toggleAuto, li
     const k = (d > 0 ? ticks!.find(k => k.at > g.cursor) : [...ticks!].reverse().find(k => k.at < g.cursor)) ?? (wrap ? ticks![0] : undefined)
     if (k) go(k.at)
   }
+  const firstLabel = ui('Début', 'First move', 'Inicio', 'Início', '回到开局')
+  const lastLabel = ui('Fin', 'Last move', 'Final', 'Fim', '跳到终局')
   return <div className={plot ? 'tl with-plot' : 'tl'} data-empty={total === floor || undefined}>
-    {toggleAuto && <button className="chev" aria-pressed={auto} onClick={toggleAuto} disabled={live || total === floor} aria-label={t.autoplay} title={`${t.autoplay} (${t.space})`}>
+    {toggleAuto && <button className="chev" aria-pressed={auto} onClick={e => { toggleAuto(); if (e.detail > 0) e.currentTarget.blur() }} disabled={live || total === floor} aria-label={t.autoplay} title={`${t.autoplay} (${t.space})`}>
       <Icon name={auto ? 'pause' : 'play'} />
     </button>}
-    <button className="chev" onClick={() => browse ? browse(-1) : go(g.cursor - 1)} disabled={g.cursor <= floor} aria-label={t.prev} title={`${t.prev} (←)`}><Icon name="chevron-left" /></button>
+    {plot && <button className="chev" onClick={e => { go(floor); if (e.detail > 0) e.currentTarget.blur() }} disabled={g.cursor <= floor} aria-label={firstLabel} title={`${firstLabel} (Home)`}><Icon name="chevron-first" /></button>}
+    <button className="chev" onClick={e => { if (browse) browse(-1); else go(g.cursor - 1); if (e.detail > 0) e.currentTarget.blur() }} disabled={g.cursor <= floor} aria-label={t.prev} title={`${t.prev} (←)`}><Icon name="chevron-left" /></button>
     <span className={`track${ticks?.length ? ' ticked' : ''}`}>
       {plot?.graphic}
       <input type="range" min={floor} max={total} value={g.cursor} onChange={e => go(+e.target.value)} aria-label={plot?.name ?? label}
@@ -92,7 +95,8 @@ export function MoveTrack({ g, floor = 0, go, step: browse, auto, toggleAuto, li
       {forks.map(i => <i key={i} aria-hidden="true" style={{ left: at(i) }} />)}
       {cur && <span className="tick" style={{ left: at(cur.at) }}><CatIcon cat={cur.cat} size={16} title={cur.label} /></span>}
     </span>
-    <button className="chev" onClick={() => browse ? browse(1) : go(g.cursor + 1)} disabled={g.cursor === total} aria-label={t.next} title={`${t.next} (→)`}><Icon name="chevron-right" /></button>
+    <button className="chev" onClick={e => { if (browse) browse(1); else go(g.cursor + 1); if (e.detail > 0) e.currentTarget.blur() }} disabled={g.cursor === total} aria-label={t.next} title={`${t.next} (→)`}><Icon name="chevron-right" /></button>
+    {plot && <button className="chev" onClick={e => { go(total); if (e.detail > 0) e.currentTarget.blur() }} disabled={g.cursor === total} aria-label={lastLabel} title={`${lastLabel} (End)`}><Icon name="chevron-last" /></button>}
     {plot?.action}
     <MoveNumber g={g} floor={floor} go={go} />
   </div>
