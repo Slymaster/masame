@@ -68,6 +68,19 @@ The next change in the square is move **136**. Return to 127 and replay the eigh
 
 Try [Find a shape and Two voices](docs/1.3.md#study-a-record-offline) to match a corner across games or compare two teachers’ comments on the same sequence. In **My games**, filter by SGF origin and check possible duplicates before saving.
 
+### A lesson for your phone
+
+<p align="center">
+  <a href="docs/images/1.3/lesson-local.jpg"><img src="docs/images/1.3/lesson-local.jpg" width="23%" alt="Indigo follows the central square from move 127 to 136."></a>
+  <a href="docs/images/1.3/lesson-layer.jpg"><img src="docs/images/1.3/lesson-layer.jpg" width="23%" alt="Washi outlines nine occupied points since move 127."></a>
+  <a href="docs/images/1.3/lesson-shape.jpg"><img src="docs/images/1.3/lesson-shape.jpg" width="23%" alt="Céladon finds a corner at move 120 and shows the next three moves."></a>
+  <a href="docs/images/1.3/lesson-voices.jpg"><img src="docs/images/1.3/lesson-voices.jpg" width="23%" alt="Prune compares question A and answer B at K11."></a>
+</p>
+
+[Questions · SGF A](https://github.com/Slymaster/masame/raw/develop/docs/examples/K11-en-A.sgf) &nbsp; · &nbsp; [Answers · SGF B](https://github.com/Slymaster/masame/raw/develop/docs/examples/K11-en-B.sgf)
+
+Open the questions in Masame, select **Two voices → Open SGF B** and choose the answers. Both files keep all 325 moves of the game. [Follow the lesson](docs/1.3.md#k11-in-four-questions).
+
 ## Two moves, one escape
 
 Black plays D6 on the left and C5 on the right. White extends at D5 on both boards. Each white group has two liberties, marked A and B. **Which liberty is in the same place on both boards?**
@@ -89,11 +102,11 @@ Open the file with <kbd>⌘</kbd> + <kbd>O</kbd> or <kbd>Ctrl</kbd> + <kbd>O</kb
 
 ## Online play is optional
 
-| Service | Access in Masame | Availability |
-| --- | --- | --- |
-| [OGS](docs/guide.md#ogs) | Live and correspondence games, observation and records | Desktop |
-| [KGS](docs/1.3.md#kgs--experimental) | Experimental unranked play over HTTPS on Masame’s goban | Desktop and phone. Simulated game flow tested. A complete live game remains unverified. |
-| [Pandanet / IGS](docs/1.3.md#pandanet--guest-observation) | Live public games, guest observation only | Desktop and phone. Unencrypted guest connection, no personal credentials. |
+| Service | Access in Masame |
+| --- | --- |
+| [OGS](docs/guide.md#ogs) | Live and correspondence games, observation and records. Desktop. |
+| [KGS](docs/1.3.md#kgs--experimental) | Experimental unranked play over HTTPS on Masame’s goban. Desktop and phone. Simulated game flow tested. A complete live game remains unverified. |
+| [Pandanet / IGS](docs/1.3.md#pandanet--guest-observation) | Live public games, guest observation only. Desktop and phone. Unencrypted guest connection, no personal credentials. |
 
 Local games and the library stay on your device. Desktop update checks can be disabled. See [network access and privacy](PRIVACY.md#english) and [how to back up a profile](docs/guide.md#backups).
 
