@@ -340,6 +340,15 @@ export const en = {
     guide: 'Drag the marker or use the arrow keys. The scale shows points including komi. Above zero, KataGo favours Black. Below zero, it favours White. Gaps mean there is no estimate.',
     limits: 'Phases are approximate and depend on board size. A shift in the estimated score alone does not imply a mistake. Key moments use a deeper reading, so their figures can differ from the chart.',
     loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+    samePoint: 'at',
+    moveNumsOff: '#',
+    moveNumsLast10: '#10',
+    moveNumsAll: '#All',
+    moveNumsTitle: (mode: 'off' | 'last10' | 'all'): string => mode === 'off'
+      ? 'Move numbers: off (click for last 10)'
+      : mode === 'last10'
+        ? 'Move numbers: last 10 (click for all)'
+        : 'Move numbers: all (click to hide)',
   },
   report: 'Game report', accuracy: 'Accuracy', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)}%`),
   reportHelp: 'Choose a move: the marks on the timeline lead to the telling ones.',

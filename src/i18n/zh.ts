@@ -337,6 +337,15 @@ export const zh: Dict = {
     guide: '拖动游标或使用方向键浏览。纵轴表示含贴目的目数差：零线以上偏向黑棋，零线以下偏向白棋。空白处表示暂无估算。',
     limits: '阶段划分仅为估算，取决于棋盘大小。预计目数波动本身不一定代表失误。关键手使用更深层的分析，数值可能与曲线略不同。',
     loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+    samePoint: '同',
+    moveNumsOff: '#',
+    moveNumsLast10: '#10',
+    moveNumsAll: '#全',
+    moveNumsTitle: (mode: 'off' | 'last10' | 'all'): string => mode === 'off'
+      ? '棋子手数：关闭（点击显示近 10 手）'
+      : mode === 'last10'
+        ? '棋子手数：近 10 手（点击显示全手数）'
+        : '棋子手数：全部（点击关闭）',
   },
   report: '对局报告', accuracy: '吻合度', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)}%`),
   reportHelp: '选择一手棋：时间轴上的标记可直达关键着法。',

@@ -341,6 +341,15 @@ export const fr: Dict = {
     guide: 'Fais glisser le repère ou utilise les flèches. L’échelle indique des points, komi compris. Au-dessus de zéro, KataGo donne l’avantage à Noir. En dessous, à Blanc. La courbe s’interrompt quand une estimation manque.',
     limits: 'Les phases sont des repères selon la taille du goban. Une variation du score estimé ne suffit pas à conclure à une erreur. Les moments clés sont relus en profondeur et leurs valeurs peuvent différer de la courbe.',
     loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+    samePoint: 'en',
+    moveNumsOff: '#',
+    moveNumsLast10: '#10',
+    moveNumsAll: '#Tous',
+    moveNumsTitle: (mode: 'off' | 'last10' | 'all') => mode === 'off'
+      ? 'Numéros des coups\u00a0: masqués (cliquer pour les 10 derniers)'
+      : mode === 'last10'
+        ? 'Numéros des coups\u00a0: 10 derniers (cliquer pour tous)'
+        : 'Numéros des coups\u00a0: tous (cliquer pour masquer)',
   },
   report: 'Bilan de la partie', accuracy: 'Précision', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)} %`),
   reportHelp: 'Choisis un coup : les repères de la frise mènent aux plus marquants.',

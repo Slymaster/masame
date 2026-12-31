@@ -41,6 +41,7 @@ export class DiagramLayer {
       return point
     }
     for (const p of diagram.points) project(p.at)
+    for (const m of diagram.numbers ?? []) project(m.at)
     for (const l of diagram.links) { project(l.from); project(l.to) }
     if (diagram.anchor) project(diagram.anchor)
     if (diagram.group) {

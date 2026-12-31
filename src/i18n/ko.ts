@@ -340,6 +340,15 @@ export const ko: Dict = {
     guide: '마커를 드래그하거나 화살표 키를 사용합니다. 가늠자는 komi를 포함하여 포인트를 보여줍니다. 0, KataGos Black의 위. 0 아래에서, 그것은 흰색을 호소합니다. Gaps는 견적이 없습니다.',
     limits: '단계는 대략적이고 바둑판 크기에 달려 있습니다. 예상 점수의 이동은 혼자 잘못하지 않습니다. 중요한 순간은 더 깊은 독서를 이용하고, 그래서 그들의 숫자는 도표에서 다를 수 있습니다.',
     loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+    samePoint: '같은 자리',
+    moveNumsOff: '#',
+    moveNumsLast10: '#10',
+    moveNumsAll: '#전체',
+    moveNumsTitle: (mode: 'off' | 'last10' | 'all'): string => mode === 'off'
+      ? '수순 번호: 끄기 (클릭하여 최근 10수)'
+      : mode === 'last10'
+        ? '수순 번호: 최근 10수 (클릭하여 전체)'
+        : '수순 번호: 전체 (클릭하여 숨기기)',
   },
   report: '대국 보고서', accuracy: '정확도', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)}%`),
   reportHelp: '이동을 선택하십시오 : 타임 라인 리드의 표시는 말하는 것.',

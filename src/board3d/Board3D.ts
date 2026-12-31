@@ -1698,7 +1698,8 @@ export class Board3D {
       if (i >= 400) return
       L.setMatrixAt(i, _m); (L.geometry.attributes.aSeed.array as Float32Array)[i] = s.seed
       if (s.p === lastP && this.stones.get(lastP) === s && s.landed && !dim) {
-        const mk = this.markers[s.c as 1 | -1]; mk.matrix.copy(_m); mk.visible = true
+        const numbered = !!s0?.diagram?.numbers?.some(m => m.at[0] === s.x && m.at[1] === s.y)
+        if (!numbered) { const mk = this.markers[s.c as 1 | -1]; mk.matrix.copy(_m); mk.visible = true }
         if (s0?.lastCat) { this.badge.visible = true; this.badge.position.set(sx + 0.72 * s.R, TOP + y + 0.2 * s.R, sz - 0.72 * s.R); this.badge.scale.setScalar(1.25 * s.R) }
       }
       if (aoA > 0 && na < 420) {

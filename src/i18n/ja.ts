@@ -340,6 +340,15 @@ export const ja: Dict = {
     guide: 'マーカーをドラッグするか、矢印キーを使用します。 スケールは、komiを含むポイントを示しています。 ゼロの上に、KataGoは黒を支持します。 以下、それは白を好む。 ギャップは推定がないことを意味します。',
     limits: 'フェーズは近似して、碁盤サイズに依存しています。推定スコアのシフトだけでは間違いありません。重要な瞬間はより深い読書を使用しており、その数字はチャートとは異なる可能性があります。',
     loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+    samePoint: '同点',
+    moveNumsOff: '#',
+    moveNumsLast10: '#10',
+    moveNumsAll: '#全',
+    moveNumsTitle: (mode: 'off' | 'last10' | 'all'): string => mode === 'off'
+      ? '手数表示：オフ（クリックで直近10手）'
+      : mode === 'last10'
+        ? '手数表示：直近10手（クリックで全手数）'
+        : '手数表示：全手数（クリックで非表示）',
   },
   report: '対局レポート', accuracy: '一致率', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)}%`),
   reportHelp: '移動を選択してください:タイムライン上のマークは、伝えているものにつながります。',
