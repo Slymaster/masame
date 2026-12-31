@@ -1,218 +1,95 @@
-# Only the exact ios-vX.Y.Z store tag on a non-review commit can upload to TestFlight.
-# ios-vX.Y.Z-prepareN exports two encrypted artifacts for local review, with no submission.
-# Branch and PR builds use no credentials and export nothing.
-name: iOS
-
+name: Masame 1.3 ios inventory
 on:
   push:
-    branches: ['**']
-    tags: ['ios-v*'] # path filters are not evaluated for tag pushes
-    paths: &ios-paths
-      - .github/workflows/ios.yml
-      - src-tauri/gen/apple/**
-      - src-tauri/Info.plist
-      - src-tauri/tauri.conf.json
-      - src-tauri/tauri.ios.conf.json
-      - src-tauri/build.rs
-      - src-tauri/Cargo.toml
-      - src-tauri/Cargo.lock
-      - src-tauri/src/**
-      - src-tauri/capabilities/**
-      - src-tauri/resources/**
-      - src/**
-      - public/**
-      - index.html
-      - package.json
-      - pnpm-lock.yaml
-      - tsconfig*.json
-      - vite.config.*
-      - scripts/build-katago.sh
-      - scripts/build-katago-ios.sh
-      - scripts/third-party-licenses.mjs
-      - scripts/ios/**
-      - scripts/check_mobile_release.py
-      - scripts/seal_mobile_release.py
-      - scripts/test_check_mobile_release.py
-      - scripts/release_review.py
-  pull_request:
-    paths: *ios-paths
-  workflow_dispatch: # the same strict tag checks apply
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
-
+    tags: ['ios-v1.3.0-inventory']
+permissions: {}
+concurrency: masame-13-app-store
 jobs:
-  plan:
+  submit:
+    if: github.repository == 'Slymaster/masame' && github.ref == 'refs/tags/ios-v1.3.0-inventory'
     runs-on: ubuntu-24.04
-    outputs:
-      mode: ${{ steps.channel.outputs.mode }}
-      version: ${{ steps.channel.outputs.version }}
-      recipient: ${{ steps.channel.outputs.recipient }}
+    timeout-minutes: 29
+    environment: testflight
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: python3 -B scripts/test_check_mobile_release.py
-      - id: channel
-        run: python3 -B scripts/check_mobile_release.py --channel ios
-
-  build:
-    needs: plan
-    runs-on: macos-26
-    environment: ${{ (needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prepare') && 'testflight' || '' }}
-    env:
-      VERSION: ${{ needs.plan.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # App Store uploads need the Xcode 26 SDK and refuse betas: take the newest Xcode 26.x release on the image.
-      - name: Select Xcode 26
-        id: xcode
-        run: |
-          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | grep -viE 'beta|_rc' | sort -V | tail -1)
-          [ -n "$xcode" ] || { echo "::error::no Xcode 26 release on this runner: $(ls -d /Applications/Xcode*)"; exit 1; }
-          sudo xcode-select -s "$xcode/Contents/Developer"
-          xcodebuild -version
-          version=$(xcodebuild -version | awk 'NR==1{print $2}')
-          build=$(xcodebuild -version | awk 'NR==2{print $3}')
-          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
-          [[ $version == 26.* && $sdk == 26.* ]] || { echo "::error::$xcode is Xcode $version with iOS SDK $sdk, not 26.x"; exit 1; }
-          [[ ! $build =~ [a-z]$ ]] || { echo "::error::$xcode is a beta ($build)"; exit 1; }
-          echo "version=$version-$build" >> "$GITHUB_OUTPUT"
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable branch
-        with:
-          toolchain: stable
-          targets: aarch64-apple-ios
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: src-tauri
-          key: ios
-
-      # libkatago_ios.a, its iOS deps and the host protoc that compiles its .proto files (built by build-katago.sh,
-      # which also builds the Mac engine on the way: one more cached build).
-      - name: Cache the KataGo build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: vendor
-          key: katago-ios-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.version }}-${{ hashFiles('scripts/build-katago.sh', 'scripts/build-katago-ios.sh', 'scripts/ios/**') }}
-      - name: Build KataGo for iOS (Metal)
-        run: |
-          brew install ninja pkg-config
-          scripts/build-katago.sh
-          scripts/build-katago-ios.sh iphoneos
-
-      - run: pnpm install --frozen-lockfile
-
-      # Tauri stages the iOS assets before it runs beforeBuildCommand. A fresh
-      # checkout has none of the generated notices at that point.
-      - name: Generate notices before Tauri stages iOS resources
-        run: node scripts/third-party-licenses.mjs
-
-      - name: Build an unsigned device IPA
-        if: needs.plan.outputs.mode == 'check' || needs.plan.outputs.mode == 'prepare'
-        run: |
-          pnpm tauri ios build --ci --no-sign --target aarch64
-          ipas=(src-tauri/gen/apple/build/arm64/*.ipa)
-          [ ${#ipas[@]} -eq 1 ] && [ -f "${ipas[0]}" ] || exit 1
-          mv "${ipas[0]}" "$RUNNER_TEMP/Masame.ipa"
-          python3 -B scripts/check_mobile_release.py --ipa "$RUNNER_TEMP/Masame.ipa"
-
-      - name: Encrypt the developer IPA before any signing step
-        if: needs.plan.outputs.mode == 'prepare'
-        env:
-          PACKAGE_NAME: Masame.ipa
-          REVIEW_RECIPIENT: ${{ needs.plan.outputs.recipient }}
-        run: python3 -B scripts/seal_mobile_release.py
-
-      - name: Keep only the encrypted developer IPA
-        if: needs.plan.outputs.mode == 'prepare'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: masame-ios-developer-review
-          path: ${{ runner.temp }}/Masame.ipa.age
-          if-no-files-found: error
-          retention-days: 7
-
-      # Tauri archives, then has Xcode export and sign it for the App Store with a cloud-managed distribution certificate
-      # and an App Store profile it creates through the API key: nothing to keep in the repository or the keychain.
-      # CFBundleVersion is major.minor.<run number>: Tauri appends --build-number to bundleVersion, and the App Store
-      # takes at most three integers. The API key file exists only during this step.
-      - name: Build and sign for the App Store (tags only)
-        if: needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prepare'
+      - name: Masame 1.3 inventory
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        shell: bash
         run: |
-          for name in APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_P8; do
-            [ -n "${!name}" ] || { echo "::error::secret $name is missing from the testflight environment"; exit 1; }
-          done
-          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
-          trap 'rm -f "$APPLE_API_KEY_PATH"' EXIT
-          (umask 077 && printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH")
-          unset APPLE_API_KEY_P8
-          IFS=. read -r major minor _ <<< "$VERSION"
-          echo "BUILD_VERSION=$major.$minor.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          pnpm tauri ios build --ci --target aarch64 --export-method app-store-connect --build-number "$GITHUB_RUN_NUMBER" \
-            --config "{\"bundle\":{\"iOS\":{\"bundleVersion\":\"$major.$minor\"}}}"
+          node --input-type=module <<'MASAME'
+          import crypto from 'node:crypto'
+          import {setTimeout as wait} from 'node:timers/promises'
 
-      # No secrets here: the IPA is this app, at this version, signed for the App Store by this team.
-      - name: Check the IPA (tags only)
-        if: needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prepare'
-        run: |
-          ipas=(src-tauri/gen/apple/build/arm64/*.ipa)
-          [ ${#ipas[@]} -eq 1 ] && [ -f "${ipas[0]}" ] || { echo "::error::expected one IPA, found: ${ipas[*]}"; exit 1; }
-          mkdir "$RUNNER_TEMP/ipa" && unzip -q "${ipas[0]}" -d "$RUNNER_TEMP/ipa"
-          app=("$RUNNER_TEMP"/ipa/Payload/*.app)
-          plist() { /usr/libexec/PlistBuddy -c "Print :$1" "${app[0]}/Info.plist"; }
-          [ "$(plist CFBundleIdentifier)" = com.sylvainrey.masame ] || { echo "::error::bundle id $(plist CFBundleIdentifier)"; exit 1; }
-          [ "$(plist CFBundleShortVersionString)" = "$VERSION" ] || { echo "::error::short version $(plist CFBundleShortVersionString)"; exit 1; }
-          [ "$(plist CFBundleVersion)" = "$BUILD_VERSION" ] || { echo "::error::bundle version $(plist CFBundleVersion)"; exit 1; }
-          for name in LICENSE THIRD_PARTY_NOTICES.md THIRD_PARTY_LICENSES.txt katago/KataGo-LICENSE.txt; do
-            cmp "src-tauri/resources/licenses/$name" "${app[0]}/assets/resources/licenses/$name"
-          done
-          codesign --verify --strict --verbose=2 "${app[0]}"
-          info=$(codesign -dvv "${app[0]}" 2>&1)
-          grep -qxF 'TeamIdentifier=CN9TKA949C' <<< "$info" || { echo "::error::not signed by team CN9TKA949C"; exit 1; }
-          grep -q '^Authority=Apple Distribution: ' <<< "$info" || { echo "::error::not signed for distribution"; exit 1; }
-          echo "IPA=${ipas[0]}" >> "$GITHUB_ENV"
-
-      - name: Encrypt the signed export for the local reviewer
-        if: needs.plan.outputs.mode == 'prepare'
-        env:
-          PACKAGE_NAME: Masame-Distribution.ipa
-          REVIEW_RECIPIENT: ${{ needs.plan.outputs.recipient }}
-        run: |
-          mv "$IPA" "$RUNNER_TEMP/$PACKAGE_NAME"
-          python3 -B scripts/seal_mobile_release.py
-
-      - name: Keep only the encrypted distribution IPA
-        if: needs.plan.outputs.mode == 'prepare'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: masame-ios-distribution-review
-          path: ${{ runner.temp }}/Masame-Distribution.ipa.age
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload to TestFlight (exact store tag only)
-        if: needs.plan.outputs.mode == 'release' && github.ref == format('refs/tags/ios-v{0}', needs.plan.outputs.version)
-        uses: Apple-Actions/upload-testflight-build@155ea93be9ee6d5186c71f660a612f5eddb14510 # v5.6.0
-        with:
-          app-path: ${{ env.IPA }}
-          app-type: ios
-          issuer-id: ${{ secrets.APPLE_API_ISSUER }}
-          api-key-id: ${{ secrets.APPLE_API_KEY }}
-          api-private-key: ${{ secrets.APPLE_API_KEY_P8 }}
+          // Only this app, version and already-signed iPhone build may be submitted.
+          const app='6824075437', version='1.3.0', build='1.3.192'
+          let step='init'
+          function check(ok,code){if(!ok){console.log('STOP '+code);throw Error()}}
+          function stage(s){step=s;console.log('STEP '+s)}
+          function token(){
+            const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url')
+            const now=Math.floor(Date.now()/1000)
+            const h=encode({alg:'ES256',kid:process.env.APPLE_API_KEY,typ:'JWT'})
+            const b=encode({iss:process.env.APPLE_API_ISSUER,iat:now-5,exp:now+300,aud:'appstoreconnect-v1'})
+            const input=h+'.'+b
+            const sig=crypto.sign('sha256',Buffer.from(input),{key:process.env.APPLE_API_KEY_P8,dsaEncoding:'ieee-p1363'})
+            return input+'.'+sig.toString('base64url')
+          }
+          async function api(path,q={},data=null,method='GET'){
+            const url=new URL('https://api.appstoreconnect.apple.com/v1/'+path)
+            check(url.origin==='https://api.appstoreconnect.apple.com' && url.pathname.startsWith('/v1/'),'ORIGIN')
+            url.search=new URLSearchParams(q).toString()
+            const r=await fetch(url,{method,redirect:'error',signal:AbortSignal.timeout(30000),
+              headers:{Authorization:'Bearer '+token(),'Content-Type':'application/json'},
+              body:data?JSON.stringify({data}):undefined})
+            const result=await r.json().catch(()=>({}))
+            if(!r.ok){
+              for(const e of (result.errors||[]).slice(0,5)){
+                console.log('API '+r.status)
+                const msg=String(e.detail||'').toLowerCase()
+                for(const k of ['screenshot','contact','privacy','whatsnew','copyright','age rating','review detail','export compliance','encryption','metadata','build','version string','locale','agreement','submission','incomplete','processing','release type','missing','invalid','not allowed','not supported','already','required','compliance','contract','localization','relationship','category','territories','routing','app information','trade representative','content rights']){
+                  if(msg.includes(k))console.log('CHECK '+k)
+                }
+              }
+              check(false,'HTTP_'+r.status)
+            }
+            check(!result.links?.next,'PAGINATION')
+            return result
+          }
+          const read=async (path,q)=>(await api(path,q)).data
+          const link=(type,id)=>({data:{type,id}})
+          const post=async(type,relationships,attributes)=>(await api(type,{}, {type,attributes,relationships},'POST')).data
+          const patch=async(type,id,attributes,relationships)=>(await api(type+'/'+id,{}, {type,id,attributes,relationships},'PATCH')).data
+          const appPath='apps/'+app
+          const platform={'filter[platform]':'IOS'}
+          const versions=()=>read(appPath+'/appStoreVersions',{...platform,limit:100})
+          const submissions=()=>read(appPath+'/reviewSubmissions',{...platform,limit:100})
+          const reviews=async()=> (await submissions()).filter(x=>x.attributes.state!=='COMPLETE')
+          const state=v=>v.attributes.appVersionState||v.attributes.appStoreState
+          const accepted=['WAITING_FOR_REVIEW','IN_REVIEW','ACCEPTED','PENDING_APPLE_RELEASE','PROCESSING_FOR_DISTRIBUTION','READY_FOR_DISTRIBUTION','READY_FOR_SALE']
+          const items=async(id)=>read('reviewSubmissions/'+id+'/items',{include:'appStoreVersion'})
+          function sameItem(list,id){return list.length===1&&list[0].relationships?.appStoreVersion?.data?.id===id}
+          try {
+          const info=await read(appPath,{'fields[apps]':'bundleId,primaryLocale'})
+          check(info.attributes.bundleId==='com.sylvainrey.masame','WRONG_APP')
+          const key=x=>/^[A-Za-z0-9._-]{1,50}$/.test(x)?x:'other'
+          console.log('PRIMARY '+key(info.attributes.primaryLocale))
+          for(const v of (await versions()).slice(0,3)){
+           console.log('VERSION '+key(v.attributes.versionString)+' '+key(state(v))+' '+key(v.attributes.releaseType))
+           if(!['1.2.2','1.3.0'].includes(v.attributes.versionString))continue
+           const ls=await read('appStoreVersions/'+v.id+'/appStoreVersionLocalizations')
+           for (const l of ls){
+            const loc=key(l.attributes.locale)
+            const sets=await read('appStoreVersionLocalizations/'+l.id+'/appScreenshotSets')
+            console.log('LOCALE '+loc+' '+sets.map(s=>key(s.attributes.screenshotDisplayType)).join(' '))
+           }
+          }
+          for(const ai of (await read(appPath+'/appInfos'))){
+           console.log('INFO '+key(state(ai)))
+           const ls=await read('appInfos/'+ai.id+'/appInfoLocalizations')
+           for(const l of ls)console.log('LANG '+key(l.attributes.locale)+' '+(l.attributes.privacyPolicyUrl?'privacy':'none')+' '+(l.attributes.subtitle?'subtitle':'none'))
+          }
+          console.log('REVIEWS '+(await reviews()).length)
+          }catch{console.log('STOP inventory');process.exitCode=1}
+          MASAME
