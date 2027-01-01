@@ -52,8 +52,8 @@ targets:
           - UIInterfaceOrientationPortrait
         CFBundleLocalizations: [en, fr, es, pt-BR, zh-Hans, ko, ja, it, de]
         ITSAppUsesNonExemptEncryption: false
-        CFBundleShortVersionString: 1.3.0
-        CFBundleVersion: "1.3.0"
+        CFBundleShortVersionString: 1.3.1
+        CFBundleVersion: "1.3.1"
     entitlements:
       path: baduk_iOS/baduk_iOS.entitlements
     scheme:
