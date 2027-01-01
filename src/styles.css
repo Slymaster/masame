@@ -25,7 +25,10 @@
   --pb-ink: #EFE6D6; --pb-muted: #A8957A; --pb-bar: #C9A063;
   --pw-ink: #2A2118; --pw-muted: #5C4D3D; --pw-bar: #8A2F22;
   --seal: #8A2F22; --seal-ink: #F9F4EB;
-  --f-title: 'Cormorant Garamond', Georgia, serif; --f-ui: 'Manrope', system-ui, sans-serif;
+  --f-title-fallback: Georgia, serif;
+  --f-ui-fallback: system-ui, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Malgun Gothic', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK JP', sans-serif;
+  --f-mono-fallback: monospace;
+  --f-title: 'Cormorant Garamond', var(--f-title-fallback); --f-ui: 'Manrope', var(--f-ui-fallback);
   --stone-b: radial-gradient(circle at 34% 30%, #6a6a70 0, #2c2c30 38%, #121214 80%);
   --stone-w: radial-gradient(circle at 34% 30%, #fffdf8 0, #f1ebdf 55%, #d7cdbb 100%);
   color-scheme: light;
@@ -691,8 +694,27 @@ section > .seg + .ogs-input { display: block; width: 100% }
   .board-wrap > .note > .res .link { height: 44px; padding-block: 0; margin-block: 0 }
 }
 
-/* East Asian UI: avoid faux italics on upright CJK glyphs */
-html:is(:lang(zh), :lang(ko), :lang(ja)) :is(.brand h1, .rk, .state, .mv, .note, .cta p, .estimate, .engine, .sheet .title, .net-name, .gallery .name, .game-row .who, .ogs-item .who, .ogs-rank-now) {
+/* East Asian UI: match each locale's CJK font stack before generic system fallback (preventing mixed-script glyph
+   weights on Windows/macOS across all themes) and disable faux-italic oblique synthesis on upright CJK glyphs. */
+html:lang(zh) {
+  --f-ui-fallback: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif;
+  --f-title-fallback: var(--f-ui-fallback);
+  --f-mono-fallback: var(--f-ui-fallback);
+}
+html:lang(ja) {
+  --f-ui-fallback: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif;
+  --f-title-fallback: var(--f-ui-fallback);
+  --f-mono-fallback: var(--f-ui-fallback);
+}
+html:lang(ko) {
+  --f-ui-fallback: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', system-ui, sans-serif;
+  --f-title-fallback: var(--f-ui-fallback);
+  --f-mono-fallback: var(--f-ui-fallback);
+}
+html:is(:lang(zh), :lang(ko), :lang(ja)) {
+  font-synthesis: weight;
+}
+html:is(:lang(zh), :lang(ko), :lang(ja)) :is(.brand h1, .rk, .state, .mv, .note, .cta p, .estimate, .engine, .sheet .title, .net-name, .gallery .name, .game-row .who, .ogs-item .who, .ogs-rank-now, .theme-move, .reader-intro h1) {
   font-style: normal;
 }
 .language-picker .seg > :last-child:nth-child(odd) { grid-column: 1 / -1 }
