@@ -1,218 +1,351 @@
-# Only the exact ios-vX.Y.Z store tag on a non-review commit can upload to TestFlight.
-# ios-vX.Y.Z-prepareN exports two encrypted artifacts for local review, with no submission.
-# Branch and PR builds use no credentials and export nothing.
-name: iOS
-
+name: Masame 1.3.1 ios check
 on:
   push:
-    branches: ['**']
-    tags: ['ios-v*'] # path filters are not evaluated for tag pushes
-    paths: &ios-paths
-      - .github/workflows/ios.yml
-      - src-tauri/gen/apple/**
-      - src-tauri/Info.plist
-      - src-tauri/tauri.conf.json
-      - src-tauri/tauri.ios.conf.json
-      - src-tauri/build.rs
-      - src-tauri/Cargo.toml
-      - src-tauri/Cargo.lock
-      - src-tauri/src/**
-      - src-tauri/capabilities/**
-      - src-tauri/resources/**
-      - src/**
-      - public/**
-      - index.html
-      - package.json
-      - pnpm-lock.yaml
-      - tsconfig*.json
-      - vite.config.*
-      - scripts/build-katago.sh
-      - scripts/build-katago-ios.sh
-      - scripts/third-party-licenses.mjs
-      - scripts/ios/**
-      - scripts/check_mobile_release.py
-      - scripts/seal_mobile_release.py
-      - scripts/test_check_mobile_release.py
-      - scripts/release_review.py
-  pull_request:
-    paths: *ios-paths
-  workflow_dispatch: # the same strict tag checks apply
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
-
+    tags: ['ios-v1.3.1-check']
+permissions: {}
+concurrency: masame-13-app-store
 jobs:
-  plan:
+  submit:
+    if: github.repository == 'Slymaster/masame' && github.ref == 'refs/tags/ios-v1.3.1-check'
     runs-on: ubuntu-24.04
-    outputs:
-      mode: ${{ steps.channel.outputs.mode }}
-      version: ${{ steps.channel.outputs.version }}
-      recipient: ${{ steps.channel.outputs.recipient }}
+    timeout-minutes: 29
+    environment: testflight
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: python3 -B scripts/test_check_mobile_release.py
-      - id: channel
-        run: python3 -B scripts/check_mobile_release.py --channel ios
-
-  build:
-    needs: plan
-    runs-on: macos-26
-    environment: ${{ (needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prepare') && 'testflight' || '' }}
-    env:
-      VERSION: ${{ needs.plan.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # App Store uploads need the Xcode 26 SDK and refuse betas: take the newest Xcode 26.x release on the image.
-      - name: Select Xcode 26
-        id: xcode
-        run: |
-          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | grep -viE 'beta|_rc' | sort -V | tail -1)
-          [ -n "$xcode" ] || { echo "::error::no Xcode 26 release on this runner: $(ls -d /Applications/Xcode*)"; exit 1; }
-          sudo xcode-select -s "$xcode/Contents/Developer"
-          xcodebuild -version
-          version=$(xcodebuild -version | awk 'NR==1{print $2}')
-          build=$(xcodebuild -version | awk 'NR==2{print $3}')
-          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
-          [[ $version == 26.* && $sdk == 26.* ]] || { echo "::error::$xcode is Xcode $version with iOS SDK $sdk, not 26.x"; exit 1; }
-          [[ ! $build =~ [a-z]$ ]] || { echo "::error::$xcode is a beta ($build)"; exit 1; }
-          echo "version=$version-$build" >> "$GITHUB_OUTPUT"
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable branch
-        with:
-          toolchain: stable
-          targets: aarch64-apple-ios
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: src-tauri
-          key: ios
-
-      # libkatago_ios.a, its iOS deps and the host protoc that compiles its .proto files (built by build-katago.sh,
-      # which also builds the Mac engine on the way: one more cached build).
-      - name: Cache the KataGo build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: vendor
-          key: katago-ios-${{ runner.arch }}-xcode-${{ steps.xcode.outputs.version }}-${{ hashFiles('scripts/build-katago.sh', 'scripts/build-katago-ios.sh', 'scripts/ios/**') }}
-      - name: Build KataGo for iOS (Metal)
-        run: |
-          brew install ninja pkg-config
-          scripts/build-katago.sh
-          scripts/build-katago-ios.sh iphoneos
-
-      - run: pnpm install --frozen-lockfile
-
-      # Tauri stages the iOS assets before it runs beforeBuildCommand. A fresh
-      # checkout has none of the generated notices at that point.
-      - name: Generate notices before Tauri stages iOS resources
-        run: node scripts/third-party-licenses.mjs
-
-      - name: Build an unsigned device IPA
-        if: needs.plan.outputs.mode == 'check' || needs.plan.outputs.mode == 'prepare'
-        run: |
-          pnpm tauri ios build --ci --no-sign --target aarch64
-          ipas=(src-tauri/gen/apple/build/arm64/*.ipa)
-          [ ${#ipas[@]} -eq 1 ] && [ -f "${ipas[0]}" ] || exit 1
-          mv "${ipas[0]}" "$RUNNER_TEMP/Masame.ipa"
-          python3 -B scripts/check_mobile_release.py --ipa "$RUNNER_TEMP/Masame.ipa"
-
-      - name: Encrypt the developer IPA before any signing step
-        if: needs.plan.outputs.mode == 'prepare'
-        env:
-          PACKAGE_NAME: Masame.ipa
-          REVIEW_RECIPIENT: ${{ needs.plan.outputs.recipient }}
-        run: python3 -B scripts/seal_mobile_release.py
-
-      - name: Keep only the encrypted developer IPA
-        if: needs.plan.outputs.mode == 'prepare'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: masame-ios-developer-review
-          path: ${{ runner.temp }}/Masame.ipa.age
-          if-no-files-found: error
-          retention-days: 7
-
-      # Tauri archives, then has Xcode export and sign it for the App Store with a cloud-managed distribution certificate
-      # and an App Store profile it creates through the API key: nothing to keep in the repository or the keychain.
-      # CFBundleVersion is major.minor.<run number>: Tauri appends --build-number to bundleVersion, and the App Store
-      # takes at most three integers. The API key file exists only during this step.
-      - name: Build and sign for the App Store (tags only)
-        if: needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prepare'
+      - name: Masame 1.3.1 check
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        shell: bash
         run: |
-          for name in APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_P8; do
-            [ -n "${!name}" ] || { echo "::error::secret $name is missing from the testflight environment"; exit 1; }
-          done
-          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
-          trap 'rm -f "$APPLE_API_KEY_PATH"' EXIT
-          (umask 077 && printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH")
-          unset APPLE_API_KEY_P8
-          IFS=. read -r major minor _ <<< "$VERSION"
-          echo "BUILD_VERSION=$major.$minor.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          pnpm tauri ios build --ci --target aarch64 --export-method app-store-connect --build-number "$GITHUB_RUN_NUMBER" \
-            --config "{\"bundle\":{\"iOS\":{\"bundleVersion\":\"$major.$minor\"}}}"
+          node --input-type=module <<'MASAME'
+          import fs from 'node:fs'
+          import crypto from 'node:crypto'
+          import { setTimeout as delay } from 'node:timers/promises'
 
-      # No secrets here: the IPA is this app, at this version, signed for the App Store by this team.
-      - name: Check the IPA (tags only)
-        if: needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'prepare'
-        run: |
-          ipas=(src-tauri/gen/apple/build/arm64/*.ipa)
-          [ ${#ipas[@]} -eq 1 ] && [ -f "${ipas[0]}" ] || { echo "::error::expected one IPA, found: ${ipas[*]}"; exit 1; }
-          mkdir "$RUNNER_TEMP/ipa" && unzip -q "${ipas[0]}" -d "$RUNNER_TEMP/ipa"
-          app=("$RUNNER_TEMP"/ipa/Payload/*.app)
-          plist() { /usr/libexec/PlistBuddy -c "Print :$1" "${app[0]}/Info.plist"; }
-          [ "$(plist CFBundleIdentifier)" = com.sylvainrey.masame ] || { echo "::error::bundle id $(plist CFBundleIdentifier)"; exit 1; }
-          [ "$(plist CFBundleShortVersionString)" = "$VERSION" ] || { echo "::error::short version $(plist CFBundleShortVersionString)"; exit 1; }
-          [ "$(plist CFBundleVersion)" = "$BUILD_VERSION" ] || { echo "::error::bundle version $(plist CFBundleVersion)"; exit 1; }
-          for name in LICENSE THIRD_PARTY_NOTICES.md THIRD_PARTY_LICENSES.txt katago/KataGo-LICENSE.txt; do
-            cmp "src-tauri/resources/licenses/$name" "${app[0]}/assets/resources/licenses/$name"
-          done
-          codesign --verify --strict --verbose=2 "${app[0]}"
-          info=$(codesign -dvv "${app[0]}" 2>&1)
-          grep -qxF 'TeamIdentifier=CN9TKA949C' <<< "$info" || { echo "::error::not signed by team CN9TKA949C"; exit 1; }
-          grep -q '^Authority=Apple Distribution: ' <<< "$info" || { echo "::error::not signed for distribution"; exit 1; }
-          echo "IPA=${ipas[0]}" >> "$GITHUB_ENV"
+          const APP = '6824075437', BUNDLE = 'com.sylvainrey.masame'
+          const OLD = '1.3.0', VERSION = '1.3.1', DISPLAY = 'APP_IPHONE_67'
+          const languages = { en:'en-US', fr:'fr-FR', de:'de-DE', it:'it', es:'es-MX', pt:'pt-BR', zh:'zh-Hans', ja:'ja', ko:'ko' }
+          const locales = Object.values(languages)
+          const live = ['READY_FOR_DISTRIBUTION','READY_FOR_SALE']
+          const editable = ['PREPARE_FOR_SUBMISSION','READY_FOR_REVIEW']
+          const sent = ['WAITING_FOR_REVIEW','IN_REVIEW','ACCEPTED','PENDING_APPLE_RELEASE','PROCESSING_FOR_DISTRIBUTION',...live]
+          const history = [...live,'REMOVED_FROM_SALE','DEVELOPER_REMOVED_FROM_SALE','REPLACED_WITH_NEW_VERSION']
+          const state = v => v.attributes.appVersionState || v.attributes.appStoreState
+          const relation = (type,id) => ({ data:{ type,id } })
+          const same = (a,b) => Object.entries(b).every(([key,value]) => a?.[key] === value)
+          const attributes = (rows,locale) => rows.find(r => r.attributes.locale === locale)?.attributes
+          const byLocale = (rows,locale) => rows.find(r => r.attributes.locale === locale)
+          const completeLocales = rows => rows.length === 9 && locales.every(l => !!byLocale(rows,l))
+          const contactFields = ['contactFirstName','contactLastName','contactPhone','contactEmail','demoAccountRequired','notes']
+          const contactOk = rd => rd?.attributes.demoAccountRequired === false && contactFields.slice(0,4).every(k => !!rd.attributes[k])
+          const itemFor = (rows,id) => rows.length === 1 && rows[0].relationships?.appStoreVersion?.data?.id === id
+          const playable = v => v?.attributes.platform === 'IOS' && live.includes(state(v)) &&
+            (!v.attributes.appStoreState || live.includes(v.attributes.appStoreState))
+          const identity = v => v?.id && v.attributes.versionString === VERSION && v.attributes.platform === 'IOS'
+          const checksums = data => crypto.createHash('md5').update(data).digest('hex')
 
-      - name: Encrypt the signed export for the local reviewer
-        if: needs.plan.outputs.mode == 'prepare'
-        env:
-          PACKAGE_NAME: Masame-Distribution.ipa
-          REVIEW_RECIPIENT: ${{ needs.plan.outputs.recipient }}
-        run: |
-          mv "$IPA" "$RUNNER_TEMP/$PACKAGE_NAME"
-          python3 -B scripts/seal_mobile_release.py
+          class Stop extends Error {}
+          const ensure = (ok,code) => { if (!ok) throw new Stop(code) }
 
-      - name: Keep only the encrypted distribution IPA
-        if: needs.plan.outputs.mode == 'prepare'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: masame-ios-distribution-review
-          path: ${{ runner.temp }}/Masame-Distribution.ipa.age
-          if-no-files-found: error
-          retention-days: 7
+          // Imports of this module do not read credentials or issue requests. Tests supply an offline API.
+          export async function runApple({ mode, build, api, upload, report, root='presentation', wait=delay }) {
+            ensure(['check','listing','verify','release'].includes(mode),'MODE')
+            ensure(/^1[.]3[.][1-9][0-9]{2,4}$/.test(build) && Number(build.split('.')[2]) > 192,'BUILD_UNBOUND')
+            const read = async (path,q) => api(path,q,null,'GET')
+            const write = async (method,path,data) => {
+              const resource = path.split('/')[0]
+              ensure((mode === 'listing' && ['appStoreVersions','appStoreReviewDetails','appStoreVersionLocalizations','appScreenshotSets','appScreenshots'].includes(resource)) ||
+                (mode === 'release' && ['reviewSubmissions','reviewSubmissionItems'].includes(resource)), 'WRITE_SCOPE')
+              return api(path,{},data,method)
+            }
+            const post = (type,relationships,attributes) => write('POST',type,{ type,relationships,attributes })
+            const patch = (type,id,attributes) => write('PATCH',type+'/'+id,{type,id,attributes})
+            const app = 'apps/'+APP, query = { 'filter[platform]':'IOS',limit:100 }
+            const versions = () => read(app+'/appStoreVersions',query)
+            const submissions = () => read(app+'/reviewSubmissions',query)
+            const pending = async () => (await submissions()).filter(s => s.attributes.state !== 'COMPLETE')
+            const items = id => read('reviewSubmissions/'+id+'/items',{include:'appStoreVersion'})
+            const inspect = id => read('appStoreVersions/'+id,{include:'build,appStoreVersionPhasedRelease,appStoreReviewDetail','fields[appStoreReviewDetails]':'demoAccountRequired'})
+            const localizations = id => read('appStoreVersions/'+id+'/appStoreVersionLocalizations')
+            const review = id => read('appStoreVersions/'+id+'/appStoreReviewDetail',{'fields[appStoreReviewDetails]':contactFields.join(',')})
+            const sets = id => read('appStoreVersionLocalizations/'+id+'/appScreenshotSets')
+            const files = id => read('appScreenshotSets/'+id+'/appScreenshots',{limit:50})
+            const verifyDraft = (d,id,b) => {
+              ensure(identity(d) && d.id === id && d.relationships.build.data?.id === b.id,'BUILD_CONFLICT')
+              ensure(d.attributes.releaseType === 'AFTER_APPROVAL' && d.relationships.appStoreVersionPhasedRelease.data === null,'RELEASE_SETTINGS')
+            }
+            const predecessor = vs => {
+              const matches = vs.filter(x => x.attributes.versionString === OLD)
+              ensure(matches.length === 1 && playable(matches[0]),'WAIT_130')
+              ensure(matches[0].attributes.releaseType === 'AFTER_APPROVAL','PREVIOUS_MODE')
+              for (const row of vs) {
+                const v = row.attributes.versionString
+                if (v === OLD || v === VERSION) continue
+                ensure(/^(?:0[.]\d+(?:[.]\d+)?|1[.][012][.]\d+)$/.test(v) && history.includes(state(row)),'OTHER_VERSION')
+              }
+              return matches[0]
+            }
+            const queue = async v => {
+              const active = await pending()
+              ensure(!active.length || (v && active.length === 1 && active[0].attributes.state === 'READY_FOR_REVIEW' &&
+                itemFor(await items(active[0].id),v.id)),'OTHER_REVIEW')
+              return active[0]
+            }
+            const gate = async v => {
+              const vs = await versions(), source = predecessor(vs)
+              const matching = vs.filter(x => x.attributes.versionString === VERSION)
+              ensure(source.id === old.id && matching.length === (v ? 1 : 0),'VERSION_CHANGED')
+              if (v) {
+                ensure(matching[0].id === v.id && editable.includes(state(matching[0])),'DRAFT_CHANGED')
+                const current = await inspect(v.id)
+                verifyDraft(current,v.id,b)
+                ensure(editable.includes(state(current)),'DRAFT_CHANGED')
+              }
+              return queue(v)
+            }
+            const verifyReceipt = async (v,b,sub) => {
+              for (let i=0;i<15;i++) {
+                const current = await inspect(v.id), r = await read('reviewSubmissions/'+sub.id)
+                verifyDraft(current,v.id,b)
+                if (sent.includes(state(current)) && ['WAITING_FOR_REVIEW','IN_REVIEW','COMPLETE','COMPLETING'].includes(r.attributes.state)) {
+                  ensure(itemFor(await items(sub.id),v.id),'RECEIPT_ITEM')
+                  report('SUBMITTED_131')
+                  return
+                }
+                await wait(4000)
+              }
+              throw new Stop('RECHECK_RECEIPT')
+            }
 
-      - name: Upload to TestFlight (exact store tag only)
-        if: needs.plan.outputs.mode == 'release' && github.ref == format('refs/tags/ios-v{0}', needs.plan.outputs.version)
-        uses: Apple-Actions/upload-testflight-build@155ea93be9ee6d5186c71f660a612f5eddb14510 # v5.6.0
-        with:
-          app-path: ${{ env.IPA }}
-          app-type: ios
-          issuer-id: ${{ secrets.APPLE_API_ISSUER }}
-          api-key-id: ${{ secrets.APPLE_API_KEY }}
-          api-private-key: ${{ secrets.APPLE_API_KEY_P8 }}
+            const info = await read(app,{'fields[apps]':'bundleId,name'})
+            ensure(info.id === APP && info.attributes.bundleId === BUNDLE && info.attributes.name.startsWith('Masame'),'APP')
+            const vs = await versions()
+            const draft = vs.filter(x => x.attributes.versionString === VERSION)
+            ensure(draft.length <= 1,'DUPLICATE_VERSION')
+            let v = draft[0]
+            const already = v && sent.includes(state(v))
+            const builds = await read('builds',{'filter[app]':APP,'filter[version]':build,'filter[preReleaseVersion.version]':VERSION,'filter[preReleaseVersion.platform]':'IOS'})
+            const b = builds[0]
+            ensure(builds.length === 1 && b.attributes.version === build && b.attributes.processingState === 'VALID' &&
+              b.attributes.expired === false && b.attributes.usesNonExemptEncryption === false,'BUILD_NOT_READY')
+            report('BUILD_OK')
+            if (mode === 'check' && !v) {
+              const previous = vs.filter(x => x.attributes.versionString === OLD)
+              if (previous.length === 1 && !playable(previous[0])) {
+                const pendingState = state(previous[0])
+                if (['WAITING_FOR_REVIEW','IN_REVIEW','PROCESSING_FOR_DISTRIBUTION','PENDING_APPLE_RELEASE'].includes(pendingState)) {
+                  report('OLD_'+pendingState)
+                  report('WAIT_130')
+                  return
+                }
+              }
+            }
+            // No mutation is even eligible until 1.3.0 is publicly releasable, never just approved or processing.
+            const old = already ? null : predecessor(vs)
+            if (!already) {
+              ensure(!v || (identity(v) && editable.includes(state(v)) && v.id !== old.id),'DRAFT_STATE')
+              await queue(v)
+              report('AVAILABLE_130')
+            }
+            if (already) {
+              verifyDraft(await inspect(v.id),v.id,b)
+              for (const sub of await submissions()) {
+                if (['WAITING_FOR_REVIEW','IN_REVIEW','COMPLETE','COMPLETING'].includes(sub.attributes.state) &&
+                  itemFor(await items(sub.id),v.id)) return verifyReceipt(v,b,sub)
+              }
+              throw new Stop('RECHECK_RECEIPT')
+            }
+            if (v) verifyDraft(await inspect(v.id),v.id,b)
+            if (mode === 'check') { report('CHECK_OK'); return }
+
+            const texts = JSON.parse(fs.readFileSync(root+'/listings.json','utf8'))
+            const assets = JSON.parse(fs.readFileSync(root+'/assets.json','utf8'))
+            const listing = mode === 'listing'
+            const source = await localizations(old.id)
+            ensure(completeLocales(source),'SOURCE_LOCALES')
+            const liveInfo = (await read(app+'/appInfos')).filter(r => live.includes(state(r)))
+            ensure(liveInfo.length === 1,'LIVE_INFO')
+            const infoRows = id => read('appInfos/'+id+'/appInfoLocalizations')
+            const sourceInfo = await infoRows(liveInfo[0].id)
+            ensure(completeLocales(sourceInfo),'SOURCE_INFO')
+            const desired = {}
+            for (const [lang,locale] of Object.entries(languages)) {
+              const text = texts[lang], prev = attributes(source,locale), ai = attributes(sourceInfo,locale)
+              const fields = {description:text.description,keywords:text.keywords,promotionalText:text.promo}
+              ensure(ai.name.startsWith('Masame') && ai.privacyPolicyUrl && ai.subtitle === text.subtitle && prev.supportUrl &&
+                same(prev,fields),'SOURCE_TEXT')
+              desired[locale] = {...fields,whatsNew:text.notes,supportUrl:prev.supportUrl,...(prev.marketingUrl ? {marketingUrl:prev.marketingUrl} : {})}
+            }
+            function exact(rows,batch) {
+              return rows.length === 6 && batch.every((a,i) => {
+                const r = rows[i].attributes
+                return r.assetDeliveryState?.state === 'COMPLETE' && r.fileName === a.name && r.fileSize === a.bytes &&
+                  r.sourceFileChecksum === a.md5 && r.imageAsset?.width === 1320 && r.imageAsset.height === 2868
+              })
+            }
+            const sourceSets = new Set()
+            for (const [lang,locale] of Object.entries(languages)) {
+              const rows = await sets(byLocale(source,locale).id)
+              ensure(rows.length===1 && rows[0].attributes.screenshotDisplayType===DISPLAY &&
+                exact(await files(rows[0].id),assets[lang]),'SOURCE_SCREENSHOTS')
+              sourceSets.add(rows[0].id)
+            }
+            report('SOURCE_OK')
+            if (!v) {
+              ensure(listing,'DRAFT_MISSING')
+              await gate(null)
+              v = await post('appStoreVersions',{app:relation('apps',APP),build:relation('builds',b.id)},
+                {platform:'IOS',versionString:VERSION,releaseType:'AFTER_APPROVAL',copyright:old.attributes.copyright})
+            }
+            ensure(identity(v) && v.id !== old.id,'DRAFT_ID')
+            await gate(v)
+            const detail = await inspect(v.id)
+            const rd = detail.relationships.appStoreReviewDetail.data
+            if (!rd) {
+              ensure(listing,'MISSING_CONTACT')
+              const previous = await review(old.id)
+              ensure(contactOk(previous),'PREVIOUS_CONTACT')
+              const attrs = Object.fromEntries(contactFields.map(k => [k,previous.attributes[k]]))
+              await post('appStoreReviewDetails',{appStoreVersion:relation('appStoreVersions',v.id)},attrs)
+            }
+            ensure(contactOk(await review(v.id)),'CONTACT')
+            const infos = await read(app+'/appInfos')
+            const editableInfo = infos.filter(x => editable.includes(state(x)))
+            ensure(editableInfo.length <= 1,'OTHER_INFO')
+            const actualInfo = editableInfo.length ? await infoRows(editableInfo[0].id) : sourceInfo
+            ensure(completeLocales(actualInfo),'INFO_COUNT')
+            for (const locale of locales) {
+              const { name,subtitle,privacyPolicyUrl } = attributes(sourceInfo,locale)
+              ensure(same(attributes(actualInfo,locale),{ name,subtitle,privacyPolicyUrl }),'INFO_CHANGED')
+            }
+            const initial = await localizations(v.id)
+            ensure(initial.every(r => locales.includes(r.attributes.locale) && !source.some(s => s.id === r.id)) &&
+              new Set(initial.map(r=>r.attributes.locale)).size === initial.length,'LOCALE_CHANGED')
+            for (const locale of locales) {
+              const loc = byLocale(initial,locale), target = desired[locale], prior = attributes(source,locale)
+              if (!loc) {
+                ensure(listing,'MISSING_LOCALE')
+                await post('appStoreVersionLocalizations',{appStoreVersion:relation('appStoreVersions',v.id)},{locale,...target})
+                continue
+              }
+              ensure((loc.attributes.marketingUrl || '') === (prior.marketingUrl || '') || !loc.attributes.marketingUrl,'MARKETING_CHANGED')
+              const changes = {}
+              for (const [key,value] of Object.entries(target)) {
+                if (loc.attributes[key] === value) continue
+                ensure(listing && (!loc.attributes[key] || loc.attributes[key] === prior[key]),'LISTING_CHANGED')
+                changes[key]=value
+              }
+              if (Object.keys(changes).length) await patch('appStoreVersionLocalizations',loc.id,changes)
+            }
+            const updated = await localizations(v.id)
+            ensure(completeLocales(updated) && updated.every(l => !source.some(s => s.id === l.id) && same(l.attributes,desired[l.attributes.locale])),'TEXT_READBACK')
+            report('TEXTS_9')
+            await gate(v)
+            for (const [lang,locale] of Object.entries(languages)) {
+              const loc = byLocale(updated,locale), batch = assets[lang]
+              const rows = await sets(loc.id)
+              ensure(rows.length <= 1 && rows.every(s => s.attributes.screenshotDisplayType===DISPLAY && !sourceSets.has(s.id)),'UNEXPECTED_SET')
+              let set = rows[0]
+              if (!set) {
+                ensure(listing,'MISSING_SCREENSHOTS')
+                set = await post('appScreenshotSets',{appStoreVersionLocalization:relation('appStoreVersionLocalizations',loc.id)},{screenshotDisplayType:DISPLAY})
+              }
+              ensure(!sourceSets.has(set.id),'LIVE_SET')
+              let shots = await files(set.id)
+              if (!exact(shots,batch)) {
+                ensure(listing,'IMAGE_READBACK')
+                ensure(shots.length <= 6 && new Set(shots.map(s=>s.attributes.fileName)).size === shots.length,'UNEXPECTED_IMAGE')
+                for (const image of shots) {
+                  const a = batch.find(asset => asset.name === image.attributes.fileName)
+                  ensure(a && image.attributes.fileSize === a.bytes && (!image.attributes.sourceFileChecksum ||
+                    image.attributes.sourceFileChecksum === a.md5),'IMAGE_CHANGED')
+                }
+                for (const a of batch) {
+                  let row = shots.find(x => x.attributes.fileName === a.name)
+                  if (!row) row = await post('appScreenshots',{appScreenshotSet:relation('appScreenshotSets',set.id)},{fileName:a.name,fileSize:a.bytes})
+                  else if (row.attributes.assetDeliveryState?.state === 'AWAITING_UPLOAD') row = await read('appScreenshots/'+row.id)
+                  if (row.attributes.assetDeliveryState?.state === 'AWAITING_UPLOAD' || row.attributes.uploadOperations?.length) {
+                    const bytes = fs.readFileSync(root+'/'+a.path)
+                    ensure(bytes.length===a.bytes && checksums(bytes)===a.md5 && crypto.createHash('sha256').update(bytes).digest('hex')===a.sha256,'LOCAL_IMAGE')
+                    await upload(row.attributes.uploadOperations,bytes)
+                    await patch('appScreenshots',row.id,{uploaded:true,sourceFileChecksum:a.md5})
+                  }
+                }
+                for (let i=0;i<30;i++) {
+                  shots=await files(set.id)
+                  ensure(!shots.some(s => s.attributes.assetDeliveryState?.state==='FAILED'),'IMAGE_REJECTED')
+                  if (shots.length===6 && shots.every(s => s.attributes.assetDeliveryState?.state==='COMPLETE')) break
+                  await wait(3000)
+                }
+                const order = batch.map(a => shots.find(r => r.attributes.fileName===a.name))
+                ensure(shots.length===6 && order.every(Boolean) && exact(order,batch),'ASSET_CHECKSUM')
+                if (order.some((r,i)=>r.id!==shots[i].id)) {
+                  await write('PATCH','appScreenshotSets/'+set.id+'/relationships/appScreenshots',order.map(r=>({type:'appScreenshots',id:r.id})))
+                  shots=await files(set.id)
+                }
+                ensure(exact(shots,batch),'IMAGE_ORDER')
+              }
+            }
+            report('IMAGES_54')
+            let sub = await gate(v)
+            if (mode !== 'release') { report(listing?'DRAFT_OK':'VERIFIED_131'); return }
+            if (!sub) {
+              sub = await post('reviewSubmissions',{app:relation('apps',APP)},{platform:'IOS'})
+              await post('reviewSubmissionItems',{reviewSubmission:relation('reviewSubmissions',sub.id),appStoreVersion:relation('appStoreVersions',v.id)})
+            }
+            const active = await gate(v)
+            ensure(active?.id === sub.id,'REVIEW_CHANGED')
+            await patch('reviewSubmissions',sub.id,{submitted:true})
+            await verifyReceipt(v,b,sub)
+          }
+
+          const operationMode='check', operationTag='ios-v1.3.1-check', operationBuild='1.3.198'
+          // Concatenated after connect.mjs by the local generator. Only the job environment supplies credentials.
+          function auth() {
+            const encode = x => Buffer.from(JSON.stringify(x)).toString('base64url')
+            const now = Math.floor(Date.now()/1000)
+            const header = encode({alg:'ES256',kid:process.env.APPLE_API_KEY,typ:'JWT'})
+            const payload = encode({iss:process.env.APPLE_API_ISSUER,iat:now-5,exp:now+300,aud:'appstoreconnect-v1'})
+            const body = header+'.'+payload
+            const signature = crypto.sign('sha256',Buffer.from(body),{key:process.env.APPLE_API_KEY_P8,dsaEncoding:'ieee-p1363'})
+            return body+'.'+signature.toString('base64url')
+          }
+          async function request(path,query,data,method) {
+            const url = new URL('https://api.appstoreconnect.apple.com/v1/'+path)
+            ensure(url.origin==='https://api.appstoreconnect.apple.com' && url.pathname.startsWith('/v1/') && !url.username && !url.password,'ORIGIN')
+            url.search = new URLSearchParams(query).toString()
+            const response = await fetch(url,{method,redirect:'error',signal:AbortSignal.timeout(30000),
+              headers:{Authorization:'Bearer '+auth(),'Content-Type':'application/json'},
+              body:data ? JSON.stringify({data}) : undefined})
+            ensure(response.ok,'APPLE_HTTP')
+            if (response.status === 204) return null
+            const result = await response.json()
+            ensure(!result.links?.next,'PAGINATION')
+            return result.data
+          }
+          async function transfer(operations,bytes) {
+            let cursor = 0
+            for (const op of [...operations].sort((a,b)=>a.offset-b.offset)) {
+              const host = new URL(op.url)
+              ensure(host.protocol==='https:' && !host.username && !host.password && !host.port &&
+                /[.](apple[.]com|icloud[.]com|apple-cloudkit[.]com)$/.test(host.hostname) && op.method==='PUT','UPLOAD_ORIGIN')
+              ensure(op.offset===cursor && Number.isSafeInteger(op.length) && op.length>0 && cursor+op.length<=bytes.length,'UPLOAD_SIZE')
+              const headers = Object.fromEntries(op.requestHeaders.map(h=>[h.name,h.value]))
+              const response = await fetch(host,{method:'PUT',headers,body:bytes.subarray(cursor,cursor+op.length),redirect:'error',signal:AbortSignal.timeout(60000)})
+              ensure(response.ok,'UPLOAD_HTTP')
+              cursor+=op.length
+            }
+            ensure(cursor===bytes.length,'UPLOAD_SIZE')
+          }
+          const report = message => console.log('::notice title=Masame 1.3.1::MASAME_131 '+message)
+          try {
+            ensure(process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY === 'Slymaster/masame' &&
+              process.env.GITHUB_REF === 'refs/tags/'+operationTag && process.env.GITHUB_EVENT_NAME === 'push','WORKFLOW_ONLY')
+            await runApple({mode:operationMode,build:operationBuild,api:request,upload:transfer,report})
+          } catch (error) {
+            // Stop messages are fixed literals from this script. Never print an API response, URL, token or contact.
+            report(error instanceof Stop && /^[A-Z0-9_]{1,40}$/.test(error.message) ? error.message : 'UNEXPECTED_FAILURE')
+            process.exitCode=1
+          }
+          MASAME
