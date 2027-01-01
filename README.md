@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  <strong><a href="#download">Download 1.3.0</a></strong>
+  <strong><a href="#download">Download 1.3.1</a></strong>
   &nbsp; · &nbsp; <a href="docs/gallery.md">Six themes</a>
   &nbsp; · &nbsp; <a href="docs/1.3.md">Try move 127</a>
   &nbsp; · &nbsp; <a href="docs/guide.md">Player’s guide</a>
@@ -17,15 +17,15 @@
 
 ## Download
 
-| Platform | Install Masame 1.3.0 |
+| Platform | Install Masame 1.3.1 |
 | --- | --- |
-| macOS 13+ | [Apple Silicon](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_aarch64.dmg) · [Intel](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_x64.dmg) · signed and notarized |
-| Windows x64 | [Setup](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_x64-setup.exe) · no Authenticode signature |
-| Linux x86_64 | [AppImage](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_amd64.AppImage) · [DEB](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_amd64.deb) · [RPM](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame-1.3.0-1.x86_64.rpm) |
-| Android 7+ · ARM64 | [Signed APK](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_android_arm64.apk) · installs separately as Masame GitHub |
-| iPhone · iOS 16.4+ | [Unsigned developer IPA](https://github.com/Slymaster/masame/releases/download/v1.3.0/Masame_1.3.0_iphone_arm64_unsigned.ipa) · requires Apple signing and provisioning |
+| macOS 13+ | [Apple Silicon](https://github.com/Slymaster/masame/releases/download/v1.3.1/Masame_1.3.1_aarch64.dmg) · [Intel](https://github.com/Slymaster/masame/releases/download/v1.3.1/Masame_1.3.1_x64.dmg) · signed and notarized |
+| Windows x64 | [Setup](https://github.com/Slymaster/masame/releases/download/v1.3.1/Masame_1.3.1_x64-setup.exe) · no Authenticode signature |
+| Linux x86_64 | [AppImage](https://github.com/Slymaster/masame/releases/download/v1.3.1/Masame_1.3.1_amd64.AppImage) · [DEB](https://github.com/Slymaster/masame/releases/download/v1.3.1/Masame_1.3.1_amd64.deb) · [RPM](https://github.com/Slymaster/masame/releases/download/v1.3.1/Masame-1.3.1-1.x86_64.rpm) |
+| Android 7+ · ARM64 | [Signed APK](https://github.com/Slymaster/masame/releases/download/v1.3.1/Masame_1.3.1_android_arm64.apk) · installs separately as Masame GitHub |
+| iPhone · iOS 16.4+ | [Unsigned developer IPA](https://github.com/Slymaster/masame/releases/download/v1.3.1/Masame_1.3.1_iphone_arm64_unsigned.ipa) · requires Apple signing and provisioning |
 
-[SHA-256 checksums](https://github.com/Slymaster/masame/releases/download/v1.3.0/SHA256SUMS.txt) · [Installation](docs/guide.md#installation) · [Release notes in nine languages](https://github.com/Slymaster/masame/releases/tag/v1.3.0)
+[SHA-256 checksums](https://github.com/Slymaster/masame/releases/download/v1.3.1/SHA256SUMS.txt) · [Installation](docs/guide.md#installation) · [Release notes in nine languages](https://github.com/Slymaster/masame/releases/tag/v1.3.1)
 
 ## The first stone
 
@@ -36,6 +36,14 @@ A new installation opens on a 19×19 kaya board with Japanese stones, a linen ba
 - **New to Go?** Open [First steps](docs/guide.md#first-steps). Learn how to capture a stone, practise on 5×5 and count your first 9×9 game.
 - **At the club?** Play both colours, open an SGF or print a [short lesson on liberties](docs/examples/Masame-D4-EN.pdf). Save and compare variations.
 - **Reviewing a game?** Try your own reply before asking [KataGo](docs/guide.md#katago-models). Its optional models run locally after download.
+
+## Which stones led to K11?
+
+Open the game report with its lead graph on desktop. Select **#** next to **Compare** to follow the last ten moves. Select **#10** to see the full sequence, then **#All** to clear the numbers. In a ko, look below the timeline for earlier moves on the same point.
+
+[![Move 127 of Shūsaku vs Gennan Inseki in 1846. The 3D board shows the last ten moves.](docs/images/1.3.1/review-en.jpg)](docs/release-notes/v1.3.1.md#english)
+
+On a phone, tap **First move** or **Last move** below the graph to jump between the opening and the final position. Thanks to [Karron Qiu](https://github.com/karronqiu) for [these review tools](https://github.com/Slymaster/masame/pull/101).
 
 ## Six ways to read the same game
 
@@ -96,7 +104,7 @@ Black plays D6 on the left and C5 on the right. White extends at D5 on both boar
 
 </details>
 
-[Download Crossroads at D4](https://github.com/Slymaster/masame/raw/v1.3.0/docs/examples/crossroads-d4.sgf) · [Read the SGF](docs/examples/crossroads-d4.sgf) · [Printable lesson (PDF)](docs/examples/Masame-D4-EN.pdf)
+[Download Crossroads at D4](https://github.com/Slymaster/masame/raw/v1.3.1/docs/examples/crossroads-d4.sgf) · [Read the SGF](docs/examples/crossroads-d4.sgf) · [Printable lesson (PDF)](docs/examples/Masame-D4-EN.pdf)
 
 Open the file with <kbd>⌘</kbd> + <kbd>O</kbd> or <kbd>Ctrl</kbd> + <kbd>O</kbd>. Choose **Study** and click the eye beside the variation count. Use the numbers above the boards to select **4** and **5**. Step through both lines with <kbd>←</kbd> and <kbd>→</kbd>. You can do this without KataGo.
 
