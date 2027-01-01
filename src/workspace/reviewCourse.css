@@ -1,11 +1,13 @@
 /* The single range used by Timeline stretches over the score trace. */
-.review-course { min-width: 0; font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums }
+.review-course { min-width: 0; container-type: inline-size; font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums }
 .review-course .lead-title, .lead-numbers { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 7px }
 .lead-title { color: var(--muted); border-top: 1px solid var(--rule); padding-top: 9px }
 .lead-title span:last-child { color: var(--ink) }
 .lead-numbers { justify-content: flex-end; color: var(--muted); font-size: 15px; gap: 3px 10px; margin-bottom: 6px }
 .lead-numbers b { color: var(--ink); font: italic 500 26px/1.17 var(--f-title) }
-.review-course .tl.with-plot { display: grid; grid-template-columns: auto auto auto auto auto minmax(0, 1fr); gap: 2px 3px; align-items: center; margin: 0 }
+.review-course .tl.with-plot { display: grid; grid-template-columns: auto auto auto auto auto minmax(0, 1fr) auto; gap: 2px 2px; align-items: center; margin: 0 }
+.desktop .review-course .tl.with-plot .chev { width: 24px; height: 26px }
+.desktop .review-course .tl.with-plot .chev svg { width: 15px; height: 15px }
 .with-plot { --plot-h: 88px }
 .with-plot .track { grid-area: 1 / 1 / 2 / -1; height: calc(var(--plot-h) + 21px); margin: 0 0 2px 35px; padding: 0 }
 .with-plot .track input[type=range] { position: absolute; inset: 0 0 auto; width: 100%; height: var(--plot-h); margin: 0; opacity: 0; cursor: ew-resize }
@@ -15,10 +17,15 @@
 .with-plot .track i { top: calc(var(--plot-h) + 6px) }
 .with-plot .track .band { top: calc(var(--plot-h) + 7px) }
 .with-plot .track .tick { top: calc(var(--plot-h) + 1px); z-index: 1; transform: none }
-.with-plot .mv, .with-plot .jump-field { grid-column: 6; justify-self: end }
-.with-plot .course-compare { justify-self: start; min-height: 24px; font-size: 12.5px }
-.with-plot .tl-actions { grid-row: 3; grid-column: 1 / -1; justify-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 24px }
-.with-plot .tl-actions > .mv-num-toggle:only-child { margin-left: auto }
+.with-plot .mv, .with-plot .jump-field { grid-column: 7; justify-self: end; white-space: nowrap }
+.with-plot .course-compare { justify-self: center; min-height: 24px; font-size: 12.5px; white-space: nowrap }
+.with-plot .tl-actions { grid-column: 6; justify-self: center; display: inline-flex; align-items: center; gap: 4px; min-width: 0 }
+@container (max-width: 324px) {
+  .review-course .tl.with-plot { grid-template-columns: auto auto auto auto auto minmax(0, 1fr) }
+  .with-plot .mv, .with-plot .jump-field { grid-column: 6 }
+  .with-plot .tl-actions { grid-row: 3; grid-column: 1 / -1; justify-self: stretch; display: flex; justify-content: space-between; gap: 6px; min-height: 24px }
+  .with-plot .tl-actions > .mv-num-toggle:only-child { margin-left: auto }
+}
 .mv-num-toggle { flex: none; min-width: 34px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; cursor: pointer }
 @media (hover: none) and (pointer: coarse) { .mv-num-toggle { min-width: 44px; min-height: 44px } }
 .mv-num-toggle:hover { border-color: var(--rule-2); color: var(--accent); background: var(--hover) }

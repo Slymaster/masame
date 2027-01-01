@@ -105,7 +105,7 @@ function CourseNavigation({ history, chart, moments, compareHere, moveNumberMode
     aria-label={l.moveNumsTitle(moveNumberMode)}
     title={l.moveNumsTitle(moveNumberMode)}
     onClick={e => { onCycleMoveNumbers(); if (e.detail > 0) e.currentTarget.blur() }}>{moveNumLabel}</button> : null
-  const action = (compareBtn || moveNumBtn) ? <span className="tl-actions">{compareBtn}{moveNumBtn}</span> : null
+  const action = (compareBtn || moveNumBtn) ? <span className="tl-actions">{moveNumBtn}{compareBtn}</span> : null
   const plot = chart.line ? { name: l.history, valueText, action, graphic: <Graph course={chart} at={i} moments={moments} /> } : undefined
   return <>
     {plot && <>
