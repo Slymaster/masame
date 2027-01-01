@@ -1,5 +1,4 @@
 /* Keep the board geometry independent from text scaling, including in full-bleed 3D. */
-:root { --f-ui: 'Manrope', system-ui, 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Malgun Gothic', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK JP', sans-serif }
 :root[data-contrast] { --muted: #44382c; --rule: #76655380; --rule-2: #645345; --card: #faf3e9; --ink: #180f08 }
 :root[data-contrast][data-skin="laque"] { --muted: #e6d7c1; --rule: #e4d7be80; --rule-2: #e1cfb1; --card: #191410; --ink: #fffaf4 }
 :root[data-still] *, :root[data-still] *::before, :root[data-still] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }

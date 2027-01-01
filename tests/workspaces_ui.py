@@ -152,6 +152,52 @@ def phones(browser):
     print("Mobile viewport and tap confirmation passed on both user agents")
 
 
+def cjk_fonts(browser):
+    for lang, tag, expected, forbidden in [
+        ("zh", "zh-CN", "Microsoft YaHei UI", "Yu Gothic"),
+        ("ja", "ja", "Yu Gothic UI", "Microsoft YaHei"),
+        ("ko", "ko", "Malgun Gothic", "Yu Gothic"),
+    ]:
+        page = browser.new_page(viewport={"width": 1200, "height": 800}, reduced_motion="reduce")
+        page.add_init_script(f"localStorage.setItem('baduk.settings',JSON.stringify({{renderer:'2d',opponent:'human',lang:{lang!r},langChosen:true}}))")
+        page.goto(URL)
+        page.wait_for_function("window.__badukState && document.querySelector('.meta')")
+        info = page.evaluate("""() => {
+          const pick = sel => {
+            const el = document.querySelector(sel)
+            if (!el) return null
+            const s = getComputedStyle(el)
+            return { family: s.fontFamily, synthStyle: s.fontSynthesisStyle, style: s.fontStyle }
+          }
+          return { lang: document.documentElement.lang, meta: pick('.meta'), act: pick('.act'), state: pick('.state') }
+        }""")
+        assert info["lang"] == tag, info
+        for k in ("meta", "act", "state"):
+            assert expected in info[k]["family"], (lang, k, info[k])
+            assert forbidden not in info[k]["family"], (lang, k, info[k])
+            assert info[k]["synthStyle"] == "none", (lang, k, info[k])
+        if lang == "zh":
+            page.locator(".theme-open").click()
+            page.wait_for_selector(".theme-grid small")
+            small = page.evaluate("getComputedStyle(document.querySelector('.theme-grid small')).fontFamily")
+            assert expected in small and forbidden not in small, small
+            fonts = set()
+            for key in ["celadon", "washi", "laque", "brume", "prune", "indigo"]:
+                if not page.locator(".theme-grid").is_visible():
+                    page.locator(".theme-open").click()
+                    page.wait_for_selector(".theme-grid")
+                page.locator(f"[data-choice={key}]").click()
+                page.wait_for_function("k => document.documentElement.dataset.theme === k", arg=key)
+                fam = page.evaluate("getComputedStyle(document.body).fontFamily")
+                assert expected in fam and forbidden not in fam, (key, fam)
+                fonts.add(fam)
+                if key == "washi":
+                    assert page.evaluate("getComputedStyle(document.querySelector('.state')).fontStyle") == "normal"
+            assert len(fonts) == 6, fonts
+        page.close()
+    print("Locale-specific CJK font fallbacks across themes passed")
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.webkit.launch() if "--webkit" in sys.argv else p.chromium.launch(
@@ -160,4 +206,5 @@ if __name__ == "__main__":
         if MODE == "2d":
             export_study(browser)
             phones(browser)
+            cjk_fonts(browser)
         browser.close()
