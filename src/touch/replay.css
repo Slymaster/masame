@@ -37,6 +37,19 @@
 .review-course.touch-replay .tl.with-plot { grid-template-columns: auto auto auto auto minmax(0, 1fr) }
 .review-course.touch-replay .tl.with-plot .chev { min-width: 44px; min-height: 44px }
 
+/* Keep all transport buttons tappable, even when a three-digit counter
+   in the current language no longer fits beside the last button. */
+@container (max-width: 380px) {
+  .mobile .review-course .tl.with-plot { grid-template-columns: repeat(5, minmax(44px, 1fr)) }
+  .mobile .review-course.touch-replay .tl.with-plot { grid-template-columns: repeat(4, minmax(44px, 1fr)) }
+  .mobile .review-course .tl.with-plot .chev { justify-self: center }
+  .mobile .review-course .tl.with-plot .tl-actions { grid-column: 1 / 3; justify-self: start }
+  .mobile .review-course .tl.with-plot .mv {
+    grid-row: 3; grid-column: 3 / -1; white-space: normal; max-width: 100%;
+  }
+  .mobile .review-course .tl.with-plot:not(:has(.tl-actions)) .mv { grid-column: 1 / -1 }
+}
+
 /* Long reports scroll independently of the goban. On short phones let the
    board shrink just enough for the estimate and its entire touch surface. */
 @media (max-width: 700px) {

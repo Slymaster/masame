@@ -504,6 +504,16 @@ def phone_replay(browser):
     expect(track).to_have_count(1)
     expect(course.locator(".lead-numbers")).to_have_text("Sans estimation")
     expect(course.locator(".lead-dot")).to_have_count(0)
+    expect(course.locator(".mv-num-toggle")).to_have_count(0)
+    first = course.get_by_role("button", name="Début", exact=True)
+    last = course.get_by_role("button", name="Fin", exact=True)
+    first.tap()
+    expect(track).to_have_value("0")
+    expect(first).to_be_disabled()
+    last.tap()
+    expect(track).to_have_value("42")
+    expect(last).to_be_disabled()
+    assert board(page) == original
     course.locator(".phase-nav button").nth(1).tap()
     expect(track).to_have_value("13")
     course.locator(".course-peaks button").filter(has_text="Milieu").tap()
@@ -525,6 +535,15 @@ def phone_replay(browser):
     expect(page.locator(".board-wrap canvas")).to_be_in_viewport(ratio=.99)
     page.add_style_tag(content=":root{font-size:21px!important}")
     fits(page, ".card, .body, .review-course, .lead-title, .tl, .phase-nav, .course-peaks, .course-lessons")
+    # At 320 px a counter aligned to the right can cover End without causing horizontal overflow.
+    assert course.locator(".tl").evaluate("""bar => {
+        const n = bar.querySelector('.mv').getBoundingClientRect()
+        return [...bar.querySelectorAll('button.chev, .course-compare')].every(button => {
+            const b = button.getBoundingClientRect()
+            return b.width >= 44 && b.height >= 44 &&
+              (b.right <= n.left || b.left >= n.right || b.bottom <= n.top || b.top >= n.bottom)
+        })
+    }""")
     track.press("End")
     assert board(page) == original
     finish(page, errors)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Game } from '../game'
+import { loadSgf } from '../sgf'
 import { markedAt } from '../workspace/markup'
 import { boardMoveNumbers, boardMoveNumbersWithNotes, nextMoveNumberMode } from './moveNumbers'
 
@@ -34,7 +35,17 @@ describe('boardMoveNumbers', () => {
     expect(last10.find(m => m.n === 12)?.last).toBe(true)
   })
 
-  it('skips setup nodes and passes', () => {
+  it('clears a captured number when an imported node combines placement with a move', () => {
+    // positionAfter accepts such SGFs and applies AB before B on the same node.
+    const g = loadSgf('(;SZ[9];B[aa];W[ba];B[ee];W[ab];AB[aa]B[ff])')
+    expect(g.board.get([0, 0])).toBe(1)
+    const { marks, notes } = boardMoveNumbersWithNotes(g, g.board, g.cursor, 'all')
+    expect(marks.map(m => m.n)).toEqual([2, 3, 4, 5])
+    expect(marks.at(-1)).toEqual({ at: [5, 5], n: 5, last: true })
+    expect(notes).toEqual([])
+  })
+
+  it('skips setup nodes and counts passes without drawing them', () => {
     const g = new Game({ size: 9 })
     g.play([2, 2]) // move 1
     // Insert a setup node manually (matches SGF comment/setup node shape)

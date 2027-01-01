@@ -39,12 +39,10 @@ export function boardMoveNumbersWithNotes(
   let total = 0
   for (let i = 0; i < limit; i++) {
     const mv = game.moves[i]
-    if (mv.setup) {
-      // Clear any stale move number on intersections overwritten by a setup stone (AB/AW/AE).
-      const stones = game.nodes[i + 1]?.stones
-      if (stones) for (const [v] of stones) latest.delete(`${v[0]},${v[1]}`)
-      continue
-    }
+    // Mirror positionAfter: imported records can combine setup and play on one node.
+    const stones = game.nodes[i + 1].stones
+    if (stones) for (const [v] of stones) latest.delete(`${v[0]},${v[1]}`)
+    if (mv.setup) continue
     total++
     if (!mv.vertex) continue
     const key = `${mv.vertex[0]},${mv.vertex[1]}`
@@ -76,7 +74,7 @@ export function boardMoveNumbersWithNotes(
 
 /**
  * Computes move numbers for stones still present on `board` at `cursor`.
- * Matches `Game.moveNumber()`: skips `setup` nodes and passes, omits captured
+ * Matches `Game.moveNumber()`: skips `setup` nodes, counts passes, omits captured
  * stones, and shows the latest move number on replayed intersections.
  */
 export function boardMoveNumbers(game: Game, board: GoBoard, cursor: number, mode: MoveNumberMode): NumberMark[] {

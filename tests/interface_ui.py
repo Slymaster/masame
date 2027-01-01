@@ -2379,6 +2379,24 @@ def review_course(browser, mode="2d"):
     expect(track).to_have_value("13")  # the display counts moves, the range visits the extra note
     expect(track).to_have_attribute("aria-valuetext", "Coup 12 · Blanc en H6 · Avant Blanc +1,5 · Après Noir +5")
     assert board(page)[3][7] == -1
+    # A comment node counts on the slider but never receives a stone number.
+    numbers = course.locator(".mv-num-toggle")
+    for label, visible in [("#10", list(range(3, 13))), ("#Tous", list(range(1, 13))), ("#", [])]:
+        numbers.click()
+        expect(numbers).to_have_text(label)
+        expect(numbers).not_to_be_focused()
+        page.wait_for_function("""expected => JSON.stringify(
+            window.__badukState.diagram?.numbers?.map(m => m.n) ?? []) === JSON.stringify(expected)""", arg=visible)
+    page.keyboard.press("ArrowLeft")
+    expect(track).to_have_value("12")
+    page.keyboard.press("ArrowRight")
+    expect(track).to_have_value("13")
+    line = page.get_by_role("button", name="La ligne de KataGo", exact=True)
+    line.click()
+    expect(page.get_by_role("button", name="Masquer la ligne", exact=True)).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(line).to_be_visible()
+    expect(track).to_have_value("13")
     track.press("ArrowLeft")
     expect(track).to_have_value("12")
     expect(course.locator(".cmt")).to_have_text("Observation")

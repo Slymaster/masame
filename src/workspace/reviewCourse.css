@@ -5,7 +5,7 @@
 .lead-title span:last-child { color: var(--ink) }
 .lead-numbers { justify-content: flex-end; color: var(--muted); font-size: 15px; gap: 3px 10px; margin-bottom: 6px }
 .lead-numbers b { color: var(--ink); font: italic 500 26px/1.17 var(--f-title) }
-.review-course .tl.with-plot { display: grid; grid-template-columns: auto auto auto auto auto minmax(0, 1fr) auto; gap: 2px 2px; align-items: center; margin: 0 }
+.review-course .tl.with-plot { display: grid; grid-template-columns: repeat(5, auto) minmax(max-content, 1fr) minmax(0, auto); gap: 2px; align-items: center; margin: 0 }
 .desktop .review-course .tl.with-plot .chev { width: 24px; height: 26px }
 .desktop .review-course .tl.with-plot .chev svg { width: 15px; height: 15px }
 .with-plot { --plot-h: 88px }
@@ -17,7 +17,9 @@
 .with-plot .track i { top: calc(var(--plot-h) + 6px) }
 .with-plot .track .band { top: calc(var(--plot-h) + 7px) }
 .with-plot .track .tick { top: calc(var(--plot-h) + 1px); z-index: 1; transform: none }
-.with-plot .mv, .with-plot .jump-field { grid-column: 7; justify-self: end; white-space: nowrap }
+.with-plot .mv, .with-plot .jump-field { grid-column: 7; justify-self: end; max-width: 100% }
+/* Preserve the full navigation labels and let the counter wrap in long translations. */
+.desktop .with-plot .mv { min-width: 0; white-space: normal; text-wrap: balance }
 .with-plot .course-compare { justify-self: center; min-height: 24px; font-size: 12.5px; white-space: nowrap }
 .with-plot .tl-actions { grid-column: 6; justify-self: center; display: inline-flex; align-items: center; gap: 4px; min-width: 0 }
 @container (max-width: 324px) {
