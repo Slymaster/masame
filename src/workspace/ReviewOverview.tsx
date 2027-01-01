@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import type { MoveNumberMode, MoveNumberNote } from '../board/moveNumbers'
 import { CatIcon } from '../CatIcon'
 import { CATS, type Cat } from '../classify'
 import type { Game } from '../game'
@@ -72,8 +73,9 @@ export function TouchReplay({ g, go, samples = empty }: ReplayProps) {
   </div>
 }
 
-function CourseNavigation({ history, chart, moments, compareHere }: {
+function CourseNavigation({ history, chart, moments, compareHere, moveNumberMode = 'off', moveNumberNotes, onCycleMoveNumbers }: {
   history: TimelineProps | Pick<TimelineProps, 'g' | 'go'>; chart: Course; moments: Moment[]; compareHere?: (at: number) => void
+  moveNumberMode?: MoveNumberMode; moveNumberNotes?: MoveNumberNote[]; onCycleMoveNumbers?: () => void
 }) {
   const l = t.reviewCourse, { g, go } = history
   const top = useRef<HTMLDivElement>(null)
@@ -90,8 +92,20 @@ function CourseNavigation({ history, chart, moments, compareHere }: {
   const where = [i ? t.move(chart.numbers[i]) : '', moveName(g, i)].filter(Boolean).join(' · ')
   const valueText = [where, compare && l.before + ' ' + estimate(before), compare ? l.after + ' ' + estimate(current) : estimate(current)].filter(Boolean).join(' · ')
   const compareTitle = l.compareBefore(chart.numbers[i])
-  const action = compare && compareHere ? <button type="button" className="link course-compare"
+  const compareBtn = compare && compareHere ? <button type="button" className="link course-compare"
     onClick={() => compareHere(i - 1)} title={compareTitle} aria-label={compareTitle}>{l.compare}</button> : null
+  const moveNumLabel = moveNumberMode === 'last10'
+    ? l.moveNumsLast10
+    : moveNumberMode === 'all'
+      ? l.moveNumsAll
+      : l.moveNumsOff
+  const moveNumBtn = onCycleMoveNumbers ? <button type="button"
+    className={`mv-num-toggle${moveNumberMode !== 'off' ? ' on' : ''}`}
+    aria-pressed={moveNumberMode !== 'off'}
+    aria-label={l.moveNumsTitle(moveNumberMode)}
+    title={l.moveNumsTitle(moveNumberMode)}
+    onClick={e => { onCycleMoveNumbers(); if (e.detail > 0) e.currentTarget.blur() }}>{moveNumLabel}</button> : null
+  const action = (compareBtn || moveNumBtn) ? <span className="tl-actions">{moveNumBtn}{compareBtn}</span> : null
   const plot = chart.line ? { name: l.history, valueText, action, graphic: <Graph course={chart} at={i} moments={moments} /> } : undefined
   return <>
     {plot && <>
@@ -105,6 +119,17 @@ function CourseNavigation({ history, chart, moments, compareHere }: {
       <MoveTrack g={g} go={go} plot={plot} />
       <PhaseNav g={g} go={visit} />
     </>}
+    {moveNumberNotes && moveNumberNotes.length > 0 && (
+      <div className="mv-num-legend">
+        {moveNumberNotes.map((n, idx) => (
+          <span key={idx} className="mv-num-legend-item">
+            <span className={`mv-num-stone ${n.moveSign === 1 ? 'b' : 'w'}`}>{n.move}</span>
+            <span>{l.samePoint}</span>
+            <span className={`mv-num-stone ${n.targetSign === 1 ? 'b' : 'w'}`}>{n.target}</span>
+          </span>
+        ))}
+      </div>
+    )}
     {chart.swings.length > 0 && <div className="course-peaks">
       <p>{chart.swings.length > 1 ? l.changes : l.single}</p>
       <div>{chart.swings.map(s => <button key={s.phase} type="button" aria-current={s.at === i || undefined}
@@ -115,13 +140,15 @@ function CourseNavigation({ history, chart, moments, compareHere }: {
   </>
 }
 
-export function ReviewOverview({ history, samples, moments, study, why, compareHere, ...summary }: Summary & {
+export function ReviewOverview({ history, samples, moments, study, why, compareHere, moveNumberMode, moveNumberNotes, onCycleMoveNumbers, ...summary }: Summary & {
   history: TimelineProps; samples: Lead[]; moments: Moment[]; why?: string; compareHere?: (at: number) => void; study: (k: number) => void
+  moveNumberMode?: MoveNumberMode; moveNumberNotes?: MoveNumberNote[]; onCycleMoveNumbers?: () => void
 }) {
   const l = t.reviewCourse, { g } = history
   const chart = useMemo(() => reviewCourse(g.moves, g.info.size, samples), [g.moves, g.info.size, samples])
   return <div className="review-course">
-    <CourseNavigation history={history} chart={chart} moments={moments} compareHere={compareHere} />
+    <CourseNavigation history={history} chart={chart} moments={moments} compareHere={compareHere}
+      moveNumberMode={moveNumberMode} moveNumberNotes={moveNumberNotes} onCycleMoveNumbers={onCycleMoveNumbers} />
     {why && <p className="say rv-why">{why}</p>}
     {moments.length ? <div className="course-lessons">
       <p>{t.keyMoments} · {l.deeper}</p>

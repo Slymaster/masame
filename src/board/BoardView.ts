@@ -792,8 +792,11 @@ export class BoardView {
     const l = s.last
     if (l && s.signMap[l[1]]?.[l[0]] && (!a || t > 0.6)) {
       const [x, y] = this.at(l[0], l[1]), d = g.cell * 0.36
-      if (surface) lastPoint(c, surface, x, y, g.cell, s.signMap[l[1]][l[0]])
-      else lastRing(c, g, [x, y], s.signMap[l[1]][l[0]])
+      const numbered = !!s.diagram?.numbers?.some(m => m.at[0] === l[0] && m.at[1] === l[1])
+      if (!numbered) {
+        if (surface) lastPoint(c, surface, x, y, g.cell, s.signMap[l[1]][l[0]])
+        else lastRing(c, g, [x, y], s.signMap[l[1]][l[0]])
+      }
       // ≥ 7 px radius: a phone's 19×19 (cell ≈ 18 px) still reads the symbol; it only grazes the neighbours' edges there
       if (s.lastCat) drawBadge(c, s.lastCat, x + d, y - d, Math.max(7, g.cell * 0.26))
     }

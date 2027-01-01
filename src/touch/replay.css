@@ -16,9 +16,9 @@
 .phase-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
 .mobile .tl input[type=range] { touch-action: none }
 .mobile .review-course .with-plot { --plot-h: 70px }
-.mobile .review-course .tl.with-plot { grid-template-columns: 44px 44px 44px minmax(0, 1fr); gap: 0 3px }
-.mobile .review-course .tl.with-plot .mv { grid-column: 4; grid-row: 2; min-width: 0 }
-.mobile .review-course .tl.with-plot .course-compare {
+.mobile .review-course .tl.with-plot { grid-template-columns: 44px 44px 44px 44px 44px minmax(0, 1fr); gap: 0 3px }
+.mobile .review-course .tl.with-plot :is(.mv, .jump-field) { grid-column: 6; grid-row: 2; min-width: 0 }
+.mobile .review-course .tl.with-plot :is(.course-compare, .tl-actions) {
   grid-row: 3; grid-column: 1 / -1; min-height: 44px; margin: 0; font-size: max(14px, .875rem);
 }
 .mobile .review-course .track { margin-right: 4px }
@@ -33,8 +33,8 @@
 .mobile .review-course .course-breakdown summary { gap: 4px 8px }
 .mobile .review-course .course-key p { font-size: max(13px, .82rem) }
 /* A slider without autoplay in the independent post-game replay. */
-.review-course.touch-replay .tl.with-plot .mv { grid-column: -2; grid-row: 2 }
-.review-course.touch-replay .tl.with-plot { grid-template-columns: auto auto minmax(0, 1fr) }
+.review-course.touch-replay .tl.with-plot :is(.mv, .jump-field) { grid-column: 5; grid-row: 2; min-width: 0 }
+.review-course.touch-replay .tl.with-plot { grid-template-columns: auto auto auto auto minmax(0, 1fr) }
 .review-course.touch-replay .tl.with-plot .chev { min-width: 44px; min-height: 44px }
 
 /* Long reports scroll independently of the goban. On short phones let the

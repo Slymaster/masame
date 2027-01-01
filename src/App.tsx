@@ -25,6 +25,7 @@ import './workspace/atelier.css'
 import './workspace/desktop.css'
 import './mobile.css'
 import { BoardView } from './board/BoardView'
+import { boardMoveNumbersWithNotes, nextMoveNumberMode, type MoveNumberMode } from './board/moveNumbers'
 import { Ambience } from './board3d/ambience'
 import { centreShift } from './board/frame'
 import { bindStudyWheel } from './board/studyWheel'
@@ -414,6 +415,7 @@ export function App() {
     branch: Game | null; ask: GameNode | null; gap: number | null; explored: boolean; rank?: Reading | null // rank: undefined while read
     leads?: (number | undefined)[]; judged: (Judged | null)[] | null; levels: Levels; pv: boolean } | null>(null)
   const [reviewTry, retryReview] = useReducer((x: number) => x + 1, 0)
+  const [reviewMoveNums, setReviewMoveNums] = useState<MoveNumberMode>('off')
   const scan = useRef<{ last: Game['board']; pos: (Pos | undefined)[] } | null>(null) // scan positions of the record ending on `last`
   const scanRun = useRef<Promise<unknown>>(Promise.resolve()) // the last readGame or answer: the next one starts once it settles (2 queries at most)
   const reviewId = useRef<Promise<string | undefined>>(Promise.resolve(undefined)) // the reviewed game's library id
@@ -1598,7 +1600,13 @@ export function App() {
             ' ': e.target instanceof HTMLButtonElement ? undefined : toggleAuto,
             home: () => goTo(0), end: () => goTo(shown.moves.length),
             ...(fullscreen && !isMac && { escape: () => setFullscreen(false) }), // after a sheet's Esc and before a review's
-            ...(review && { escape: review.branch ? toReport : leaveReview }), // a lesson goes back to the report first
+            ...(review && {
+              escape: review.branch
+                ? toReport
+                : review.pv
+                  ? () => setReview(x => x && { ...x, pv: false })
+                  : leaveReview,
+            }), // exit lesson -> KataGo line -> review
             j: jt.toggle, e: ex.toggle, d: openLearn, b: () => door('games'),
             p: () => play(null), c: toggleCoords, m: () => setSound(v => !v),
             t: assistanceBlocked ? undefined : () => set('territory', !settings.territory), h: togglePanel,
@@ -1919,6 +1927,16 @@ export function App() {
     && (openedFile || shownEntry?.source === 'file' || shownEntry?.source === 'position')
   const recordData = readNotes && !tr.open && !silent && !bot && !shownOwn ? shown.nodes[shown.cursor].data : null
   const recordMarks = useMemo(() => recordData && hasMarkup(recordData) ? diagram(recordData, shown.info.size) : undefined, [recordData, shown.info.size])
+  const reviewMoveNumberInfo = useMemo(() => {
+    if (!browsing || !review || pvMarks || cands || reviewMoveNums === 'off' || silent) return null
+    const res = boardMoveNumbersWithNotes(game, board, game.cursor, reviewMoveNums)
+    return res.marks.length ? res : null
+  }, [browsing, review, pvMarks, cands, reviewMoveNums, silent, game, board, game.cursor])
+  const activeDiagram = useMemo(() => {
+    if (recordMarks) return recordMarks
+    if (!reviewMoveNumberInfo) return undefined
+    return { points: [], links: [], numbers: reviewMoveNumberInfo.marks }
+  }, [recordMarks, reviewMoveNumberInfo])
   const welcome = !workLocked && !review && !panel && !playingLocal && !result && !online && !bot && !clock &&
     !openedFile && !positions.current.has(game) && !isLocal(game) && !library.idOf(game) && !game.moves.length
   const setupGame = () => { netsFrom.current = 'game'; setSheet('game') }
@@ -1989,8 +2007,8 @@ export function App() {
             setNote(d => isMobile ? d.mobileFallback : d.fellBack)
           }}
           state={{
-            last: ghost || markedAt(recordMarks, last?.vertex) ? null : last?.vertex ?? null, pending: ghost, toPlay, coords, sound,
-            diagram: recordMarks,
+            last: ghost || markedAt(activeDiagram, last?.vertex) ? null : last?.vertex ?? null, pending: ghost, toPlay, coords, sound,
+            diagram: activeDiagram,
             interactive: removal ? !onlineInputLocked : countingNow ? !result : review ? lessonPlayable : !game.ended && !locked && humanTurn,
             // ② and ③: what changed hands, until the player explores
             ownership: countingNow ? null : review ? (m && !review.explored ? review.step === 'punish' ? m.lost : review.step === 'better' ? m.kept : null : null)
@@ -2106,6 +2124,9 @@ export function App() {
                     {!course && jmWhy && <p className="say rv-why">{jmWhy}</p>}
                     {course ? <ReviewOverview history={timeline} samples={course} moments={review.moments!}
                       compareHere={!workLocked && !thinking && jm ? compareBefore : undefined}
+                      moveNumberMode={reviewMoveNums}
+                      moveNumberNotes={reviewMoveNumberInfo?.notes}
+                      onCycleMoveNumbers={!isMobile ? () => setReviewMoveNums(nextMoveNumberMode) : undefined}
                       scores={scores} current={jm?.cat} next={nextOf} why={jmWhy || undefined} study={k => openMoment(k, 'try')} /> : <>
                       <CategoryTable scores={scores} current={jm?.cat} next={nextOf} />
                       {review.moments!.length > 0 ? <div className="field">

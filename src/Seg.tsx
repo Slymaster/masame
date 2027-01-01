@@ -18,7 +18,7 @@ export function Seg<T extends string | number>({ label, value, options, set, dis
   return (
     <div className="seg" role="radiogroup" aria-label={label} aria-disabled={disabled || undefined} title={title} onKeyDown={keys}>
       {options.map(([v, l, tip], i) => <button type="button" key={v} role="radio" aria-checked={value === v}
-        tabIndex={i === checked ? 0 : -1} disabled={disabled} title={tip} onClick={() => set(v)}>{icon?.(v)}{l}</button>)}
+        tabIndex={i === checked ? 0 : -1} disabled={disabled} title={tip} onClick={e => { set(v); if (e.detail > 0) e.currentTarget.blur() }}>{icon?.(v)}{l}</button>)}
     </div>
   )
 }

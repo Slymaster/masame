@@ -342,6 +342,15 @@ export const es: Dict = {
     guide: 'Arrastra el marcador o usa las flechas del teclado. La escala muestra los puntos con el komi incluido. Por encima de cero, KataGo da ventaja a Negro. Por debajo, a Blanco. Los espacios en blanco indican que falta una estimación.',
     limits: 'Las fases son aproximadas y dependen del tamaño del tablero. Un cambio en la estimación no necesariamente indica un error. Los momentos clave se analizan más a fondo y sus cifras pueden diferir de las del gráfico.',
     loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+    samePoint: 'en',
+    moveNumsOff: '#',
+    moveNumsLast10: '#10',
+    moveNumsAll: '#Todo',
+    moveNumsTitle: (mode: 'off' | 'last10' | 'all') => mode === 'off'
+      ? 'Números de jugada: ocultos (clic para las últimas 10)'
+      : mode === 'last10'
+        ? 'Números de jugada: últimas 10 (clic para todas)'
+        : 'Números de jugada: todas (clic para ocultar)',
   },
   report: 'Informe de partida', accuracy: 'Precisión', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)}%`),
   reportHelp: 'Elige una jugada. Las marcas en la línea de tiempo señalan las más importantes.',

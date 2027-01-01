@@ -340,6 +340,15 @@ export const de: Dict = {
     guide: 'Die Skala zeigt Punkte einschließlich Komi. Oberhalb von Null bevorzugt KataGo Schwarz. Unterhalb von Null bevorzugt es Weiß. Lücken bedeuten, dass es keine Schätzung gibt.',
     limits: 'Die Phasen sind ungefähr und hängen von der Größe des Boards ab. Eine Verschiebung der geschätzten Punktzahl allein bedeutet keinen Fehler. Schlüsselmomente verwenden eine tiefere Lektüre, so dass ihre Zahlen vom Diagramm abweichen können.',
     loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+    samePoint: 'auf',
+    moveNumsOff: '#',
+    moveNumsLast10: '#10',
+    moveNumsAll: '#Alle',
+    moveNumsTitle: (mode: 'off' | 'last10' | 'all'): string => mode === 'off'
+      ? 'Zugnummern: aus (Klick für letzte 10)'
+      : mode === 'last10'
+        ? 'Zugnummern: letzte 10 (Klick für alle)'
+        : 'Zugnummern: alle (Klick zum Ausblenden)',
   },
   report: 'Partiebericht', accuracy: 'Genauigkeit', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)}%`),
   reportHelp: 'Wähle einen Zug: Die Markierungen auf der Zeitleiste führen zu den Aufschlussreichen.',

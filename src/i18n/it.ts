@@ -340,6 +340,15 @@ export const it: Dict = {
     guide: 'Trascinare il marcatore o utilizzare i tasti freccia. La scala mostra punti compreso komi. Sopra lo zero, KataGo favorisce il nero. Sotto lo zero, favorisce Bianco. Gaps significa che non c\'è stima.',
     limits: 'Le fasi sono approssimative e dipendono dalla dimensione del bordo. Un cambiamento nel punteggio stimato da solo non implica un errore. I momenti chiave usano una lettura più profonda, in modo che le loro figure possano differire dal grafico.',
     loss: (x: number) => lost(x), lead: (x: number) => `${color(x > 0 ? 1 : -1)} +${f.num(Math.round(Math.abs(x) * 10) / 10)}`,
+    samePoint: 'su',
+    moveNumsOff: '#',
+    moveNumsLast10: '#10',
+    moveNumsAll: '#Tutte',
+    moveNumsTitle: (mode: 'off' | 'last10' | 'all'): string => mode === 'off'
+      ? 'Numeri mosse: nascosti (clicca per le ultime 10)'
+      : mode === 'last10'
+        ? 'Numeri mosse: ultime 10 (clicca per tutte)'
+        : 'Numeri mosse: tutte (clicca per nascondere)',
   },
   report: 'Rapporto partita', accuracy: 'Precisione', accuracyOf: (a: number | null) => (a === null ? '—' : `${f.num(Math.round(a * 10) / 10)}%`),
   reportHelp: 'Scegli una mossa: i segni sulla timeline portano a quelli che dicono.',

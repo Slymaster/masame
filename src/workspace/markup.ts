@@ -11,12 +11,15 @@ export type Stroke =
   | { tool: 'AR' | 'LN'; at: Vertex; to: Vertex }
 export interface PointMark { at: Vertex; shape?: Shape; label?: string }
 export interface LinkMark { from: Vertex; to: Vertex; kind: 'AR' | 'LN' }
+export interface NumberMark { at: Vertex; n: number; last?: boolean }
 export interface Diagram {
   points: PointMark[]
   links: LinkMark[]
   anchor?: Vertex
   /** Transient study overlay. Never written to a node or included in its markup count. */
   group?: { stones: Vertex[]; liberties: Vertex[] }
+  /** Transient move-number overlay for review mode. Never written to a node or included in its markup count. */
+  numbers?: NumberMark[]
 }
 const names = {
   TR: ['Triangle', 'Triangle', 'Triángulo', 'Triângulo', '三角形'], CR: ['Cercle', 'Circle', 'Círculo', 'Círculo', '圆圈'],

@@ -98,7 +98,9 @@ describe('formatting', () => {
     expect(t.botPasses(-1)).toBe('Blanc passe. À toi de jouer.')
     expect(t.tuningProgress(3, 40, 120)).toBe('étape 3 · 40/120')
     for (const s of [t.engineTuning(3, 40, 120), t.tuningCaption, t.botPasses(1), t.yourMove, t.thinking, t.passed, t.resigned, t.territory,
-      t.settings, t.tally(70, 5, 6.5)]) expect(s).not.toMatch(/ [:;!?]/) // French: nbsp before double punctuation
+      t.settings, t.tally(70, 5, 6.5),
+      t.reviewCourse.moveNumsTitle('off'), t.reviewCourse.moveNumsTitle('last10'), t.reviewCourse.moveNumsTitle('all'),
+    ]) expect(s).not.toMatch(/ [:;!?]/) // French: nbsp before double punctuation
     expect([t.yourMove, t.thinking, t.waiting, t.wins, t.territory]).toEqual(['À toi de jouer', 'réfléchit…', 'attend', 'gagne', 'Ombre et lumière'])
   })
   it('English: decimal point, plurals with 0 plural, MB', () => {

@@ -73,6 +73,22 @@ export function paintDiagram(c: CanvasRenderingContext2D, diagram: Diagram, posi
   c.lineCap = c.lineJoin = 'round'
   c.textAlign = 'center'; c.textBaseline = 'middle'
   const marked = new Set(diagram.points.map(p => String(p.at)))
+  const numbered = new Set((diagram.numbers ?? []).map(m => String(m.at)))
+  const groupAvoid = numbered.size ? new Set([...marked, ...numbered]) : marked
+  if (diagram.numbers?.length) {
+    for (const { at, n, last } of diagram.numbers) {
+      if (marked.has(String(at))) continue
+      const { x, y, sign, cell } = position(at)
+      if (!sign) continue
+      const text = String(n)
+      const f = cell * (text.length >= 3 ? .31 : text.length === 2 ? .39 : .47)
+      c.font = `${last ? 700 : 600} ${f}px "Manrope", sans-serif`
+      c.fillStyle = last
+        ? (sign === 1 ? '#e26a54' : '#a82d1f')
+        : (sign === 1 ? '#f6f0e5' : '#1e1a16')
+      c.fillText(text, x, y + f * .04, cell * .78)
+    }
+  }
   for (const link of diagram.links) line(c, position(link.from), position(link.to), link.kind === 'AR', marked.has(String(link.to)))
   for (const { at, shape, label } of diagram.points) {
     const { x, y, sign, cell } = position(at)
@@ -98,7 +114,7 @@ export function paintDiagram(c: CanvasRenderingContext2D, diagram: Diagram, posi
       symbol(c, shape, x + (label ? cell * .32 : 0), y - (label ? cell * .32 : 0), cell * (label ? .123 : .216))
     }
   }
-  if (diagram.group) paintGroup(c, position, diagram.group.stones, diagram.group.liberties, marked)
+  if (diagram.group) paintGroup(c, position, diagram.group.stones, diagram.group.liberties, groupAvoid)
   if (diagram.anchor) {
     const { x, y, cell } = position(diagram.anchor)
     c.beginPath(); c.arc(x, y, cell * .443, 0, TAU)
