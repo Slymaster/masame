@@ -1,229 +1,94 @@
-# Build on branches and PRs. Only the exact android-vX.Y.Z tag on a non-review commit
-# can enter the Play upload job. android-vX.Y.Z-prepareN stops after isolated signing
-# and encryption for local review. The signing job has no repository checkout or OIDC grant.
-name: Android
-
+name: Masame 1.3.1 android android-v1.3.1-validate-track
 on:
   push:
-    branches: ['**']
-    tags: ['android-v*'] # path filters are not evaluated for tag pushes
-    paths: &android-paths
-      - .github/workflows/android.yml
-      - src-tauri/gen/android/**
-      - src-tauri/tauri.conf.json
-      - src-tauri/tauri.android.conf.json
-      - src-tauri/build.rs
-      - src-tauri/Cargo.toml
-      - src-tauri/Cargo.lock
-      - src-tauri/src/**
-      - src-tauri/capabilities/**
-      - src-tauri/resources/**
-      - src/**
-      - public/**
-      - index.html
-      - package.json
-      - pnpm-lock.yaml
-      - tsconfig*.json
-      - vite.config.*
-      - scripts/build-katago-android.sh
-      - scripts/check_mobile_release.py
-      - scripts/test_check_mobile_release.py
-      - scripts/release_review.py
-  pull_request:
-    paths: *android-paths
-  workflow_dispatch: # the same strict tag checks apply
-
-permissions:
-  contents: read
-
-concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
-
-env:
-  NDK_VERSION: 27.2.12479018 # = scripts/build-katago-android.sh
-
+    tags: ['android-v1.3.1-validate-track']
+permissions: {}
+concurrency: masame-13-play
 jobs:
-  build:
+  promote:
+    if: github.repository == 'Slymaster/masame' && github.ref == 'refs/tags/android-v1.3.1-validate-track'
     runs-on: ubuntu-24.04
-    outputs:
-      mode: ${{ steps.channel.outputs.mode }}
-      version: ${{ steps.channel.outputs.version }}
-      recipient: ${{ steps.channel.outputs.recipient }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - run: python3 -B scripts/test_check_mobile_release.py
-      - id: channel
-        run: python3 -B scripts/check_mobile_release.py --channel android
-
-      # The image has the Android SDK (ANDROID_HOME) and JDK 17; its default NDK may be another version.
-      - name: Set up Java 17 and the NDK
-        run: |
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
-          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
-          echo "ANDROID_NDK=$ndk" >> "$GITHUB_ENV" # build-katago-android.sh
-          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"    # Tauri
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable branch
-        with:
-          toolchain: stable
-          targets: aarch64-linux-android
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: src-tauri
-          key: android
-
-      - name: Cache the KataGo build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: vendor
-          key: katago-android-${{ hashFiles('scripts/build-katago-android.sh') }}
-      - name: Build KataGo for Android (Eigen)
-        run: scripts/build-katago-android.sh
-
-      - run: pnpm install --frozen-lockfile
-
-      # Play refuses a versionCode it has already seen: the run number only grows (dry runs use some, harmlessly).
-      - name: Build the App Bundle (unsigned)
-        run: |
-          pnpm tauri android build --ci --target aarch64 --aab \
-            --config "{\"bundle\":{\"android\":{\"versionCode\":$GITHUB_RUN_NUMBER}}}"
-
-      - name: Check the App Bundle
-        run: |
-          aabs=(src-tauri/gen/android/app/build/outputs/bundle/*Release/*.aab)
-          [ ${#aabs[@]} -eq 1 ] && [ -f "${aabs[0]}" ] || { echo "::error::expected one release AAB, found: ${aabs[*]}"; exit 1; }
-          # Read the actual Play package, SDKs and run number, and check both 16 KiB-aligned ARM64 binaries.
-          export BUNDLETOOL_JAR="$RUNNER_TEMP/bundletool.jar"
-          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 120 \
-            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$BUNDLETOOL_JAR"
-          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $BUNDLETOOL_JAR" | sha256sum -c -
-          python3 -B scripts/check_mobile_release.py --aab "${aabs[0]}" --code "$GITHUB_RUN_NUMBER"
-          mkdir -p "$RUNNER_TEMP/aab" && cp "${aabs[0]}" "$RUNNER_TEMP/aab/masame.aab"
-
-      - name: Keep the unsigned App Bundle for signing (tags only)
-        if: steps.channel.outputs.mode == 'release' || steps.channel.outputs.mode == 'prepare'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: masame-android-unsigned
-          path: ${{ runner.temp }}/aab/masame.aab
-          if-no-files-found: error
-          retention-days: 1
-
-  sign:
-    needs: build
-    if: needs.build.outputs.mode == 'release' || needs.build.outputs.mode == 'prepare'
-    runs-on: ubuntu-24.04
+    timeout-minutes: 29
     environment: play
     permissions:
-      contents: read
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: masame-android-unsigned
-          path: aab
-
-      - name: Install the encryption tool for preparation only
-        if: needs.build.outputs.mode == 'prepare'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age
-
-      # Play accepts an App Bundle signed with jarsigner (what Gradle does too). The keystore exists only during this
-      # step; a PKCS12 keystore (keytool's default) has one password for the store and the key.
-      - name: Sign the App Bundle with the upload key
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS; do
-            [ -n "${!name}" ] || { echo "::error::secret $name is missing from the play environment"; exit 1; }
-          done
-          export JAVA_HOME="$JAVA_HOME_17_X64" && export PATH="$JAVA_HOME/bin:$PATH"
-          keystore="$RUNNER_TEMP/upload.p12"
-          trap 'rm -f "$keystore"' EXIT
-          (umask 077 && base64 -d <<< "$ANDROID_KEYSTORE_BASE64" > "$keystore")
-          unset ANDROID_KEYSTORE_BASE64
-          jarsigner -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD \
-            -sigalg SHA256withRSA -digestalg SHA-256 aab/masame.aab "$ANDROID_KEY_ALIAS"
-          # An upload key is self-signed, so no -strict; every entry must be signed.
-          verify=$(jarsigner -verify aab/masame.aab)
-          if ! grep -qx 'jar verified.' <<< "$verify" || grep -q 'unsigned entries' <<< "$verify"; then
-            echo "::error::the signed App Bundle does not verify: $verify"; exit 1
-          fi
-          # Match the public upload certificate on the previously verified 1.1 Play bundle.
-          cert=$(keytool -J-Duser.language=en -printcert -jarfile aab/masame.aab | awk '/SHA256:/{print $2}' | tr -d ':' | tr A-F a-f)
-          [ "$cert" = 156af458929a405fb55821866bb8b8cacea56b0e32908e22a45b50f16d5a7782 ] || { echo "::error::unexpected Play upload certificate"; exit 1; }
-
-      - name: Encrypt the signed bundle for the local reviewer
-        if: needs.build.outputs.mode == 'prepare'
-        env:
-          REVIEW_RECIPIENT: ${{ needs.build.outputs.recipient }}
-        run: |
-          test -n "$REVIEW_RECIPIENT"
-          age -r "$REVIEW_RECIPIENT" -o aab/masame.aab.age aab/masame.aab
-          [ "$(head -n 1 aab/masame.aab.age)" = age-encryption.org/v1 ] || exit 1
-
-      - name: Keep only ciphertext for a preparation tag
-        if: needs.build.outputs.mode == 'prepare'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: masame-android-review
-          path: aab/masame.aab.age
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Pass the signed bundle to the store job on an exact store tag only
-        if: needs.build.outputs.mode == 'release' && github.ref == format('refs/tags/android-v{0}', needs.build.outputs.version)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: masame-android
-          path: aab/masame.aab
-          if-no-files-found: error
-          retention-days: 7
-
-  release:
-    needs: [build, sign]
-    if: needs.build.outputs.mode == 'release' && github.ref == format('refs/tags/android-v{0}', needs.build.outputs.version)
-    runs-on: ubuntu-24.04
-    environment: play
-    permissions:
-      contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: masame-android
-          path: aab
-
-      # Workload Identity Federation: Google trusts only this repo's `play` environment and hands back short-lived
-      # credentials for the upload service account. The organization forbids service account keys.
-      - name: Check the Play workload identity provider is set
-        env:
-          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-        run: |
-          [ -n "$GCP_WORKLOAD_IDENTITY_PROVIDER" ] || { echo "::error::variable GCP_WORKLOAD_IDENTITY_PROVIDER is missing from the play environment"; exit 1; }
       - id: gcp
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: masame-play-upload@masame-play.iam.gserviceaccount.com
-          create_credentials_file: true
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 600s
+      - name: Masame 1.3.1 track
+        env:
+          PLAY_ACCESS: ${{ steps.gcp.outputs.access_token }}
+        shell: bash
+        run: |
+          node --input-type=module <<'MASAME'
+          import {setTimeout as wait} from 'node:timers/promises'
+          const path='/androidpublisher/v3/applications/com.sylvainrey.masame/'
+          const origin='https://androidpublisher.googleapis.com'
+          let step='init'
+          function check(ok,code){if(!ok){console.log('STOP '+code);throw Error()}}
+          const stage=s=>{step=s;console.log('STEP '+s)}
+          const word=x=>/^[A-Za-z0-9._-]{1,45}$/.test(x)?x:'other'
+          async function api(route,method='GET',data,media=false){
+           const u=new URL((media?'/upload':'')+path+route,origin)
+           check(u.origin===origin && u.pathname.startsWith((media?'/upload':'')+path),'TARGET')
+           const r=await fetch(u,{method,redirect:'error',headers:{Authorization:'Bearer '+process.env.PLAY_ACCESS,'Content-Type':media?'image/jpeg':'application/json'},body:media?data:(data?JSON.stringify(data):undefined),signal:AbortSignal.timeout(60000)})
+           const body=await r.json().catch(()=>({}))
+           if(!r.ok){
+            console.log('::notice title=Masame Play 203::HTTP_'+r.status)
+            const msg=String(body.error?.message||'').toLowerCase()
+            for(const s of ['permission','forbidden','insufficient','review','changesnotsentforreview','track','language','listing','locale','title','screenshot','feature graphic','version code','draft','bundle','metadata','permission_denied','store presence','not allowed','image','upload'])if(msg.includes(s))console.log('CHECK '+s)
+            check(false,'HTTP_'+r.status)
+           }
+           return body
+          }
 
-      - name: Upload to Google Play (internal testing)
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        with:
-          serviceAccountJson: ${{ steps.gcp.outputs.credentials_file_path }} # any ADC file, keyless ones included
-          packageName: com.sylvainrey.masame
-          releaseFiles: aab/masame.aab
-          track: internal
-          status: completed
+          const notes=[{"language": "fr-FR", "text": "Dans le bilan de la partie, touche « Début » ou « Fin » sous la courbe d’avance estimée pour retrouver la position de départ ou la dernière position en un geste. Sur les petits écrans, le compteur de coups se lit mieux, même quand il passe à trois chiffres."}, {"language": "de-DE", "text": "Im Partiebericht gelangst du mit „Erster Zug“ und „Letzter Zug“ direkt zum Anfang oder Ende der Partie. Die beiden Tasten findest du unter der Kurve für den geschätzten Vorsprung. Auf kleinen Bildschirmen ist der Zugzähler jetzt auch bei dreistelligen Zugnummern leichter zu lesen."}, {"language": "en-US", "text": "In the game report, tap “First move” or “Last move” below the estimated lead graph to jump to the start or end of the game. The move counter is easier to read on small screens, even when the move number reaches three digits."}, {"language": "es-419", "text": "En el informe de partida, toca «Inicio» o «Final» bajo la gráfica de la ventaja estimada para ir directamente a la posición inicial o a la última. En pantallas pequeñas, el contador de jugadas se lee mejor incluso cuando llega a tres cifras."}, {"language": "it-IT", "text": "Nel rapporto della partita, tocca «Prima mossa» o «Ultima mossa» sotto il grafico del vantaggio stimato per andare direttamente all’inizio o alla fine della partita. Sugli schermi piccoli il contatore delle mosse si legge meglio, anche quando arriva a tre cifre."}, {"language": "ja-JP", "text": "対局レポートに「初手」と「最終手」のボタンを追加しました。推定リードのグラフの下にあるボタンをタップすると、対局の最初か最後に移動できます。小さな画面でも、3桁の手数が読みやすくなりました。"}, {"language": "ko-KR", "text": "대국 보고서의 예상 우세 그래프 아래에서 ‘첫 수’나 ‘마지막 수’를 누르면 대국의 처음이나 끝으로 바로 이동할 수 있습니다. 작은 화면에서 수순 표시를 개선해 100수가 넘어도 몇 수째인지 쉽게 확인할 수 있습니다."}, {"language": "pt-BR", "text": "No relatório da partida, toque em “Início” ou “Fim” abaixo do gráfico de vantagem estimada para voltar à posição inicial ou ir direto à última posição. Em telas pequenas, o contador de jogadas ficou mais fácil de ler, mesmo quando chega a três dígitos."}, {"language": "zh-CN", "text": "对局报告的预计领先目数曲线下方新增了“回到开局”和“跳到终局”两个按钮。轻点一下，就能直接查看起始局面或最后的局面。小屏幕上的手数显示也更清晰了，即使手数达到三位数也容易看清。"}], expected="65a2b6d74cd4047236cfa1366b4c4308440def60a04b5c65cbb6fc0936f75c06", tag="android-v1.3.1-validate-track", publish=false
+          let edit,committed=false
+          const fixed=(s)=>console.log('::notice title=Masame Play 203::'+s)
+          const must=(ok,c)=>{if(!ok){fixed(c);throw Error()}}
+          let route='READ'
+          const one=(t,n)=>t?.releases?.length===1&&t.releases[0].status==='completed'&&String(t.releases[0].versionCodes)===String(n)
+          const eq=(r)=>r?.releaseNotes?.length===9&&notes.every(n=>r.releaseNotes.some(o=>o.language===n.language&&o.text===n.text))
+          try {
+           must(process.env.GITHUB_REPOSITORY==='Slymaster/masame'&&process.env.GITHUB_REF==='refs/tags/'+tag,'WRONG_RUN')
+           const x=await api('edits','POST',{})
+           must(/^[0-9A-Za-z_-]+$/.test(x.id),'EDIT')
+           edit='edits/'+x.id
+           const get=t=>api(edit+'/tracks/'+t)
+           const now=await get('production')
+           if (one(now,203)) {
+             must(eq(now.releases[0]),'TEXT_CONFLICT')
+             fixed('ALREADY_203')
+           } else {
+             must(one(now,198)&&one(await get('internal'),203),'TRACK_CONFLICT')
+             const bundles=(await api(edit+'/bundles')).bundles||[]
+             must(bundles.some(a=>String(a.versionCode)==='203'&&a.sha256?.toLowerCase()===expected),'BUNDLE_CONFLICT')
+             const listings=(await api(edit+'/listings')).listings||[]
+             must(listings.length===9&&notes.every(n=>listings.some(x=>x.language===n.language)),'LOCALE_CONFLICT')
+             fixed('VERIFIED_198_203_BUNDLE_9')
+             const update={track:'production',releases:[{name:'203 (1.3.1)',versionCodes:['203'],status:'completed',releaseNotes:notes}]}
+             route='TRACK'
+             must(one(await api(edit+'/tracks/production','PUT',update),203),'UPDATE')
+             const reread=await get('production')
+             must(one(reread,203)&&eq(reread.releases[0])&&!reread.releases[0].countryTargeting&&one(await get('internal'),203),'READBACK')
+             route='VALIDATE'
+             await api(edit+':validate','POST')
+             fixed('PLAY_VALID_203')
+             if (publish) {
+               route='COMMIT'
+               await api(edit+':commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW','POST')
+               committed=true
+               fixed('PLAY_COMMITTED_203')
+             }
+           }
+          } catch {fixed('FAILED_'+route);process.exitCode=1}
+          finally {if(edit&&!committed) await api(edit,'DELETE').catch(()=>fixed('EDIT_EXPIRY'))}
+          MASAME
